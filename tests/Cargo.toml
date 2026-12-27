@@ -3,6 +3,7 @@ name = "orpheus-tests"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 # For the shared fakes and builders.
 [dependencies]
