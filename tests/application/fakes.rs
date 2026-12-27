@@ -1,0 +1,72 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use orpheus_domain::{
+    AudioPlayer, CatalogError, PlayerError, PlayerStatus, ResolveError, StreamNeed, StreamResolver,
+    StreamUrl, Track, TrackCatalog,
+};
+
+#[derive(Clone)]
+pub struct FixedRadio(pub Vec<Track>);
+
+impl TrackCatalog for FixedRadio {
+    fn search(&self, _query: &str) -> Result<Vec<Track>, CatalogError> {
+        Ok(self.0.clone())
+    }
+
+    fn radio(&self, _seed: &Track) -> Result<Vec<Track>, CatalogError> {
+        Ok(self.0.clone())
+    }
+}
+
+pub struct UrlFromId;
+
+impl StreamResolver for UrlFromId {
+    fn resolve(&self, track: &Track, need: StreamNeed) -> Result<StreamUrl, ResolveError> {
+        if track.id.to_string() == "youtube:broken" {
+            return Err(ResolveError("private video".into()));
+        }
+        Ok(match need {
+            StreamNeed::Fast => StreamUrl(track.id.to_string()),
+            StreamNeed::Reliable => StreamUrl(format!("reliable {}", track.id)),
+        })
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct RecordingPlayer {
+    pub played: Rc<RefCell<Vec<String>>>,
+    pub finished: Rc<RefCell<bool>>,
+    pub failed: Rc<RefCell<bool>>,
+    pub idle: Rc<RefCell<bool>>,
+}
+
+impl AudioPlayer for RecordingPlayer {
+    fn play(&mut self, url: &StreamUrl) -> Result<(), PlayerError> {
+        self.played.borrow_mut().push(url.0.clone());
+        *self.finished.borrow_mut() = false;
+        *self.failed.borrow_mut() = false;
+        *self.idle.borrow_mut() = false;
+        Ok(())
+    }
+
+    fn toggle_pause(&mut self) -> Result<(), PlayerError> {
+        Ok(())
+    }
+
+    fn stop(&mut self) {
+        *self.finished.borrow_mut() = false;
+    }
+
+    fn status(&mut self) -> PlayerStatus {
+        if *self.idle.borrow() {
+            PlayerStatus::Idle
+        } else if *self.failed.borrow() {
+            PlayerStatus::Failed
+        } else if *self.finished.borrow() {
+            PlayerStatus::Finished
+        } else {
+            PlayerStatus::Playing
+        }
+    }
+}

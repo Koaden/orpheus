@@ -23,6 +23,8 @@ pub struct Playback<C, R, P, N> {
     player: P,
     randomness: N,
     queue: PlayQueue,
+    /// Whether the player was handed the current track and not stopped since.
+    playing: bool,
     retried: bool,
     failures: FailureStreak,
     skip_broken: bool,
@@ -42,6 +44,7 @@ where
             player,
             randomness,
             queue: PlayQueue::default(),
+            playing: false,
             retried: false,
             failures: FailureStreak::default(),
             skip_broken: false,
@@ -50,6 +53,11 @@ where
 
     pub fn queue(&self) -> &PlayQueue {
         &self.queue
+    }
+
+    /// The current track, paused or not. None once stopped or out of tracks.
+    pub fn now_playing(&self) -> Option<&Track> {
+        self.queue.current().filter(|_| self.playing)
     }
 
     pub fn play(&mut self, tracks: Vec<Track>, start: usize) -> Result<(), PlaybackError> {
@@ -119,7 +127,7 @@ where
 
     pub fn stop(&mut self) {
         self.skip_broken = false;
-        self.player.stop();
+        self.silence();
     }
 
     pub fn set_shuffle(&mut self, shuffled: bool) {
@@ -161,7 +169,7 @@ where
         &mut self,
         step: fn(&mut PlayQueue) -> Option<&Track>,
     ) -> Result<bool, PlaybackError> {
-        self.player.stop();
+        self.silence();
         self.skip_broken = false;
         if self.queue.needs_radio() {
             self.request_radio();
@@ -175,10 +183,10 @@ where
     }
 
     fn start_current(&mut self) -> Result<(), PlaybackError> {
+        self.silence();
         let Some(track) = self.queue.current() else {
             return Ok(());
         };
-        self.player.stop();
         self.retried = false;
         self.skip_broken = false;
         let started = self
@@ -186,12 +194,13 @@ where
             .get(track)
             .map_err(PlaybackError::from)
             .and_then(|url| Ok(self.player.play(&url)?));
+        self.playing = started.is_ok();
         started.inspect_err(|_| self.give_up_current())
     }
 
     /// A refused stream is replaced once by a reliable one before giving up.
     fn retry_current(&mut self) -> Result<(), PlaybackError> {
-        self.player.stop();
+        self.silence();
         let Some(track) = self.queue.current() else {
             return Ok(());
         };
@@ -206,7 +215,13 @@ where
             .get_reliable(track)
             .map_err(PlaybackError::from)
             .and_then(|url| Ok(self.player.play(&url)?));
+        self.playing = started.is_ok();
         started.inspect_err(|_| self.give_up_current())
+    }
+
+    fn silence(&mut self) {
+        self.player.stop();
+        self.playing = false;
     }
 
     /// The next call to `advance_if_finished` will skip the track.
