@@ -7,11 +7,12 @@ Personal music player that streams audio from YouTube through yt-dlp. Written in
 | Tool | Role | Install |
 |---|---|---|
 | Rust (rustup, MSVC toolchain) | build | https://rustup.rs |
-| yt-dlp | search and stream URLs | `winget install yt-dlp.yt-dlp` |
+| Python 3.10+ | runs yt-dlp | `winget install Python.Python.3.13` |
+| yt-dlp (Python library) | search and stream URLs | `python -m pip install -U -r requirements.txt` |
 | Deno | JavaScript runtime required by yt-dlp for YouTube | `winget install DenoLand.Deno` |
 | mpv | audio output of the CLI | `winget install shinchiro.mpv` |
 
-`yt-dlp` and `mpv` must be on the `PATH`.
+`python` and `mpv` must be on the `PATH`.
 
 ## Layout
 
@@ -23,6 +24,8 @@ Personal music player that streams audio from YouTube through yt-dlp. Written in
 cargo run -p orpheus-cli
 ```
 
+Then type `help`. A first session: `search around the world`, `play 1`, `next`, `queue`, `quit`.
+
 ```powershell
 cargo test
 ```
@@ -33,6 +36,32 @@ cargo clippy --all-targets -- -D warnings
 
 ```powershell
 cargo fmt
+```
+
+```powershell
+python -m unittest discover -s tests/python
+```
+
+Python lint and format, and the dependency audit:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+```
+
+```powershell
+ruff check .
+```
+
+```powershell
+ruff format .
+```
+
+```powershell
+cargo install cargo-deny --locked
+```
+
+```powershell
+cargo deny check
 ```
 
 ## Documentation

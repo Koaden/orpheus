@@ -1,0 +1,51 @@
+use std::fmt;
+use std::time::Duration;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    YouTube { video_id: String },
+}
+
+/// Derived from the first source of a track, so that two devices adding the same one agree.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TrackId(String);
+
+impl TrackId {
+    fn from_source(source: &Source) -> Self {
+        match source {
+            Source::YouTube { video_id } => Self(format!("youtube:{video_id}")),
+        }
+    }
+}
+
+impl fmt::Display for TrackId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Track {
+    pub id: TrackId,
+    pub title: String,
+    pub artist: String,
+    pub duration: Option<Duration>,
+    pub source: Source,
+}
+
+impl Track {
+    pub fn new(
+        title: impl Into<String>,
+        artist: impl Into<String>,
+        duration: Option<Duration>,
+        source: Source,
+    ) -> Self {
+        Self {
+            id: TrackId::from_source(&source),
+            title: title.into(),
+            artist: artist.into(),
+            duration,
+            source,
+        }
+    }
+}
