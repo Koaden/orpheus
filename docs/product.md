@@ -4,7 +4,10 @@
 Replace a paid music streaming subscription with a personal app. Users: me and a few friends, each running their own copy.
 
 ## Scope
-- Search and stream, without downloading by default.
+- One search, in YouTube Music's ranking: songs and videos, the latter for what has no song (live versions, audiobooks).
+- Stream without downloading by default.
+- Artist pages and albums.
+- Lyrics, synchronised when available.
 - Download a track for offline use. A downloaded track is always played locally.
 - Personal playlists.
 - Discovery: a radio built from a track (YouTube mix).
@@ -21,8 +24,8 @@ Windows and Android first. iOS last, with no commitment.
 | M0 | Workspace, docs, CI | done |
 | M1 | CLI: search, stream, play queue, shuffle, repeat, radio | listen from the terminal |
 | M2 | Android spike: play a stream on a real phone | biggest risk lifted |
-| M3 | SQLite library, playlists, downloads, event log | a real library |
-| M4 | Tauri desktop app | daily use on PC |
+| M3 | SQLite library, artists and albums, playlists, downloads, event log | a real library |
+| M4 | Tauri desktop app, then lyrics | daily use on PC |
 | M5 | Android app, playback with the screen off | daily use on mobile |
 | M6 | Wi-Fi sync between paired devices | cancel Spotify |
 | M7 | Statistics and recap | |

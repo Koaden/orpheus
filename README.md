@@ -8,7 +8,7 @@ Personal music player that streams audio from YouTube through yt-dlp. Written in
 |---|---|---|
 | Rust (rustup, MSVC toolchain) | build | https://rustup.rs |
 | Python 3.10+ | runs yt-dlp | `winget install Python.Python.3.13` |
-| yt-dlp (Python library) | search and stream URLs | `python -m pip install -U -r requirements.txt` |
+| yt-dlp and ytmusicapi (Python libraries) | stream URLs and search | `python -m pip install -U -r requirements.txt` |
 | Deno | JavaScript runtime required by yt-dlp for YouTube | `winget install DenoLand.Deno` |
 | mpv | audio output of the CLI | `winget install shinchiro.mpv` |
 
