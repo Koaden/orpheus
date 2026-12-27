@@ -1,8 +1,61 @@
+use std::cell::RefCell;
 use std::time::Duration;
 
-use orpheus_domain::{CatalogError, Source, Track};
-use orpheus_infrastructure::parse_tracks;
-use serde_json::json;
+use orpheus_domain::{CatalogError, ResolveError, Source, StreamNeed, StreamResolver, Track};
+use orpheus_infrastructure::{YtDlp, YtDlpBridge, parse_tracks};
+use orpheus_tests::track;
+use serde_json::{Value, json};
+
+struct FixedBridge {
+    answer: Result<Value, String>,
+    asked: RefCell<Vec<Value>>,
+}
+
+impl FixedBridge {
+    fn answering(answer: Result<Value, String>) -> Self {
+        Self {
+            answer,
+            asked: RefCell::default(),
+        }
+    }
+}
+
+impl YtDlpBridge for &FixedBridge {
+    fn ask(&self, request: &Value) -> Result<Value, String> {
+        self.asked.borrow_mut().push(request.clone());
+        self.answer.clone()
+    }
+}
+
+#[test]
+fn asks_the_bridge_for_a_reliable_stream() -> Result<(), ResolveError> {
+    let bridge = FixedBridge::answering(Ok(json!({"url": "https://stream"})));
+
+    let url = YtDlp::with_bridge(&bridge).resolve(&track("abc"), StreamNeed::Reliable)?;
+
+    assert_eq!("https://stream", url.0);
+    let expected = json!({"op": "resolve", "video_id": "abc", "reliable": true});
+    assert_eq!(vec![expected], *bridge.asked.borrow());
+    Ok(())
+}
+
+#[test]
+fn refuses_an_answer_without_a_stream() {
+    let bridge = FixedBridge::answering(Ok(json!({})));
+
+    let resolved = YtDlp::with_bridge(&bridge).resolve(&track("abc"), StreamNeed::Fast);
+
+    assert!(resolved.is_err());
+}
+
+#[test]
+fn reports_what_went_wrong_in_the_bridge() {
+    let bridge = FixedBridge::answering(Err("no network".into()));
+
+    let resolved = YtDlp::with_bridge(&bridge).resolve(&track("abc"), StreamNeed::Fast);
+
+    assert!(resolved.is_err_and(|error| error.to_string().contains("no network")));
+}
 
 #[test]
 fn finds_nothing_when_youtube_has_no_mix() -> Result<(), CatalogError> {

@@ -63,6 +63,20 @@ impl Workers {
     }
 }
 
+/// An app without a console would otherwise get a window per Python process.
+#[cfg(windows)]
+fn without_console(mut command: Command) -> Command {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+#[cfg(not(windows))]
+fn without_console(command: Command) -> Command {
+    command
+}
+
 struct Worker {
     input: ChildStdin,
     output: BufReader<ChildStdout>,
@@ -73,7 +87,7 @@ impl Worker {
         let Some((program, args)) = command.split_first() else {
             return Err(io::Error::other("no worker program"));
         };
-        let mut process = Command::new(program)
+        let mut process = without_console(Command::new(program))
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -106,7 +120,7 @@ struct Answer {
     error: Option<String>,
 }
 
-fn read_answer(line: &str) -> Result<Value, String> {
+pub fn read_answer(line: &str) -> Result<Value, String> {
     let answer: Answer =
         serde_json::from_str(line).map_err(|error| format!("unexpected yt-dlp answer: {error}"))?;
     match answer.ok {
