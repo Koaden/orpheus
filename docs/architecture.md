@@ -14,7 +14,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 
 | Port | Purpose | Adapter |
 |---|---|---|
-| `TrackCatalog` | search, radio from a track | yt-dlp |
+| `TrackCatalog` | search, radio from a track | ytmusicapi (search), yt-dlp |
 | `StreamResolver` | turn a track into a playable audio URL | yt-dlp |
 | `AudioPlayer` | play, pause, status | mpv |
 | `Randomness` | shuffle | fastrand |

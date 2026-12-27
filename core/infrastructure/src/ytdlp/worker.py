@@ -3,8 +3,10 @@
 import json
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import yt_dlp
+import ytmusicapi
 
 
 def stream_options(client):
@@ -17,8 +19,10 @@ FAST_ATTEMPTS = 3
 # AAC, never seen refused.
 RELIABLE_STREAM = stream_options("tv_simply")
 ENTRY_FIELDS = ("id", "title", "channel", "uploader", "duration")
+PLAYABLE_RESULTS = ("song", "video")
 
 _downloaders = {}
+_music = ytmusicapi.YTMusic()
 
 
 def session_key(options):
@@ -58,6 +62,39 @@ def listing(url, limit):
     return {"entries": [{f: entry.get(f) for f in ENTRY_FIELDS} for entry in entries]}
 
 
+def results_or_none(lookup):
+    """Durations are a detail: a search does not fail for lack of them."""
+    try:
+        return lookup.result()
+    except Exception:
+        return []
+
+
+def search(query, limit, find=_music.search):
+    """The results in YouTube Music's own order, albums and artists left out."""
+    # The unfiltered results mostly come without their duration, the filtered ones have it.
+    with ThreadPoolExecutor() as pool:
+        timed = [pool.submit(find, query, filter=kind) for kind in ("songs", "videos")]
+        ranked = find(query, filter=None)
+    durations = {
+        result.get("videoId"): result["duration_seconds"]
+        for results in (ranked, *map(results_or_none, timed))
+        for result in results
+        if result.get("duration_seconds")
+    }
+    entries = {
+        result["videoId"]: {
+            "id": result["videoId"],
+            "title": result["title"],
+            "channel": ", ".join(artist["name"] for artist in result.get("artists") or []),
+            "duration": durations.get(result["videoId"]),
+        }
+        for result in ranked
+        if result["resultType"] in PLAYABLE_RESULTS and result.get("videoId")
+    }
+    return {"entries": list(entries.values())[:limit]}
+
+
 def resolve(
     video_id, reliable=False, extract=extract, renew_session=renew_session, is_playable=is_playable
 ):
@@ -76,8 +113,7 @@ def resolve(
 def answer(request):
     match request["op"]:
         case "search":
-            limit = request["limit"]
-            return listing(f"ytsearch{limit}:{request['query']}", limit)
+            return search(request["query"], request["limit"])
         case "radio":
             video_id = request["video_id"]
             return listing(f"{watch_url(video_id)}&list=RD{video_id}", request["limit"])

@@ -46,5 +46,46 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual({"url": "reliable"}, YouTube(refused_sessions=0).resolve(reliable=True))
 
 
+def result(kind, video_id, **details):
+    return {"resultType": kind, "videoId": video_id, "title": "Title", **details}
+
+
+class SearchTest(unittest.TestCase):
+    def search(self, ranked, limit=10, songs=()):
+        def find(query, filter):
+            if filter == "videos":
+                raise OSError("unreachable")
+            return list(songs) if filter == "songs" else ranked
+
+        return worker.search("query", limit, find=find)["entries"]
+
+    def test_keeps_the_order_of_the_results_that_can_be_played(self):
+        ranked = [result("video", "live"), result("artist", None), result("song", "studio")]
+
+        self.assertEqual(["live", "studio"], [e["id"] for e in self.search(ranked)])
+
+    def test_lists_a_result_once(self):
+        ranked = [result("song", "a"), result("song", "a")]
+
+        self.assertEqual(1, len(self.search(ranked)))
+
+    def test_stops_at_the_limit(self):
+        ranked = [result("song", "a"), result("song", "b")]
+
+        self.assertEqual(1, len(self.search(ranked, limit=1)))
+
+    def test_names_every_artist(self):
+        ranked = [result("song", "a", artists=[{"name": "Mika"}, {"name": "Guest"}])]
+
+        self.assertEqual("Mika, Guest", self.search(ranked)[0]["channel"])
+
+    def test_takes_the_missing_durations_from_the_filtered_searches_that_answer(self):
+        songs = [result("song", "a", duration_seconds=187)]
+
+        entries = self.search([result("song", "a")], songs=songs)
+
+        self.assertEqual(187, entries[0]["duration"])
+
+
 if __name__ == "__main__":
     unittest.main()

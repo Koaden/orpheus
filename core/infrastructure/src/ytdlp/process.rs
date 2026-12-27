@@ -92,7 +92,9 @@ impl Worker {
         writeln!(self.input, "{request}")?;
         let mut line = String::new();
         if self.output.read_line(&mut line)? == 0 {
-            return Err(io::Error::other("is yt-dlp installed for python?"));
+            return Err(io::Error::other(
+                "are the libraries of requirements.txt installed for python?",
+            ));
         }
         Ok(line)
     }
