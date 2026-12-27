@@ -1,0 +1,133 @@
+use orpheus_domain::{EndOfQueue, PlayQueue, QueueError, Track};
+use orpheus_tests::{AlwaysFirst, track};
+
+fn playlist(start: usize) -> PlayQueue {
+    let mut queue = PlayQueue::default();
+    let tracks = vec![track("a"), track("b"), track("c")];
+    assert_eq!(Ok(()), queue.load(tracks, start, &mut AlwaysFirst));
+    queue
+}
+
+fn title(track: Option<&Track>) -> Option<&str> {
+    track.map(|track| track.title.as_str())
+}
+
+fn titles(queue: &PlayQueue) -> Vec<&str> {
+    queue.tracks().map(|track| track.title.as_str()).collect()
+}
+
+#[test]
+fn starts_a_playlist_at_the_chosen_track_and_follows_it() {
+    let mut queue = playlist(1);
+
+    assert_eq!(Some("b"), title(queue.current()));
+    assert_eq!(Some("c"), title(queue.finish_current()));
+}
+
+#[test]
+fn rejects_a_start_outside_the_playlist() {
+    let error = PlayQueue::default().load(vec![track("a")], 1, &mut AlwaysFirst);
+
+    assert_eq!(Err(QueueError::UnknownPosition), error);
+    assert_eq!(
+        "there is no track at this position",
+        QueueError::UnknownPosition.to_string()
+    );
+}
+
+#[test]
+fn asks_for_a_radio_on_the_last_track_by_default() {
+    assert!(playlist(2).needs_radio());
+    assert!(!playlist(0).needs_radio());
+}
+
+#[test]
+fn ends_after_the_last_track_when_set_to_stop() {
+    let mut queue = playlist(2);
+    queue.set_end_of_queue(EndOfQueue::Stop);
+
+    assert_eq!(None, title(queue.finish_current()));
+    assert!(!queue.needs_radio());
+}
+
+#[test]
+fn starts_over_when_set_to_repeat() {
+    let mut queue = playlist(2);
+    queue.set_end_of_queue(EndOfQueue::Repeat);
+
+    assert_eq!(Some("a"), title(queue.finish_current()));
+}
+
+#[test]
+fn replays_a_repeated_track_until_the_user_skips_it() {
+    let mut queue = playlist(0);
+    queue.set_repeat_one(true);
+
+    assert_eq!(Some("a"), title(queue.finish_current()));
+    assert_eq!(Some("b"), title(queue.skip()));
+}
+
+#[test]
+fn stays_on_the_first_track_when_going_back_from_it() {
+    assert_eq!(Some("a"), title(playlist(0).previous()));
+}
+
+#[test]
+fn does_not_queue_a_radio_track_twice() {
+    let mut queue = playlist(2);
+
+    queue.extend_unique(vec![track("c"), track("d"), track("d")]);
+
+    assert_eq!(vec!["a", "b", "c", "d"], titles(&queue));
+}
+
+#[test]
+fn shuffles_every_other_track_after_the_current_one() {
+    let mut queue = playlist(1);
+
+    queue.set_shuffle(true, &mut AlwaysFirst);
+
+    assert_eq!(Some("b"), title(queue.current()));
+    assert_eq!(vec!["b", "c", "a"], titles(&queue));
+}
+
+#[test]
+fn restores_the_playlist_order_when_shuffle_is_turned_off() {
+    let mut queue = playlist(1);
+    queue.set_shuffle(true, &mut AlwaysFirst);
+
+    queue.set_shuffle(false, &mut AlwaysFirst);
+
+    assert_eq!(vec!["a", "b", "c"], titles(&queue));
+    assert_eq!(Some("b"), title(queue.current()));
+}
+
+#[test]
+fn shuffles_a_playlist_loaded_after_shuffle_was_chosen() {
+    let mut queue = PlayQueue::default();
+    queue.set_shuffle(true, &mut AlwaysFirst);
+
+    let tracks = vec![track("a"), track("b"), track("c")];
+    assert_eq!(Ok(()), queue.load(tracks, 1, &mut AlwaysFirst));
+
+    assert_eq!(vec!["b", "c", "a"], titles(&queue));
+}
+
+#[test]
+fn announces_the_track_that_follows() {
+    let mut queue = playlist(0);
+    assert_eq!(Some("b"), title(queue.upcoming()));
+
+    queue.set_repeat_one(true);
+
+    assert_eq!(Some("a"), title(queue.upcoming()));
+}
+
+#[test]
+fn needs_no_radio_while_a_track_is_repeated() {
+    let mut queue = playlist(2);
+
+    queue.set_repeat_one(true);
+
+    assert!(!queue.needs_radio());
+}

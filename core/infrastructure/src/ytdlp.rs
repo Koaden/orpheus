@@ -1,0 +1,90 @@
+use std::io;
+use std::time::Duration;
+
+use orpheus_domain::{
+    CatalogError, ResolveError, Source, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+mod process;
+
+pub use process::Workers;
+
+const SEARCH_RESULTS: usize = 10;
+const RADIO_SIZE: usize = 25;
+/// One for the listener, one for the radio and four for the tracks resolved ahead.
+const WARM_WORKERS: usize = 6;
+
+#[derive(Clone)]
+pub struct YtDlp {
+    workers: Workers,
+}
+
+impl YtDlp {
+    /// Loads yt-dlp now, so that the first request does not pay for it.
+    pub fn start() -> io::Result<Self> {
+        let workers = Workers::start(WARM_WORKERS)?;
+        Ok(Self { workers })
+    }
+
+    fn tracks(&self, request: Value) -> Result<Vec<Track>, CatalogError> {
+        parse_tracks(self.workers.ask(&request).map_err(CatalogError)?)
+    }
+}
+
+impl TrackCatalog for YtDlp {
+    fn search(&self, query: &str) -> Result<Vec<Track>, CatalogError> {
+        self.tracks(json!({"op": "search", "query": query, "limit": SEARCH_RESULTS}))
+    }
+
+    fn radio(&self, seed: &Track) -> Result<Vec<Track>, CatalogError> {
+        let Source::YouTube { video_id } = &seed.source;
+        self.tracks(json!({"op": "radio", "video_id": video_id, "limit": RADIO_SIZE}))
+    }
+}
+
+impl StreamResolver for YtDlp {
+    fn resolve(&self, track: &Track, need: StreamNeed) -> Result<StreamUrl, ResolveError> {
+        let Source::YouTube { video_id } = &track.source;
+        let reliable = need == StreamNeed::Reliable;
+        let request = json!({"op": "resolve", "video_id": video_id, "reliable": reliable});
+        let answer = self.workers.ask(&request).map_err(ResolveError)?;
+        match answer["url"].as_str() {
+            Some(url) => Ok(StreamUrl(url.to_owned())),
+            None => Err(ResolveError("yt-dlp returned no URL".into())),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Playlist {
+    /// Empty when YouTube has no mix for a video.
+    #[serde(default)]
+    entries: Vec<Entry>,
+}
+
+#[derive(Deserialize)]
+struct Entry {
+    id: String,
+    title: Option<String>,
+    channel: Option<String>,
+    uploader: Option<String>,
+    duration: Option<f64>,
+}
+
+pub fn parse_tracks(answer: Value) -> Result<Vec<Track>, CatalogError> {
+    let playlist: Playlist = serde_json::from_value(answer)
+        .map_err(|error| CatalogError(format!("unexpected yt-dlp answer: {error}")))?;
+    Ok(playlist.entries.into_iter().filter_map(to_track).collect())
+}
+
+/// Removed or private videos come without a title.
+fn to_track(entry: Entry) -> Option<Track> {
+    let artist = entry.channel.or(entry.uploader).unwrap_or_default();
+    let duration = entry
+        .duration
+        .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
+    let source = Source::YouTube { video_id: entry.id };
+    Some(Track::new(entry.title?, artist, duration, source))
+}
