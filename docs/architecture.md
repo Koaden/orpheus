@@ -8,7 +8,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `core/application` | use cases | domain |
 | `core/infrastructure` | adapters (yt-dlp, mpv, later SQLite and sync) | domain |
 | `apps/cli` | commands, output, wiring | all |
-| `apps/orpheus` (M4) | Tauri app, desktop and Android | all |
+| `apps/orpheus` | Tauri app, Android and desktop: commands, views, page in `ui/`, wiring | all |
 
 ## Ports
 
@@ -16,14 +16,14 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 |---|---|---|
 | `TrackCatalog` | search, radio from a track | ytmusicapi (search), yt-dlp |
 | `StreamResolver` | turn a track into a playable audio URL | yt-dlp |
-| `AudioPlayer` | play, pause, status | mpv |
+| `AudioPlayer` | play, pause, status | mpv (PC), ExoPlayer (Android) |
 | `Randomness` | shuffle | fastrand |
 
 Later milestones add their own ports (library storage, downloads, sync transport) when they start.
 
 ## Design
 - One file per model, port and error. All tests live in the root `tests/` crate, one folder per layer, and only use public APIs.
-- A use case is a struct receiving its ports, with a `run` method. No bus. `Playback` is the exception: a listening session keeps a state between actions, so it has one method per action.
+- A use case is a struct receiving its ports, with a `run` method. No bus. `Playback` and `Listening` are the exceptions: a listening session keeps a state between actions, so they have one method per action. `Listening` (search, then act on its results) is what both apps drive.
 - Ports are traits, used through generics. `dyn` only when the implementation is chosen at run time.
 - Synchronous code, threads for what runs aside. `async`, if sync needs it, stays inside its adapter.
 - A track has its own id, derived from its first source, so the source can be replaced later.
@@ -46,4 +46,12 @@ Later milestones add their own ports (library storage, downloads, sync transport
 - Streams come from the `visionos` client: Opus, no ad delay. Refusals (403) depend on the yt-dlp session (its cookies), not on the track: about one new session in five has nearly all its URLs refused, the others none. The worker checks each URL with the request the player will make, and changes session on a refusal. Last resort: the `tv_simply` client, lower quality (AAC) but neither refused nor delayed. A track the player still cannot play is retried once with it.
 - Dead ends: the default client answers 403 for about 6 s (ad delay), and skipping the web page (`player_skip`) triggers YouTube's bot check.
 - `Playback` caches stream URLs, resolves the search results and the next track ahead, and loads the radio in the background. A track that cannot be played is skipped, three failures in a row stop the queue.
+- Without a JavaScript runtime (a phone) the `tv_simply` fallback cannot run: the worker then renews its session and retries `visionos`.
 - yt-dlp breaks when YouTube changes: keep every detail of it inside its adapter, and keep it up to date (`python -m pip install -U -r requirements.txt`).
+
+## Android
+- The Rust core runs unchanged. Two adapters live in `apps/orpheus/src/android.rs` and call one Kotlin plugin, `OrpheusPlugin`: `YtDlpBridge` (yt-dlp on the embedded Python, Chaquopy) and `AudioPlayer` (ExoPlayer).
+- The same `worker.py` serves both platforms: worker processes on the PC, a thread pool in the app.
+- Embedded Python exists for 64-bit only: the APK is built for arm64-v8a and x86_64.
+- Back sends the app to the background: closing the activity would end the process and the music.
+- No media service yet: no notification or lock screen controls, and Android may stop the app in the background.

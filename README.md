@@ -64,6 +64,20 @@ cargo install cargo-deny --locked
 cargo deny check
 ```
 
+## Android
+
+Needs Android Studio (SDK and NDK), `rustup target add aarch64-linux-android`, `cargo install tauri-cli`, Python 3.13 on the PC, and the variables `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`. The phone needs USB debugging.
+
+From `apps/orpheus`:
+
+```powershell
+cargo tauri android build --debug --apk --target aarch64
+```
+
+```powershell
+adb install -r gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+```
+
 ## Documentation
 
 - [Product](docs/product.md): needs, scope, roadmap
