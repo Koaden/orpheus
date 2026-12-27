@@ -1,17 +1,35 @@
 # Product
 
 ## Need
-Replace a paid music streaming subscription with a small personal app, and learn Rust while building it. Users: me, maybe a few friends, each running their own copy.
+Replace a paid music streaming subscription with a personal app. Users: me and a few friends, each running their own copy.
 
-## V1: command line
-- `search <query>`: list matching tracks (title, artist or channel, duration).
-- `play <number>`: stream a result without downloading it.
-- A play queue: add, next, previous.
+## Scope
+- Search and stream, without downloading by default.
+- Download a track for offline use. A downloaded track is always played locally.
+- Personal playlists.
+- Discovery: a radio built from a track (YouTube mix).
+- Listening history, for statistics and a yearly recap.
+- Several devices (PC, phone) kept in sync over the local network, automatically, eventually consistent.
+- Later: playlist import from Spotify and Deezer exports.
 
-## Later
-1. Tauri 2 desktop app: player, playlists, library (SQLite).
-2. Mobile. The phone must resolve streams itself or go through a home server: to be decided. Android is far simpler than iOS.
+## Platforms
+Windows and Android first. iOS last, with no commitment.
+
+## Milestones
+| # | Content | Outcome |
+|---|---|---|
+| M0 | Workspace, docs, CI | done |
+| M1 | CLI: search, stream, play queue, shuffle, repeat, radio | listen from the terminal |
+| M2 | Android spike: play a stream on a real phone | biggest risk lifted |
+| M3 | SQLite library, playlists, downloads, event log | a real library |
+| M4 | Tauri desktop app | daily use on PC |
+| M5 | Android app, playback with the screen off | daily use on mobile |
+| M6 | Wi-Fi sync between paired devices | cancel Spotify |
+| M7 | Statistics and recap | |
+| M8 | Spotify and Deezer import | |
+| M9 | iOS | |
 
 ## Out of scope
-- Hosting or sharing audio.
-- Accounts, social features, recommendations.
+- Hosting, relaying or sharing audio.
+- Accounts and any server.
+- Social features, personalised recommendations.

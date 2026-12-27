@@ -13,6 +13,10 @@ Personal music player that streams audio from YouTube through yt-dlp. Written in
 
 `yt-dlp` and `mpv` must be on the `PATH`.
 
+## Layout
+
+`core/` holds the three layers shared by every app, `apps/` what we run.
+
 ## Commands
 
 ```powershell
