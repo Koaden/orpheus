@@ -5,17 +5,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[2] / "core/infrastructure/src/ytdlp"))
 
 import worker  # noqa: E402
+import yt_dlp  # noqa: E402
 
 
 class YouTube:
     """Refuses the fast streams of its first sessions."""
 
-    def __init__(self, refused_sessions):
+    def __init__(self, refused_sessions, has_javascript=True):
         self.refused_sessions = refused_sessions
+        self.has_javascript = has_javascript
         self.session = 0
 
     def extract(self, url, **options):
         if options == worker.RELIABLE_STREAM:
+            if not self.has_javascript:
+                raise yt_dlp.utils.DownloadError("no JavaScript runtime")
             return {"url": "reliable"}
         return {"url": f"fast from session {self.session}"}
 
@@ -44,6 +48,16 @@ class ResolveTest(unittest.TestCase):
 
     def test_goes_straight_to_the_reliable_stream_on_request(self):
         self.assertEqual({"url": "reliable"}, YouTube(refused_sessions=0).resolve(reliable=True))
+
+    def test_renews_the_fast_stream_where_the_reliable_one_cannot_run(self):
+        youtube = YouTube(refused_sessions=0, has_javascript=False)
+
+        self.assertEqual({"url": "fast from session 1"}, youtube.resolve(reliable=True))
+
+    def test_checks_the_streams_that_replace_the_reliable_one(self):
+        youtube = YouTube(refused_sessions=2, has_javascript=False)
+
+        self.assertEqual({"url": "fast from session 2"}, youtube.resolve(reliable=True))
 
 
 def result(kind, video_id, **details):

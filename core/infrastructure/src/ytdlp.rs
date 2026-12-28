@@ -9,7 +9,18 @@ use serde_json::{Value, json};
 
 mod process;
 
-pub use process::Workers;
+pub use process::{Workers, read_answer};
+
+/// Carries a request to `worker.py` and brings back its answer.
+pub trait YtDlpBridge {
+    fn ask(&self, request: &Value) -> Result<Value, String>;
+}
+
+impl YtDlpBridge for Workers {
+    fn ask(&self, request: &Value) -> Result<Value, String> {
+        Workers::ask(self, request)
+    }
+}
 
 const SEARCH_RESULTS: usize = 10;
 const RADIO_SIZE: usize = 25;
@@ -17,23 +28,29 @@ const RADIO_SIZE: usize = 25;
 const WARM_WORKERS: usize = 6;
 
 #[derive(Clone)]
-pub struct YtDlp {
-    workers: Workers,
+pub struct YtDlp<B = Workers> {
+    bridge: B,
 }
 
 impl YtDlp {
     /// Loads yt-dlp now, so that the first request does not pay for it.
     pub fn start() -> io::Result<Self> {
         let workers = Workers::start(WARM_WORKERS)?;
-        Ok(Self { workers })
-    }
-
-    fn tracks(&self, request: Value) -> Result<Vec<Track>, CatalogError> {
-        parse_tracks(self.workers.ask(&request).map_err(CatalogError)?)
+        Ok(Self::with_bridge(workers))
     }
 }
 
-impl TrackCatalog for YtDlp {
+impl<B: YtDlpBridge> YtDlp<B> {
+    pub fn with_bridge(bridge: B) -> Self {
+        Self { bridge }
+    }
+
+    fn tracks(&self, request: Value) -> Result<Vec<Track>, CatalogError> {
+        parse_tracks(self.bridge.ask(&request).map_err(CatalogError)?)
+    }
+}
+
+impl<B: YtDlpBridge> TrackCatalog for YtDlp<B> {
     fn search(&self, query: &str) -> Result<Vec<Track>, CatalogError> {
         self.tracks(json!({"op": "search", "query": query, "limit": SEARCH_RESULTS}))
     }
@@ -44,12 +61,12 @@ impl TrackCatalog for YtDlp {
     }
 }
 
-impl StreamResolver for YtDlp {
+impl<B: YtDlpBridge> StreamResolver for YtDlp<B> {
     fn resolve(&self, track: &Track, need: StreamNeed) -> Result<StreamUrl, ResolveError> {
         let Source::YouTube { video_id } = &track.source;
         let reliable = need == StreamNeed::Reliable;
         let request = json!({"op": "resolve", "video_id": video_id, "reliable": reliable});
-        let answer = self.workers.ask(&request).map_err(ResolveError)?;
+        let answer = self.bridge.ask(&request).map_err(ResolveError)?;
         match answer["url"].as_str() {
             Some(url) => Ok(StreamUrl(url.to_owned())),
             None => Err(ResolveError("yt-dlp returned no URL".into())),

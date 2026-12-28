@@ -2,6 +2,7 @@
 
 import json
 import sys
+import threading
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -21,7 +22,8 @@ RELIABLE_STREAM = stream_options("tv_simply")
 ENTRY_FIELDS = ("id", "title", "channel", "uploader", "duration")
 PLAYABLE_RESULTS = ("song", "video")
 
-_downloaders = {}
+# A YoutubeDL serves one thread at a time: Android calls this module from several.
+_local = threading.local()
 _music = ytmusicapi.YTMusic()
 
 
@@ -31,16 +33,23 @@ def session_key(options):
 
 def extract(url, **options):
     key = session_key(options)
-    if key not in _downloaders:
-        _downloaders[key] = yt_dlp.YoutubeDL(
+    downloaders = thread_downloaders()
+    if key not in downloaders:
+        downloaders[key] = yt_dlp.YoutubeDL(
             {"quiet": True, "no_warnings": True, "noplaylist": True, **options}
         )
-    return _downloaders[key].extract_info(url, download=False)
+    return downloaders[key].extract_info(url, download=False)
+
+
+def thread_downloaders():
+    if not hasattr(_local, "downloaders"):
+        _local.downloaders = {}
+    return _local.downloaders
 
 
 def renew_session(**options):
     """The next extraction starts with new cookies, hence as another visitor for YouTube."""
-    _downloaders.pop(session_key(options), None)
+    thread_downloaders().pop(session_key(options), None)
 
 
 def is_playable(stream_url):
@@ -107,7 +116,16 @@ def resolve(
         if is_playable(info["url"]):
             return {"url": info["url"]}
         renew_session(**FAST_STREAM)
-    return {"url": extract(url, **RELIABLE_STREAM)["url"]}
+    try:
+        return {"url": extract(url, **RELIABLE_STREAM)["url"]}
+    except yt_dlp.utils.DownloadError:
+        # It needs a JavaScript runtime, which a phone lacks: new visitors on the fast one.
+        for _ in range(FAST_ATTEMPTS):
+            renew_session(**FAST_STREAM)
+            stream_url = extract(url, **FAST_STREAM)["url"]
+            if is_playable(stream_url):
+                break
+        return {"url": stream_url}
 
 
 def answer(request):
@@ -121,15 +139,20 @@ def answer(request):
             return resolve(request["video_id"], request["reliable"])
 
 
+def answer_line(line):
+    """One JSON request, one JSON answer."""
+    try:
+        response = {"ok": answer(json.loads(line))}
+    except Exception as error:
+        response = {"error": str(error)}
+    return json.dumps(response)
+
+
 def main():
     answers = sys.stdout
     sys.stdout = sys.stderr
     for line in sys.stdin:
-        try:
-            response = {"ok": answer(json.loads(line))}
-        except Exception as error:
-            response = {"error": str(error)}
-        print(json.dumps(response), file=answers, flush=True)
+        print(answer_line(line), file=answers, flush=True)
 
 
 if __name__ == "__main__":
