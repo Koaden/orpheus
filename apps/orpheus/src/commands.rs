@@ -1,0 +1,128 @@
+//! What the page can ask. Each answer is what it should show next.
+
+use std::fmt::Display;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use orpheus_domain::EndOfQueue;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use crate::platform::Session;
+use crate::view::View;
+
+const TICK: Duration = Duration::from_millis(500);
+
+pub struct Shared(Mutex<Session>);
+
+impl Shared {
+    pub fn lock(&self) -> MutexGuard<'_, Session> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Makes the session available to the commands and keeps chaining its tracks.
+pub fn open<R: Runtime>(app: &AppHandle<R>, session: Session) {
+    app.manage(Shared(Mutex::new(session)));
+    let app = app.clone();
+    thread::spawn(move || {
+        loop {
+            thread::sleep(TICK);
+            tick(&app);
+        }
+    });
+}
+
+fn tick<R: Runtime>(app: &AppHandle<R>) {
+    let shared = app.state::<Shared>();
+    let mut session = shared.lock();
+    let before = View::from(&*session);
+    let advanced = session.advance_if_finished();
+    let after = View::from(&*session);
+    // Emitting fails only while the page is gone, and it asks for the state when back.
+    if after != before {
+        let _ = app.emit("changed", after);
+    }
+    if let Err(error) = advanced {
+        let _ = app.emit("problem", error.to_string());
+    }
+}
+
+fn act<E: Display>(
+    shared: &Shared,
+    action: impl FnOnce(&mut Session) -> Result<(), E>,
+) -> Result<View, String> {
+    let mut session = shared.lock();
+    action(&mut session).map_err(|error| error.to_string())?;
+    Ok(View::from(&*session))
+}
+
+#[tauri::command(async)]
+pub fn state(shared: State<'_, Shared>) -> View {
+    View::from(&*shared.lock())
+}
+
+#[tauri::command(async)]
+pub fn search(shared: State<'_, Shared>, query: String) -> Result<View, String> {
+    act(&shared, |session| session.search(&query))
+}
+
+#[tauri::command(async)]
+pub fn play(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
+    act(&shared, |session| session.play(index))
+}
+
+#[tauri::command(async)]
+pub fn play_from(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
+    act(&shared, |session| session.play_from(index))
+}
+
+#[tauri::command(async)]
+pub fn add(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
+    act(&shared, |session| session.add(index).map(drop))
+}
+
+/// Says whether there was a next track.
+#[tauri::command(async)]
+pub fn next(shared: State<'_, Shared>) -> Result<bool, String> {
+    shared.lock().play_next().map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn previous(shared: State<'_, Shared>) -> Result<View, String> {
+    act(&shared, Session::previous)
+}
+
+#[tauri::command(async)]
+pub fn toggle_pause(shared: State<'_, Shared>) -> Result<View, String> {
+    act(&shared, Session::toggle_pause)
+}
+
+#[tauri::command(async)]
+pub fn stop(shared: State<'_, Shared>) {
+    shared.lock().stop();
+}
+
+#[tauri::command(async)]
+pub fn set_shuffle(shared: State<'_, Shared>, on: bool) -> View {
+    let mut session = shared.lock();
+    session.set_shuffle(on);
+    View::from(&*session)
+}
+
+#[tauri::command(async)]
+pub fn set_repeat_one(shared: State<'_, Shared>, on: bool) {
+    shared.lock().set_repeat_one(on);
+}
+
+#[tauri::command(async)]
+pub fn set_end_of_queue(shared: State<'_, Shared>, end: String) -> Result<(), String> {
+    let end_of_queue = match end.as_str() {
+        "radio" => EndOfQueue::Radio,
+        "stop" => EndOfQueue::Stop,
+        "repeat" => EndOfQueue::Repeat,
+        _ => return Err(format!("unknown end of queue: {end}")),
+    };
+    shared.lock().set_end_of_queue(end_of_queue);
+    Ok(())
+}

@@ -1,0 +1,177 @@
+:root {
+  --background: #121212;
+  --surface: #1e1e1e;
+  --text: #f2f2f2;
+  --muted: #a7a7a7;
+  --accent: #1db954;
+  --danger: #ff8a80;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.4 system-ui, sans-serif;
+}
+
+button,
+input,
+select {
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-width: 48px;
+  padding: 0 12px;
+}
+
+button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--background);
+}
+
+header {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+form,
+nav,
+.transport,
+.settings {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+nav button {
+  flex: 1;
+}
+
+#message {
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+#message.error {
+  color: var(--danger);
+}
+
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 12px;
+}
+
+#empty {
+  padding: 24px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.track {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  padding: 4px 0;
+  text-align: left;
+}
+
+div.track {
+  min-height: 48px;
+}
+
+.track span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track small {
+  color: var(--muted);
+}
+
+.current .track span {
+  color: var(--accent);
+}
+
+footer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+}
+
+footer button,
+footer select {
+  background: var(--background);
+}
+
+footer button[aria-pressed="true"] {
+  background: var(--accent);
+}
+
+#now {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transport button {
+  flex: 1;
+  font-size: 1.3rem;
+}
+
+.settings {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+label {
+  color: var(--muted);
+}
+
+select {
+  margin-left: 4px;
+  padding: 0 8px;
+  color: var(--text);
+}

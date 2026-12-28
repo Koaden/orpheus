@@ -1,0 +1,52 @@
+use orpheus_domain::{EndOfQueue, Track};
+use serde::Serialize;
+
+use crate::platform::Session;
+
+/// What the page shows.
+#[derive(Clone, PartialEq, Serialize)]
+pub struct View {
+    results: Vec<TrackView>,
+    queue: Vec<TrackView>,
+    /// Position of the current track in the queue.
+    position: usize,
+    now: Option<TrackView>,
+    shuffle: bool,
+    repeat_one: bool,
+    end: &'static str,
+}
+
+#[derive(Clone, PartialEq, Serialize)]
+struct TrackView {
+    title: String,
+    artist: String,
+    seconds: Option<u64>,
+}
+
+impl From<&Session> for View {
+    fn from(session: &Session) -> Self {
+        Self {
+            results: session.results().iter().map(TrackView::from).collect(),
+            queue: session.queue().tracks().map(TrackView::from).collect(),
+            position: session.queue().position(),
+            now: session.now_playing().map(TrackView::from),
+            shuffle: session.queue().is_shuffled(),
+            repeat_one: session.queue().is_repeating_one(),
+            end: match session.queue().end_of_queue() {
+                EndOfQueue::Radio => "radio",
+                EndOfQueue::Stop => "stop",
+                EndOfQueue::Repeat => "repeat",
+            },
+        }
+    }
+}
+
+impl From<&Track> for TrackView {
+    fn from(track: &Track) -> Self {
+        Self {
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+            seconds: track.duration.map(|duration| duration.as_secs()),
+        }
+    }
+}

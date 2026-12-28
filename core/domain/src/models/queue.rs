@@ -64,6 +64,18 @@ impl PlayQueue {
         self.position
     }
 
+    pub fn is_shuffled(&self) -> bool {
+        self.shuffled
+    }
+
+    pub fn is_repeating_one(&self) -> bool {
+        self.repeat_one
+    }
+
+    pub fn end_of_queue(&self) -> EndOfQueue {
+        self.end_of_queue
+    }
+
     /// The track that follows when the current one ends.
     pub fn upcoming(&self) -> Option<&Track> {
         if self.repeat_one {
