@@ -1,77 +1,8 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use orpheus_application::{Playback, PlaybackError};
-use orpheus_domain::{
-    AudioPlayer, CatalogError, EndOfQueue, PlayerError, PlayerStatus, ResolveError, StreamNeed,
-    StreamResolver, StreamUrl, Track, TrackCatalog,
-};
+use orpheus_domain::{CatalogError, EndOfQueue, Track, TrackCatalog};
 use orpheus_tests::{AlwaysFirst, track};
 
-#[derive(Clone)]
-struct FixedRadio(Vec<Track>);
-
-impl TrackCatalog for FixedRadio {
-    fn search(&self, _query: &str) -> Result<Vec<Track>, CatalogError> {
-        Ok(self.0.clone())
-    }
-
-    fn radio(&self, _seed: &Track) -> Result<Vec<Track>, CatalogError> {
-        Ok(self.0.clone())
-    }
-}
-
-struct UrlFromId;
-
-impl StreamResolver for UrlFromId {
-    fn resolve(&self, track: &Track, need: StreamNeed) -> Result<StreamUrl, ResolveError> {
-        if track.id.to_string() == "youtube:broken" {
-            return Err(ResolveError("private video".into()));
-        }
-        Ok(match need {
-            StreamNeed::Fast => StreamUrl(track.id.to_string()),
-            StreamNeed::Reliable => StreamUrl(format!("reliable {}", track.id)),
-        })
-    }
-}
-
-#[derive(Clone, Default)]
-struct RecordingPlayer {
-    played: Rc<RefCell<Vec<String>>>,
-    finished: Rc<RefCell<bool>>,
-    failed: Rc<RefCell<bool>>,
-    idle: Rc<RefCell<bool>>,
-}
-
-impl AudioPlayer for RecordingPlayer {
-    fn play(&mut self, url: &StreamUrl) -> Result<(), PlayerError> {
-        self.played.borrow_mut().push(url.0.clone());
-        *self.finished.borrow_mut() = false;
-        *self.failed.borrow_mut() = false;
-        *self.idle.borrow_mut() = false;
-        Ok(())
-    }
-
-    fn toggle_pause(&mut self) -> Result<(), PlayerError> {
-        Ok(())
-    }
-
-    fn stop(&mut self) {
-        *self.finished.borrow_mut() = false;
-    }
-
-    fn status(&mut self) -> PlayerStatus {
-        if *self.idle.borrow() {
-            PlayerStatus::Idle
-        } else if *self.failed.borrow() {
-            PlayerStatus::Failed
-        } else if *self.finished.borrow() {
-            PlayerStatus::Finished
-        } else {
-            PlayerStatus::Playing
-        }
-    }
-}
+use crate::fakes::{FixedRadio, RecordingPlayer, UrlFromId};
 
 #[test]
 fn chains_the_radio_after_a_single_track() -> Result<(), PlaybackError> {
