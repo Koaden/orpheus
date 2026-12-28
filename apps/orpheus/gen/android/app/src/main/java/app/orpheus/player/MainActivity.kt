@@ -1,4 +1,4 @@
-package dev.koaden.orpheus
+package app.orpheus.player
 
 import android.os.Bundle
 import android.view.View

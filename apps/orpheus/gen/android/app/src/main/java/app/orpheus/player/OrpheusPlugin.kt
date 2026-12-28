@@ -1,4 +1,4 @@
-package dev.koaden.orpheus
+package app.orpheus.player
 
 import android.app.Activity
 import androidx.media3.common.AudioAttributes
