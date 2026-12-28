@@ -1,72 +1,61 @@
 # Orpheus
 
-Personal music player that streams audio from YouTube through yt-dlp. Written in Rust, CLI first, then a Tauri 2 app.
+A personal music player that streams audio from YouTube through [yt-dlp](https://github.com/yt-dlp/yt-dlp). Written in Rust, with a terminal interface and a [Tauri 2](https://tauri.app) app for Windows and Android.
 
-## Prerequisites (Windows, no WSL, no Docker)
+No account, no server: everyone runs their own copy.
+
+## Status
+
+Early stage, built from source. There are no releases yet.
+
+| Interface | State |
+|---|---|
+| Terminal (Windows) | search, play, queue, shuffle, repeat, radio |
+| Desktop app (Windows) | experimental, same features |
+| Android app | experimental, same features, no notification or lock screen controls |
+
+The apps' interface is in French only for now. What comes next is in the [roadmap](ROADMAP.md).
+
+## Quick start (Windows)
 
 | Tool | Role | Install |
 |---|---|---|
 | Rust (rustup, MSVC toolchain) | build | https://rustup.rs |
 | Python 3.10+ | runs yt-dlp | `winget install Python.Python.3.13` |
-| yt-dlp and ytmusicapi (Python libraries) | stream URLs and search | `python -m pip install -U -r requirements.txt` |
 | Deno | JavaScript runtime required by yt-dlp for YouTube | `winget install DenoLand.Deno` |
-| mpv | audio output of the CLI | `winget install shinchiro.mpv` |
+| mpv | audio output | `winget install shinchiro.mpv` |
 
-`python` and `mpv` must be on the `PATH`.
+`python` and `mpv` must be on the `PATH`. Then:
 
-## Layout
+```powershell
+git clone https://github.com/Koaden/orpheus.git
+```
 
-`core/` holds the three layers shared by every app, `apps/` what we run.
+```powershell
+cd orpheus
+```
 
-## Commands
+```powershell
+python -m pip install -U -r requirements.txt
+```
 
 ```powershell
 cargo run -p orpheus-cli
 ```
 
-Then type `help`. A first session: `search around the world`, `play 1`, `next`, `queue`, `quit`.
+A first session: `search around the world`, `play 1`, `next`, `queue`, `quit`. Type `help` for every command.
+
+The desktop app needs the same tools:
 
 ```powershell
-cargo test
+cargo run -p orpheus-app
 ```
 
-```powershell
-cargo clippy --all-targets -- -D warnings
-```
-
-```powershell
-cargo fmt
-```
-
-```powershell
-python -m unittest discover -s tests/python
-```
-
-Python lint and format, and the dependency audit:
-
-```powershell
-python -m pip install -r requirements-dev.txt
-```
-
-```powershell
-ruff check .
-```
-
-```powershell
-ruff format .
-```
-
-```powershell
-cargo install cargo-deny --locked
-```
-
-```powershell
-cargo deny check
-```
+When playback stops working, YouTube has usually changed something: update the Python libraries with the `pip install` command above.
 
 ## Android
 
-Needs Android Studio (SDK and NDK), `rustup target add aarch64-linux-android`, `cargo install tauri-cli`, Python 3.13 on the PC, and the variables `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`. The phone needs USB debugging.
+Needs Android Studio (SDK and NDK), `rustup target add aarch64-linux-android`, `cargo install tauri-cli`, Python 3.13 on the computer, and the variables `JAVA_HOME`, `ANDROID_HOME`, `NDK_HOME`. The phone needs USB debugging.
 
 From `apps/orpheus`:
 
@@ -80,9 +69,15 @@ adb install -r gen/android/app/build/outputs/apk/universal/debug/app-universal-d
 
 ## Documentation
 
-- [Product](docs/product.md): needs, scope, roadmap
+- [Product](docs/product.md): needs and scope
+- [Roadmap](ROADMAP.md): done, next, later
 - [Architecture](docs/architecture.md): layers, ports, rules
+- [Contributing](CONTRIBUTING.md): build, test, propose a change
 
-## Usage limits
+## Disclaimer
 
-Personal use. YouTube's terms of service do not allow this kind of access. Share the code, never the audio files, and do not host a server that redistributes streams.
+Orpheus is not affiliated with, or endorsed by, YouTube or Google. YouTube's terms of service do not allow this kind of access: you use it at your own risk and for personal use only. This repository hosts no audio. Do not use the code to redistribute streams or files.
+
+## License
+
+[GPL-3.0-or-later](LICENSE).

@@ -16,7 +16,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 |---|---|---|
 | `TrackCatalog` | search, radio from a track | ytmusicapi (search), yt-dlp |
 | `StreamResolver` | turn a track into a playable audio URL | yt-dlp |
-| `AudioPlayer` | play, pause, status | mpv (PC), ExoPlayer (Android) |
+| `AudioPlayer` | play, pause, status | mpv (Windows), ExoPlayer (Android) |
 | `Randomness` | shuffle | fastrand |
 
 Later milestones add their own ports (library storage, downloads, sync transport) when they start.
@@ -29,7 +29,8 @@ Later milestones add their own ports (library storage, downloads, sync transport
 - A track has its own id, derived from its first source, so the source can be replaced later.
 - Playback rules live in `PlayQueue`: start position, shuffle, repeat one, end of queue (radio by default, stop, repeat).
 
-## Local-first sync (M3 and M6)
+## Local-first sync (planned)
+Not implemented yet: milestones M3 and M6 of the [roadmap](../ROADMAP.md).
 - Every device holds a full copy. There is no server and no account.
 - Each change is an event in an append-only log: track added to or removed from a playlist, track listened (when, how long). State is rebuilt from the log.
 - Devices are paired once, then exchange the events they miss when both are on the same network.

@@ -3,6 +3,7 @@ name = "orpheus-infrastructure"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 orpheus-domain.workspace = true
