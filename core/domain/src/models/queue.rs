@@ -9,7 +9,7 @@ pub enum EndOfQueue {
 }
 
 #[derive(Debug, Default)]
-pub struct PlayQueue {
+pub struct Queue {
     tracks: Vec<Track>,
     /// Indexes of `tracks` in playing order, so that shuffling can be undone.
     order: Vec<usize>,
@@ -19,7 +19,7 @@ pub struct PlayQueue {
     end_of_queue: EndOfQueue,
 }
 
-impl PlayQueue {
+impl Queue {
     /// Replaces the queue. Shuffling, once chosen, applies to it too.
     pub fn load(
         &mut self,

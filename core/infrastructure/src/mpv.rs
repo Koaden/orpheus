@@ -20,7 +20,7 @@ const ANSWER_LINES: usize = 100;
 const ANSWER_TIMEOUT: Duration = Duration::from_millis(200);
 
 /// One mpv process per track, controlled through its named pipe (Windows).
-pub struct MpvPlayer {
+pub struct MpvAudioPlayer {
     program: String,
     leading_args: Vec<String>,
     process: Option<Child>,
@@ -28,13 +28,13 @@ pub struct MpvPlayer {
     volume: Volume,
 }
 
-impl Default for MpvPlayer {
+impl Default for MpvAudioPlayer {
     fn default() -> Self {
         Self::with_command("mpv", Vec::new())
     }
 }
 
-impl MpvPlayer {
+impl MpvAudioPlayer {
     /// Runs another program in place of mpv, given `leading_args` before mpv's own.
     pub fn with_command(program: impl Into<String>, leading_args: Vec<String>) -> Self {
         static PLAYERS: AtomicUsize = AtomicUsize::new(0);
@@ -105,7 +105,7 @@ fn is_not_ready(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::NotFound || error.raw_os_error() == Some(PIPE_BUSY)
 }
 
-impl AudioPlayer for MpvPlayer {
+impl AudioPlayer for MpvAudioPlayer {
     fn play(&mut self, _track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
         self.stop();
         let process = Command::new(&self.program)
@@ -160,7 +160,7 @@ impl AudioPlayer for MpvPlayer {
     }
 }
 
-impl VolumeControl for MpvPlayer {
+impl VolumeControl for MpvAudioPlayer {
     fn volume(&self) -> Volume {
         self.volume
     }
@@ -174,7 +174,7 @@ impl VolumeControl for MpvPlayer {
     }
 }
 
-impl Drop for MpvPlayer {
+impl Drop for MpvAudioPlayer {
     fn drop(&mut self) {
         self.stop();
     }

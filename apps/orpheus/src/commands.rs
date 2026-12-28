@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::PlaybackError;
+use orpheus_application::PlayQueueError;
 use orpheus_domain::EndOfQueue;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
@@ -43,7 +43,7 @@ fn tick<R: Runtime>(app: &AppHandle<R>) {
 /// Runs an action the page did not ask for, then tells it what changed.
 pub fn drive<R: Runtime, T>(
     app: &AppHandle<R>,
-    action: impl FnOnce(&mut Session) -> Result<T, PlaybackError>,
+    action: impl FnOnce(&mut Session) -> Result<T, PlayQueueError>,
 ) {
     let shared = app.state::<Shared>();
     let mut session = shared.lock();
@@ -106,19 +106,25 @@ pub fn previous(shared: State<'_, Shared>) -> Result<View, String> {
 
 #[tauri::command(async)]
 pub fn toggle_pause(shared: State<'_, Shared>) -> Result<View, String> {
-    act(&shared, Session::toggle_pause)
+    act(&shared, |session| session.play_track.toggle_pause())
 }
 
 /// Seconds into the current track.
 #[tauri::command(async)]
 pub fn position(shared: State<'_, Shared>) -> Option<u64> {
-    shared.lock().position().map(|position| position.as_secs())
+    shared
+        .lock()
+        .play_track
+        .position()
+        .map(|position| position.as_secs())
 }
 
 #[tauri::command(async)]
 pub fn seek(shared: State<'_, Shared>, track: String, seconds: u64) -> Result<View, String> {
     act(&shared, |session| {
-        session.seek(&track, Duration::from_secs(seconds))
+        session
+            .play_track
+            .seek(&track, Duration::from_secs(seconds))
     })
 }
 
@@ -127,13 +133,14 @@ pub fn seek(shared: State<'_, Shared>, track: String, seconds: u64) -> Result<Vi
 pub fn set_volume(shared: State<'_, Shared>, percent: u8) -> Result<(), String> {
     shared
         .lock()
+        .play_track
         .set_volume(Volume::new(percent))
         .map_err(|error| error.to_string())
 }
 
 #[tauri::command(async)]
 pub fn stop(shared: State<'_, Shared>) {
-    shared.lock().stop();
+    shared.lock().play_track.stop();
 }
 
 #[tauri::command(async)]

@@ -1,0 +1,119 @@
+use std::thread;
+use std::time::Duration;
+
+use orpheus_application::SessionError;
+use orpheus_domain::{EndOfQueue, Track};
+use orpheus_tests::track;
+
+use crate::fakes::{Listener, RecordingPlayer, searched, with_radio};
+
+fn both() -> Vec<Track> {
+    vec![track("a"), track("b")]
+}
+
+fn queued(session: &Listener) -> Vec<&Track> {
+    session.queue().tracks().collect()
+}
+
+#[test]
+fn plays_the_picked_result_alone() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+
+    session.play(1)?;
+
+    assert_eq!(vec![&track("b")], queued(&session));
+    assert_eq!(vec!["youtube:b"], *player.played.borrow());
+    Ok(())
+}
+
+#[test]
+fn plays_the_results_as_a_playlist_from_the_picked_one() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+
+    session.play_from(1)?;
+
+    assert_eq!(vec![&track("a"), &track("b")], queued(&session));
+    assert_eq!(vec!["youtube:b"], *player.played.borrow());
+    Ok(())
+}
+
+#[test]
+fn refuses_a_result_that_is_not_there() -> Result<(), SessionError> {
+    let mut session = searched(both(), &RecordingPlayer::default())?;
+
+    assert!(matches!(
+        session.play_from(2),
+        Err(SessionError::UnknownResult)
+    ));
+    assert!(matches!(session.add(2), Err(SessionError::UnknownResult)));
+    Ok(())
+}
+
+#[test]
+fn starts_an_added_result_when_nothing_was_queued() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+
+    assert!(session.add(1)?);
+
+    assert_eq!(vec!["youtube:b"], *player.played.borrow());
+    Ok(())
+}
+
+#[test]
+fn only_queues_an_added_result_behind_the_current_one() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+    session.play(0)?;
+
+    assert!(!session.add(1)?);
+
+    assert_eq!(vec![&track("a"), &track("b")], queued(&session));
+    assert_eq!(vec!["youtube:a"], *player.played.borrow());
+    Ok(())
+}
+
+#[test]
+fn loads_the_radio_as_soon_as_the_last_track_starts() -> Result<(), SessionError> {
+    let mut session = with_radio(both(), both(), &RecordingPlayer::default())?;
+
+    session.play(0)?;
+
+    for _ in 0..200 {
+        session.advance_if_finished()?;
+        if queued(&session).len() > 1 {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(vec![&track("a"), &track("b")], queued(&session));
+    Ok(())
+}
+
+#[test]
+fn plays_nothing_once_stopped() -> Result<(), SessionError> {
+    let mut session = searched(both(), &RecordingPlayer::default())?;
+    session.play(0)?;
+    assert_eq!(Some(&track("a")), session.play_track.current());
+
+    session.play_track.stop();
+
+    assert_eq!(None, session.play_track.current());
+    Ok(())
+}
+
+#[test]
+fn plays_nothing_once_the_queue_is_over() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+    session.set_end_of_queue(EndOfQueue::Stop);
+    session.play(0)?;
+
+    *player.finished.borrow_mut() = true;
+    session.advance_if_finished()?;
+
+    assert_eq!(None, session.play_track.current());
+    Ok(())
+}

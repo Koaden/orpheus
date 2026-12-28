@@ -4,9 +4,9 @@
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::Listening;
+use orpheus_application::Session as ApplicationSession;
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
-use orpheus_infrastructure::{SystemRandom, YtDlp, YtDlpBridge, read_answer};
+use orpheus_infrastructure::{SystemRandomness, YtDlp, YtDlpBridge, read_answer};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -16,7 +16,8 @@ use tauri::{AppHandle, Emitter, Wry};
 
 use crate::commands;
 
-pub type Session = Listening<YtDlp<Native>, YtDlp<Native>, ExoPlayer, SystemRandom>;
+pub type Session =
+    ApplicationSession<YtDlp<Native>, YtDlp<Native>, ExoAudioPlayer, SystemRandomness>;
 
 /// The buttons of the phone set the volume: the app has none of its own.
 pub fn volume(_session: &Session) -> Option<u8> {
@@ -29,8 +30,8 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let native =
                 Native(api.register_android_plugin("app.orpheus.player", "OrpheusPlugin")?);
             let youtube = YtDlp::with_bridge(native.clone());
-            let player = ExoPlayer(native.clone());
-            let session = Listening::new(youtube.clone(), youtube, player, SystemRandom);
+            let player = ExoAudioPlayer(native.clone());
+            let session = Session::new(youtube.clone(), youtube, player, SystemRandomness);
             commands::open(app, session);
             let app = app.clone();
             thread::spawn(move || watch_skips(app, &native));
@@ -88,9 +89,9 @@ impl YtDlpBridge for Native {
     }
 }
 
-pub struct ExoPlayer(Native);
+pub struct ExoAudioPlayer(Native);
 
-impl ExoPlayer {
+impl ExoAudioPlayer {
     fn send(&self, command: &str, arguments: Value) -> Result<(), PlayerError> {
         self.0
             .call::<Value>(command, arguments)
@@ -109,7 +110,7 @@ struct Status {
     status: String,
 }
 
-impl AudioPlayer for ExoPlayer {
+impl AudioPlayer for ExoAudioPlayer {
     fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
         let shown = json!({"url": url.0, "title": track.title, "artist": track.artist});
         self.send("play", shown)

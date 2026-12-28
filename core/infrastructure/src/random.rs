@@ -1,8 +1,8 @@
 use orpheus_domain::Randomness;
 
-pub struct SystemRandom;
+pub struct SystemRandomness;
 
-impl Randomness for SystemRandom {
+impl Randomness for SystemRandomness {
     fn below(&mut self, bound: usize) -> usize {
         fastrand::usize(..bound)
     }

@@ -2,22 +2,22 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Volume, VolumeControl};
-use orpheus_infrastructure::MpvPlayer;
+use orpheus_infrastructure::MpvAudioPlayer;
 use orpheus_tests::track;
 
 const FAKE_MPV: &str = include_str!("../fakes/fake_mpv.py");
 
-fn player() -> MpvPlayer {
-    MpvPlayer::with_command("python", vec!["-c".into(), FAKE_MPV.into()])
+fn player() -> MpvAudioPlayer {
+    MpvAudioPlayer::with_command("python", vec!["-c".into(), FAKE_MPV.into()])
 }
 
-fn playing(behaviour: &str) -> Result<MpvPlayer, PlayerError> {
+fn playing(behaviour: &str) -> Result<MpvAudioPlayer, PlayerError> {
     let mut player = player();
     player.play(&track("a"), &StreamUrl(behaviour.into()))?;
     Ok(player)
 }
 
-fn status_once_over(player: &mut MpvPlayer) -> PlayerStatus {
+fn status_once_over(player: &mut MpvAudioPlayer) -> PlayerStatus {
     let deadline = Instant::now() + Duration::from_secs(10);
     while player.status() == PlayerStatus::Playing && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(20));
@@ -74,7 +74,7 @@ fn refuses_to_pause_when_nothing_plays() {
 
 #[test]
 fn reports_a_player_that_cannot_be_started() {
-    let mut player = MpvPlayer::with_command("no-such-program", Vec::new());
+    let mut player = MpvAudioPlayer::with_command("no-such-program", Vec::new());
 
     assert!(player.play(&track("a"), &StreamUrl("ends".into())).is_err());
 }

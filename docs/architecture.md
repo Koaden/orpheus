@@ -4,7 +4,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 
 | Crate | Holds | May depend on |
 |---|---|---|
-| `core/domain` | `models/` (`Track`, `PlayQueue`, business rules), `ports/`, `errors/` | nothing |
+| `core/domain` | `models/` (`Track`, `Queue`, business rules), `ports/`, `errors/` | nothing |
 | `core/application` | use cases | domain |
 | `core/infrastructure` | adapters (yt-dlp, mpv, later SQLite and sync) | domain |
 | `apps/cli` | commands, output, wiring | all |
@@ -24,11 +24,46 @@ Later milestones add their own ports (library storage, downloads, sync transport
 
 ## Design
 - One file per model, port and error. All tests live in the root `tests/` crate, one folder per layer, and only use public APIs.
-- A use case is a struct receiving its ports, with a `run` method. No bus. `Playback` and `Listening` are the exceptions: a listening session keeps a state between actions, so they have one method per action. `Listening` (search, then act on its results) is what both apps drive.
+- A use case is a struct receiving its ports. No bus. It may have several methods when they share a state.
 - Ports are traits, used through generics. `dyn` only when the implementation is chosen at run time.
 - Synchronous code, threads for what runs aside. `async`, if sync needs it, stays inside its adapter.
 - A track has its own id, derived from its first source, so the source can be replaced later.
-- Playback rules live in `PlayQueue`: start position, shuffle, repeat one, end of queue (radio by default, stop, repeat).
+- Queue rules live in `Queue`: start position, shuffle, repeat one, end of queue (radio by default, stop, repeat).
+
+## Naming
+The same word in every layer.
+
+| Kind | Name | Example |
+|---|---|---|
+| Domain model | the noun | `Track`, `Queue`, `Volume` |
+| Use case | verb and noun | `SearchTracks`, `PlayTrack`, `PlayQueue` |
+| Port | the capability | `AudioPlayer`, `Randomness` |
+| Adapter | technology and port | `MpvAudioPlayer`, `ExoAudioPlayer`, `SystemRandomness` |
+
+`YtDlp` fills two ports with one process, so it keeps its own name.
+
+## Use cases
+`Session` is what both apps drive: it keeps the last search results and ties the use cases together. The apps reach `PlayTrack` through it for what concerns the current track only.
+
+```mermaid
+flowchart TD
+    Apps[apps] --> Session
+    Apps -->|pause, seek, stop, volume| PlayTrack
+    Session --> SearchTracks
+    Session --> PlayQueue
+    PlayQueue -->|starts a track| PlayTrack
+    PlayQueue --> Queue
+    PlayQueue --> RadioLoader
+    PlayTrack --> FailureStreak
+    PlayTrack --> StreamCache
+    PlayTrack --> AudioPlayer
+```
+
+| Use case | Does |
+|---|---|
+| `SearchTracks` | searches the catalog |
+| `PlayQueue` | chooses which track: play, add, next, previous, end of track, shuffle, repeat, radio |
+| `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |
 
 ## Local-first sync (planned)
 Not implemented yet: milestones M3 and M6 of the [roadmap](../ROADMAP.md).
@@ -47,12 +82,12 @@ Not implemented yet: milestones M3 and M6 of the [roadmap](../ROADMAP.md).
 - yt-dlp is used as a Python library in long-lived worker processes (`ytdlp/worker.py`), started with the app, so that requests do not pay for its loading.
 - Streams come from the `visionos` client: Opus, no ad delay. Refusals (403) depend on the yt-dlp session (its cookies), not on the track: about one new session in five has nearly all its URLs refused, the others none. The worker checks each URL with the request the player will make, and changes session on a refusal. Last resort: the `tv_simply` client, lower quality (AAC) but neither refused nor delayed. A track the player still cannot play is retried once with it.
 - Dead ends: the default client answers 403 for about 6 s (ad delay), and skipping the web page (`player_skip`) triggers YouTube's bot check.
-- `Playback` caches stream URLs, resolves the search results and the next track ahead, and loads the radio in the background. A track that cannot be played is skipped, three failures in a row stop the queue.
+- Stream URLs are cached, and those of the search results and of the next track are resolved ahead. The radio loads in the background. A track that cannot be played is skipped, three failures in a row stop the queue (`FailureStreak`).
 - Without a JavaScript runtime (a phone) the `tv_simply` fallback cannot run: the worker then renews its session and retries `visionos`.
 - yt-dlp breaks when YouTube changes: keep every detail of it inside its adapter, and keep it up to date (`python -m pip install -U -r requirements.txt`).
 
 ## Android
-- The Rust core runs unchanged. Two adapters live in `apps/orpheus/src/platform/android.rs` and call one Kotlin plugin, `OrpheusPlugin`: `YtDlpBridge` (yt-dlp on the embedded Python, Chaquopy) and `AudioPlayer` (ExoPlayer).
+- The Rust core runs unchanged. Two adapters live in `apps/orpheus/src/platform/android.rs` and call one Kotlin plugin, `OrpheusPlugin`: `YtDlpBridge` (yt-dlp on the embedded Python, Chaquopy) and `ExoAudioPlayer` (ExoPlayer).
 - The same `worker.py` serves both platforms: worker processes on the PC, a thread pool in the app.
 - Embedded Python exists for 64-bit only: the APK is built for arm64-v8a and x86_64.
 - Back sends the app to the background: closing the activity would end the process and the music.
