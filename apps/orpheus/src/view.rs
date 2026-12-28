@@ -1,4 +1,4 @@
-use orpheus_domain::{EndOfQueue, Track};
+use orpheus_domain::Track;
 use serde::Serialize;
 
 use crate::platform::{self, Session};
@@ -16,7 +16,8 @@ pub struct View {
     can_skip: bool,
     shuffle: bool,
     repeat_one: bool,
-    end: &'static str,
+    /// The search the queue was started from.
+    source: Option<String>,
     /// None where the device sets the volume.
     volume: Option<u8>,
 }
@@ -40,11 +41,7 @@ impl From<&Session> for View {
             can_skip: session.queue().can_skip(),
             shuffle: session.queue().is_shuffled(),
             repeat_one: session.queue().is_repeating_one(),
-            end: match session.queue().end_of_queue() {
-                EndOfQueue::Radio => "radio",
-                EndOfQueue::Stop => "stop",
-                EndOfQueue::Repeat => "repeat",
-            },
+            source: session.source().map(str::to_owned),
             volume: platform::volume(session),
         }
     }

@@ -51,7 +51,10 @@ function showLength(now) {
   else showPosition(0);
 }
 
-function show({ now, queue, following, can_skip, shuffle, repeat_one, end, volume }) {
+function show({ now, queue, following, can_skip, shuffle, repeat_one, source, volume }) {
+  // Kept in place while empty, so the header does not change height.
+  element("source").style.visibility = source === null ? "hidden" : "";
+  element("source-query").textContent = source ?? "";
   element("now-title").textContent = now ? now.title : text("player.nothing");
   element("now-artist").textContent = now?.artist ?? "";
   // The queue outlives a stop, and the mini player is the way back to it.
@@ -66,7 +69,6 @@ function show({ now, queue, following, can_skip, shuffle, repeat_one, end, volum
   element("next-title").textContent = following?.title ?? "";
   offer("pause", Boolean(now));
   offer("next", can_skip);
-  element("end").value = end;
   element("volume-control").hidden = volume === null;
   if (volume !== null && wantedVolume === null) element("volume").value = volume;
   showLength(now);
@@ -155,7 +157,6 @@ const actions = {
     const { answer } = await start("next");
     if (answer === false) say(text("queue.over"));
   },
-  stop: () => run("stop"),
 };
 
 function listenToButtons() {
@@ -173,9 +174,6 @@ function listenToButtons() {
 export function openPlayer() {
   element("open-player").addEventListener("click", () => element("player").showModal());
   element("volume").addEventListener("input", sendVolume);
-  element("end").addEventListener("change", (event) =>
-    run("set_end_of_queue", { end: event.target.value }),
-  );
   listenToButtons();
   listenToSeek();
   onRender(show);
