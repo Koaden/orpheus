@@ -65,11 +65,11 @@ flowchart TD
 | `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |
 
 ## Local-first sync (planned)
-Not implemented yet: milestones M3 and M6 of the [roadmap](../ROADMAP.md).
+Not implemented yet: milestones M4 and M7 of the [roadmap](../ROADMAP.md).
 - Every device holds a full copy. There is no server and no account.
 - Each change is an event in an append-only log: track added to or removed from a playlist, track listened (when, how long). State is rebuilt from the log.
 - Devices are paired once, then exchange the events they miss when both are on the same network.
-- Events carry a unique id and a device id, so merging is idempotent. Ordering must not rely on device clocks alone: to be designed in M3.
+- Events carry a unique id and a device id, so merging is idempotent. Ordering must not rely on device clocks alone: to be designed in M4.
 - Listens are logged from the first version of the library, otherwise history is lost.
 - Downloaded files are not synced.
 - The log is the reference. State tables are updated in the same transaction and can be rebuilt from it.
