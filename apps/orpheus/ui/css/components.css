@@ -175,10 +175,14 @@ li {
   gap: var(--space-1);
   background: var(--color-background);
   touch-action: pan-y;
-  transition: transform 0.15s ease-out;
+  transition:
+    transform 0.15s ease-out,
+    box-shadow 0s 0.15s;
 }
 
+/* The row keeps some of its background between its title and the action uncovered. */
 .row-body.swiping {
+  box-shadow: calc(-1 * var(--space-3)) 0 0 var(--color-background);
   transition: none;
 }
 
@@ -229,6 +233,11 @@ label {
 .tab-bar {
   display: flex;
   background: var(--color-surface);
+}
+
+/* The keyboard takes the bottom of the screen: nothing to navigate from while typing. */
+.keyboard .tab-bar {
+  display: none;
 }
 
 .tab {
