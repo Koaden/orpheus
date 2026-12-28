@@ -15,7 +15,17 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// The launcher icon is the app's one image, not a copy kept in the project.
+val launcherIconDir = layout.buildDirectory.dir("generated/launcher-icon")
+val copyLauncherIcon = tasks.register<Copy>("copyLauncherIcon") {
+    from("../../../assets/icon.png")
+    into(launcherIconDir.map { it.dir("mipmap-xxxhdpi") })
+    rename { "ic_launcher.png" }
+}
+tasks.named("preBuild") { dependsOn(copyLauncherIcon) }
+
 android {
+    sourceSets.getByName("main").res.srcDir(launcherIconDir.get().asFile)
     compileSdk = 37
     namespace = "dev.koaden.orpheus"
     defaultConfig {
