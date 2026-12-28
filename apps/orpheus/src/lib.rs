@@ -1,15 +1,8 @@
 //! The Tauri interface, for Android and desktop.
 
 mod commands;
+mod platform;
 mod view;
-
-#[cfg(target_os = "android")]
-#[path = "android.rs"]
-mod platform;
-
-#[cfg(not(target_os = "android"))]
-#[path = "desktop.rs"]
-mod platform;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

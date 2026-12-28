@@ -50,7 +50,7 @@ Later milestones add their own ports (library storage, downloads, sync transport
 - yt-dlp breaks when YouTube changes: keep every detail of it inside its adapter, and keep it up to date (`python -m pip install -U -r requirements.txt`).
 
 ## Android
-- The Rust core runs unchanged. Two adapters live in `apps/orpheus/src/android.rs` and call one Kotlin plugin, `OrpheusPlugin`: `YtDlpBridge` (yt-dlp on the embedded Python, Chaquopy) and `AudioPlayer` (ExoPlayer).
+- The Rust core runs unchanged. Two adapters live in `apps/orpheus/src/platform/android.rs` and call one Kotlin plugin, `OrpheusPlugin`: `YtDlpBridge` (yt-dlp on the embedded Python, Chaquopy) and `AudioPlayer` (ExoPlayer).
 - The same `worker.py` serves both platforms: worker processes on the PC, a thread pool in the app.
 - Embedded Python exists for 64-bit only: the APK is built for arm64-v8a and x86_64.
 - Back sends the app to the background: closing the activity would end the process and the music.
