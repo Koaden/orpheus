@@ -1,0 +1,46 @@
+/** Every text of the interface, so that another language only has to replace this file. */
+const texts = {
+  "search.placeholder": "Title, artist…",
+  "search.label": "Search",
+  "search.submit": "Search",
+  "search.waiting": "Searching…",
+  "search.empty": "Search for a track to start.",
+  "tabs.results": "Results",
+  "tabs.queue": "Queue",
+  "queue.empty": "The queue is empty.",
+  "queue.add": "Add to queue",
+  "queue.added": "Added to queue",
+  "queue.over": "End of the queue",
+  "results.playFrom": "Play the results from here",
+  "player.loading": "Loading…",
+  "player.nothing": "Nothing playing",
+  "player.position": "Position in the track",
+  "player.previous": "Previous track",
+  "player.pause": "Pause or resume",
+  "player.next": "Next track",
+  "player.stop": "Stop",
+  "player.shuffle": "Shuffle",
+  "player.repeatOne": "Repeat the track",
+  "player.volume": "Volume",
+  "player.end": "At the end",
+  "end.radio": "Radio",
+  "end.stop": "Stop",
+  "end.repeat": "Repeat",
+};
+
+export function text(key) {
+  return texts[key];
+}
+
+/** Fills the texts the page asks for in its `data-` attributes. */
+export function translate(root) {
+  for (const node of root.querySelectorAll("[data-text]")) {
+    node.textContent = text(node.dataset.text);
+  }
+  for (const node of root.querySelectorAll("[data-label]")) {
+    node.setAttribute("aria-label", text(node.dataset.label));
+  }
+  for (const node of root.querySelectorAll("[data-placeholder]")) {
+    node.placeholder = text(node.dataset.placeholder);
+  }
+}
