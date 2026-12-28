@@ -2,6 +2,9 @@
 const texts = {
   "nav.label": "Main",
   "nav.search": "Search",
+  "nav.collapse": "Collapse the sidebar",
+  "nav.expand": "Expand the sidebar",
+  "search.songs": "Songs",
   "search.placeholder": "Title, artist…",
   "search.label": "Search",
   "search.submit": "Search",
@@ -11,6 +14,7 @@ const texts = {
   "queue.title": "Queue",
   "queue.open": "Open the queue",
   "queue.back": "Back to the player",
+  "queue.close": "Close the queue",
   "queue.nowPlaying": "Now playing",
   "queue.coming": "Next",
   "queue.nextUp": "Next up",

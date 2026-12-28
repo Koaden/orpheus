@@ -14,6 +14,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 | M8 | Statistics | later |
 | M9 | Playlist import | later |
 | M10 | iOS | later, no commitment |
+| M11 | Releases | later |
 
 ## M1: Search and play
 
@@ -89,3 +90,10 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 ## M10: iOS
 
 - [ ] iOS app
+
+## M11: Releases
+
+- [ ] Versioned releases published on the repository
+- [ ] Windows executable
+- [ ] Linux executable
+- [ ] Android APK
