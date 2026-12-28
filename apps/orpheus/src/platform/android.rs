@@ -1,14 +1,17 @@
 //! yt-dlp runs in the Python embedded by Chaquopy, audio goes through ExoPlayer.
-//! Both live in `OrpheusPlugin.kt`.
+//! Both are reached through `OrpheusPlugin.kt`.
+
+use std::thread;
 
 use orpheus_application::Listening;
-use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl};
+use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
 use orpheus_infrastructure::{SystemRandom, YtDlp, YtDlpBridge, read_answer};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tauri::Wry;
+use tauri::ipc::Channel;
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
+use tauri::{AppHandle, Emitter, Wry};
 
 use crate::commands;
 
@@ -20,9 +23,11 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let native =
                 Native(api.register_android_plugin("app.orpheus.player", "OrpheusPlugin")?);
             let youtube = YtDlp::with_bridge(native.clone());
-            let player = ExoPlayer(native);
+            let player = ExoPlayer(native.clone());
             let session = Listening::new(youtube.clone(), youtube, player, SystemRandom);
             commands::open(app, session);
+            let app = app.clone();
+            thread::spawn(move || watch_skips(app, &native));
             Ok(())
         })
         .build()
@@ -37,6 +42,31 @@ impl Native {
         self.0
             .run_mobile_plugin(command, arguments)
             .map_err(|error| error.to_string())
+    }
+}
+
+/// The buttons of the notification and the lock screen that need the queue.
+#[derive(Deserialize)]
+#[serde(tag = "to", rename_all = "lowercase")]
+enum Skip {
+    Next,
+    Previous,
+}
+
+fn watch_skips(app: AppHandle, native: &Native) {
+    let page = app.clone();
+    let on_skip = Channel::<Value>::new(move |message| {
+        let skip = message.deserialize::<Skip>()?;
+        let app = page.clone();
+        // Called on the main thread, which the player needs to start a track.
+        thread::spawn(move || match skip {
+            Skip::Next => commands::drive(&app, Session::play_next),
+            Skip::Previous => commands::drive(&app, Session::previous),
+        });
+        Ok(())
+    });
+    if let Err(error) = native.call::<Value>("watchSkips", json!({"onSkip": on_skip})) {
+        let _ = app.emit("problem", format!("no media buttons: {error}"));
     }
 }
 
@@ -69,8 +99,9 @@ struct Status {
 }
 
 impl AudioPlayer for ExoPlayer {
-    fn play(&mut self, url: &StreamUrl) -> Result<(), PlayerError> {
-        self.send("play", json!({"url": url.0}))
+    fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
+        let shown = json!({"url": url.0, "title": track.title, "artist": track.artist});
+        self.send("play", shown)
     }
 
     fn toggle_pause(&mut self) -> Result<(), PlayerError> {
@@ -80,6 +111,10 @@ impl AudioPlayer for ExoPlayer {
     fn stop(&mut self) {
         // Nothing to do about a player that cannot even be stopped.
         let _ = self.send("stop", json!({}));
+    }
+
+    fn interrupt(&mut self) {
+        let _ = self.send("interrupt", json!({}));
     }
 
     fn status(&mut self) -> PlayerStatus {

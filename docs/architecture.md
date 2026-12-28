@@ -55,4 +55,6 @@ Not implemented yet: milestones M3 and M6 of the [roadmap](../ROADMAP.md).
 - The same `worker.py` serves both platforms: worker processes on the PC, a thread pool in the app.
 - Embedded Python exists for 64-bit only: the APK is built for arm64-v8a and x86_64.
 - Back sends the app to the background: closing the activity would end the process and the music.
-- No media service yet: no notification or lock screen controls, and Android may stop the app in the background.
+- `PlaybackService` (Media3) keeps the app in the foreground and shows the notification and lock screen controls. Play and pause act on the player; next and previous are sent back to Rust, which holds the queue.
+- Between two tracks the player keeps the previous one, paused, so that the notification stays.
+- Swiping the app away from the recent apps ends the music.

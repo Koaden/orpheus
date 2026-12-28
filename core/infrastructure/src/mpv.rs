@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl};
+use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
 
 /// Windows error: the pipe is still serving the previous command.
 const PIPE_BUSY: i32 = 231;
@@ -60,7 +60,7 @@ fn is_not_ready(error: &io::Error) -> bool {
 }
 
 impl AudioPlayer for MpvPlayer {
-    fn play(&mut self, url: &StreamUrl) -> Result<(), PlayerError> {
+    fn play(&mut self, _track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
         self.stop();
         let process = Command::new(&self.program)
             .args(&self.leading_args)

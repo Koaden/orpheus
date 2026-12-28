@@ -5,6 +5,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use orpheus_application::PlaybackError;
 use orpheus_domain::EndOfQueue;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
@@ -34,16 +35,24 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, session: Session) {
 }
 
 fn tick<R: Runtime>(app: &AppHandle<R>) {
+    drive(app, Session::advance_if_finished);
+}
+
+/// Runs an action the page did not ask for, then tells it what changed.
+pub fn drive<R: Runtime, T>(
+    app: &AppHandle<R>,
+    action: impl FnOnce(&mut Session) -> Result<T, PlaybackError>,
+) {
     let shared = app.state::<Shared>();
     let mut session = shared.lock();
     let before = View::from(&*session);
-    let advanced = session.advance_if_finished();
+    let done = action(&mut session);
     let after = View::from(&*session);
     // Emitting fails only while the page is gone, and it asks for the state when back.
     if after != before {
         let _ = app.emit("changed", after);
     }
-    if let Err(error) = advanced {
+    if let Err(error) = done {
         let _ = app.emit("problem", error.to_string());
     }
 }
