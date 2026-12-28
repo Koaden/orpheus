@@ -1,25 +1,22 @@
 /** The lists of tracks: the results of the search and the queue. */
+import { iconButton } from "./buttons.js";
 import { duration } from "./dom.js";
 import { run, start, say } from "./session.js";
 import { text } from "./texts.js";
 
-function button(label, description, action) {
-  const created = document.createElement("button");
-  created.type = "button";
-  created.textContent = label;
-  created.setAttribute("aria-label", description);
-  created.addEventListener("click", action);
-  return created;
-}
-
 function description(track, tag) {
   const created = document.createElement(tag);
+  const names = document.createElement("span");
   const title = document.createElement("span");
-  const details = document.createElement("small");
+  const artist = document.createElement("small");
+  const length = document.createElement("small");
   created.className = "track";
+  names.className = "track-names";
   title.textContent = track.title;
-  details.textContent = [track.artist, duration(track.seconds)].filter(Boolean).join(" · ");
-  created.append(title, details);
+  artist.textContent = track.artist;
+  length.textContent = duration(track.seconds);
+  names.append(title, artist);
+  created.append(names, length);
   return created;
 }
 
@@ -33,11 +30,7 @@ export function resultRow(track, index) {
   const play = description(track, "button");
   play.type = "button";
   play.addEventListener("click", () => start("play", { index }));
-  row.append(
-    play,
-    button("▶≡", text("results.playFrom"), () => start("play_from", { index })),
-    button("+", text("queue.add"), () => add(index)),
-  );
+  row.append(play, iconButton("list-plus", text("queue.add"), () => add(index)));
   return row;
 }
 

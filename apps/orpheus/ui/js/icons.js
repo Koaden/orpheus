@@ -1,0 +1,46 @@
+/*
+ * Drawings after Lucide (https://lucide.dev), ISC License.
+ * Copyright (c) Lucide Contributors. Permission to use, copy, modify, and/or distribute
+ * this software for any purpose with or without fee is hereby granted, provided that the
+ * above copyright notice and this permission notice appear in all copies.
+ */
+const drawings = {
+  "arrow-left":
+    '<path d="M19 12L5 12M12 19L5 12L12 5"/>',
+  "chevron-down":
+    '<path d="M6 9L12 15L18 9"/>',
+  "list-plus":
+    '<path d="M11 12L3 12M16 6L3 6M16 18L3 18M18 9L18 15M21 12L15 12"/>',
+  more:
+    '<circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/>',
+  next:
+    '<path d="M4 6.4C4 5.2,5.3 4.5,6.3 5.1L14.8 10.7C15.8 11.3,15.8 12.7,14.8 13.3L6.3 18.9C5.3 19.5,4 18.8,4 17.6Z" fill="currentColor" stroke="none"/><rect x="17.2" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
+  "play-pause":
+    '<path d="M3 6.5C3 5.3 4.3 4.6 5.3 5.2L12.6 10.7C13.5 11.3 13.5 12.7 12.6 13.3L5.3 18.8C4.3 19.4 3 18.7 3 17.5Z" fill="currentColor" stroke="none"/><rect x="15" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/><rect x="19.7" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
+  previous:
+    '<path d="M20 6.4C20 5.2,18.7 4.5,17.7 5.1L9.2 10.7C8.2 11.3,8.2 12.7,9.2 13.3L17.7 18.9C18.7 19.5,20 18.8,20 17.6Z" fill="currentColor" stroke="none"/><rect x="4" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
+  queue:
+    '<path d="M4 6L20 6M4 12L20 12M4 18L14 18"/>',
+  "repeat-one":
+    '<path d="M17 2L21 6L17 10M3 11L3 10C3 7.79,4.79 6,7 6L21 6M7 22L3 18L7 14M21 13L21 14C21 16.21,19.21 18,17 18L3 18"/><path d="M11 10.5L12.5 9.5L12.5 14.5"/>',
+  search:
+    '<circle cx="11" cy="11" r="8"/><path d="M21 21L16.7 16.7"/>',
+  shuffle:
+    '<path d="M18 14L22 18L18 22M18 2L22 6L18 10M2 18L3.4 18C4.7 18,5.9 17.4,6.7 16.3L12.8 7.7C13.5 6.6,14.8 6,16.1 6L22 6M2 6L4 6C5.5 6,6.9 6.9,7.6 8.2M22 18L16 18C14.7 18,13.5 17.3,12.7 16.2L12.2 15.4"/>',
+  stop:
+    '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+};
+
+export function icon(name) {
+  const svg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawings[name]}</svg>`;
+  const template = document.createElement("template");
+  template.innerHTML = svg;
+  return template.content.firstChild;
+}
+
+/** Puts the icons the page asks for in its `data-icon` attributes. */
+export function drawIcons(root) {
+  for (const node of root.querySelectorAll("[data-icon]")) {
+    node.prepend(icon(node.dataset.icon));
+  }
+}

@@ -84,11 +84,6 @@ pub fn play(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
 }
 
 #[tauri::command(async)]
-pub fn play_from(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
-    act(&shared, |session| session.play_from(index))
-}
-
-#[tauri::command(async)]
 pub fn add(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
     act(&shared, |session| session.add(index).map(drop))
 }

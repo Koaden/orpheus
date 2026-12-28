@@ -27,7 +27,8 @@ function showLength(now) {
 }
 
 function show({ now, shuffle, repeat_one, end, volume }) {
-  element("now").textContent = now ? `${now.title} · ${now.artist}` : text("player.nothing");
+  element("now-title").textContent = now ? now.title : text("player.nothing");
+  element("now-artist").textContent = now?.artist ?? "";
   element("shuffle").setAttribute("aria-pressed", String(shuffle));
   element("repeat").setAttribute("aria-pressed", String(repeat_one));
   element("end").value = end;

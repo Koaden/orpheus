@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Orpheus</title>
     <link rel="stylesheet" href="css/tokens.css" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/components.css" />
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
     <header>
       <form id="search" role="search">
         <input id="query" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="search.label" autocomplete="off" />
-        <button type="submit" data-text="search.submit"></button>
+        <button type="submit" class="icon-button" data-icon="search" data-label="search.submit"></button>
       </form>
       <nav>
         <button type="button" data-tab="results" aria-pressed="true" data-text="tabs.results"></button>
@@ -29,21 +30,21 @@
     </main>
 
     <footer>
-      <p id="now"></p>
+      <p id="now" class="now"><span id="now-title"></span><small id="now-artist"></small></p>
       <div class="progress">
         <span id="elapsed">0:00</span>
         <input type="range" id="seek" min="0" value="0" step="1" data-label="player.position" disabled />
         <span id="length">0:00</span>
       </div>
       <div class="transport">
-        <button type="button" id="previous" data-label="player.previous">⏮</button>
-        <button type="button" id="pause" data-label="player.pause">⏯</button>
-        <button type="button" id="next" data-label="player.next">⏭</button>
-        <button type="button" id="stop" data-label="player.stop">⏹</button>
+        <button type="button" id="shuffle" class="icon-button toggle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
+        <button type="button" id="previous" class="icon-button" data-icon="previous" data-label="player.previous"></button>
+        <button type="button" id="pause" class="icon-button play-button" data-icon="play-pause" data-label="player.pause"></button>
+        <button type="button" id="next" class="icon-button" data-icon="next" data-label="player.next"></button>
+        <button type="button" id="repeat" class="icon-button toggle" aria-pressed="false" data-icon="repeat-one" data-label="player.repeatOne"></button>
       </div>
       <div class="settings">
-        <button type="button" id="shuffle" aria-pressed="false" data-text="player.shuffle"></button>
-        <button type="button" id="repeat" aria-pressed="false" data-text="player.repeatOne"></button>
+        <button type="button" id="stop" class="icon-button" data-icon="stop" data-label="player.stop"></button>
         <label id="volume-control" hidden>
           <span data-text="player.volume"></span>
           <input type="range" id="volume" min="0" max="100" step="1" />
