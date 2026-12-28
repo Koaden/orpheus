@@ -38,11 +38,11 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 
 ## M3: Front-end foundations
 
-- [ ] Navigation
-- [ ] Design tokens: dark theme, periwinkle accent, typography, spacing
-- [ ] Shared components: track row, player bar, buttons
-- [ ] Existing screens rebuilt on these foundations
-- [ ] Interface in English by default, all texts in one place
+- [x] Navigation
+- [x] Design tokens: dark theme, periwinkle accent, typography, spacing
+- [x] Shared components: track row, player bar, buttons
+- [x] Existing screens rebuilt on these foundations
+- [x] Interface in English by default, all texts in one place
 - [ ] Track row menu, swipe to add to the queue on mobile
 - [ ] Android: check the end of a track with the screen off, unplugged
 - [ ] Android: check the lock screen controls

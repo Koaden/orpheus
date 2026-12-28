@@ -22,10 +22,12 @@ export async function refresh() {
 }
 
 export function say(message, isError = false) {
-  const status = element("message");
-  status.textContent = message;
-  status.className = isError ? "error" : "";
-  status.hidden = message === "";
+  // Every screen has its own: a dialog hides what is under it.
+  for (const status of document.querySelectorAll(".message")) {
+    status.textContent = message;
+    status.classList.toggle("error", isError);
+    status.hidden = message === "";
+  }
 }
 
 /** Runs a command, then shows where things stand, even after a failure. */
