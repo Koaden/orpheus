@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use orpheus_domain::{
     AudioPlayer, CatalogError, PlayerError, PlayerStatus, ResolveError, StreamNeed, StreamResolver,
-    StreamUrl, Track, TrackCatalog,
+    StreamUrl, Track, TrackCatalog, Volume, VolumeControl,
 };
 
 #[derive(Clone)]
@@ -46,6 +46,7 @@ pub struct RecordingPlayer {
     pub stopped: Rc<RefCell<bool>>,
     /// Where the player says it is, moved by seeking.
     pub position: Rc<RefCell<Option<Duration>>>,
+    pub volume: Rc<RefCell<Volume>>,
 }
 
 impl AudioPlayer for RecordingPlayer {
@@ -90,6 +91,17 @@ impl AudioPlayer for RecordingPlayer {
 
     fn seek(&mut self, position: Duration) -> Result<(), PlayerError> {
         *self.position.borrow_mut() = Some(position);
+        Ok(())
+    }
+}
+
+impl VolumeControl for RecordingPlayer {
+    fn volume(&self) -> Volume {
+        *self.volume.borrow()
+    }
+
+    fn set_volume(&mut self, volume: Volume) -> Result<(), PlayerError> {
+        *self.volume.borrow_mut() = volume;
         Ok(())
     }
 }

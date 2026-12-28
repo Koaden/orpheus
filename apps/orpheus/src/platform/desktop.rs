@@ -9,6 +9,10 @@ use crate::commands::{self, Shared};
 
 pub type Session = Listening<YtDlp, YtDlp, MpvPlayer, SystemRandom>;
 
+pub fn volume(session: &Session) -> Option<u8> {
+    Some(session.volume().percent())
+}
+
 pub fn plugin() -> TauriPlugin<Wry> {
     Builder::new("platform")
         .setup(|app, _| {

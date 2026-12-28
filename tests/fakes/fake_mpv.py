@@ -13,6 +13,8 @@ if url == "ends":
     sys.exit(0)
 if url == "refused":
     sys.exit(2)
+if url.startswith("started with "):
+    sys.exit(0 if url.removeprefix("started with ") in sys.argv else 1)
 if url.startswith("expects "):
     command = url.removeprefix("expects ").encode()
     with Listener(pipe, family="AF_PIPE") as listener, listener.accept() as connection:

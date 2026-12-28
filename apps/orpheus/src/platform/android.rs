@@ -18,6 +18,11 @@ use crate::commands;
 
 pub type Session = Listening<YtDlp<Native>, YtDlp<Native>, ExoPlayer, SystemRandom>;
 
+/// The buttons of the phone set the volume: the app has none of its own.
+pub fn volume(_session: &Session) -> Option<u8> {
+    None
+}
+
 pub fn plugin() -> TauriPlugin<Wry> {
     Builder::new("platform")
         .setup(|app, api| {

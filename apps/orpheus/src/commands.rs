@@ -7,6 +7,8 @@ use std::time::Duration;
 
 use orpheus_application::PlaybackError;
 use orpheus_domain::EndOfQueue;
+#[cfg(not(target_os = "android"))]
+use orpheus_domain::Volume;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::platform::Session;
@@ -118,6 +120,15 @@ pub fn seek(shared: State<'_, Shared>, track: String, seconds: u64) -> Result<Vi
     act(&shared, |session| {
         session.seek(&track, Duration::from_secs(seconds))
     })
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command(async)]
+pub fn set_volume(shared: State<'_, Shared>, percent: u8) -> Result<(), String> {
+    shared
+        .lock()
+        .set_volume(Volume::new(percent))
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command(async)]

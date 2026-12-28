@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use orpheus_domain::{
-    AudioPlayer, EndOfQueue, PlayQueue, Randomness, StreamResolver, Track, TrackCatalog,
+    AudioPlayer, EndOfQueue, PlayQueue, Randomness, StreamResolver, Track, TrackCatalog, Volume,
+    VolumeControl,
 };
 use thiserror::Error;
 
@@ -142,5 +143,21 @@ where
             .get(index)
             .cloned()
             .ok_or(ListeningError::UnknownResult)
+    }
+}
+
+impl<C, R, P, N> Listening<C, R, P, N>
+where
+    C: TrackCatalog + Clone + Send + 'static,
+    R: StreamResolver + Send + Sync + 'static,
+    P: AudioPlayer + VolumeControl,
+    N: Randomness,
+{
+    pub fn volume(&self) -> Volume {
+        self.playback.volume()
+    }
+
+    pub fn set_volume(&mut self, volume: Volume) -> Result<(), PlaybackError> {
+        self.playback.set_volume(volume)
     }
 }

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use orpheus_domain::{
     AfterFailure, AudioPlayer, CatalogError, EndOfQueue, FailureStreak, PlayQueue, PlayerError,
-    PlayerStatus, Randomness, StreamResolver, Track, TrackCatalog,
+    PlayerStatus, Randomness, StreamResolver, Track, TrackCatalog, Volume, VolumeControl,
 };
 
 use crate::stream_cache::StreamCache;
@@ -272,5 +272,18 @@ where
         let tracks = self.radio.receive()?;
         self.queue.extend_unique(tracks);
         Ok(())
+    }
+}
+
+impl<C, R, P, N> Playback<C, R, P, N>
+where
+    P: VolumeControl,
+{
+    pub fn volume(&self) -> Volume {
+        self.player.volume()
+    }
+
+    pub fn set_volume(&mut self, volume: Volume) -> Result<(), PlaybackError> {
+        Ok(self.player.set_volume(volume)?)
     }
 }

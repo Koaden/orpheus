@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use orpheus_application::{Playback, PlaybackError};
-use orpheus_domain::{CatalogError, EndOfQueue, Track, TrackCatalog};
+use orpheus_domain::{CatalogError, EndOfQueue, Track, TrackCatalog, Volume};
 use orpheus_tests::{AlwaysFirst, track};
 
 use crate::fakes::{FixedRadio, RecordingPlayer, UrlFromId};
@@ -273,5 +273,17 @@ fn has_no_position_once_stopped() -> Result<(), PlaybackError> {
     playback.stop();
 
     assert_eq!(None, playback.position());
+    Ok(())
+}
+
+#[test]
+fn sets_the_volume_of_the_player() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+
+    playback.set_volume(Volume::new(30))?;
+
+    assert_eq!(Volume::new(30), playback.volume());
+    assert_eq!(Volume::new(30), *player.volume.borrow());
     Ok(())
 }
