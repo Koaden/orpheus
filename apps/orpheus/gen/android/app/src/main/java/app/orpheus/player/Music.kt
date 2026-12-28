@@ -87,6 +87,15 @@ class Music private constructor(private val context: Context) {
         return true
     }
 
+    fun position(): Long? =
+        if (interrupted || player.mediaItemCount == 0) null else player.currentPosition
+
+    fun seek(milliseconds: Long): Boolean {
+        if (status() != "playing") return false
+        player.seekTo(milliseconds)
+        return true
+    }
+
     fun status(): String = when {
         interrupted || player.mediaItemCount == 0 -> "idle"
         player.playerError != null -> "failed"

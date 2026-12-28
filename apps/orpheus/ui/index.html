@@ -29,6 +29,11 @@
 
     <footer>
       <p id="now">Rien en lecture</p>
+      <div class="progress">
+        <span id="elapsed">0:00</span>
+        <input type="range" id="seek" min="0" value="0" step="1" aria-label="Position dans le morceau" disabled />
+        <span id="length">0:00</span>
+      </div>
       <div class="transport">
         <button type="button" id="previous" aria-label="Morceau précédent">⏮</button>
         <button type="button" id="pause" aria-label="Pause ou reprise">⏯</button>

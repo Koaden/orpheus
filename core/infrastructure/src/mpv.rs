@@ -1,16 +1,21 @@
-use std::fs::OpenOptions;
-use std::io::{self, Write};
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
+use serde_json::{Value, json};
 
 /// Windows error: the pipe is still serving the previous command.
 const PIPE_BUSY: i32 = 231;
 const PIPE_ATTEMPTS: u32 = 300;
 const PIPE_RETRY_DELAY: Duration = Duration::from_millis(10);
+/// mpv also writes its events on the pipe: how many lines to look through for an answer.
+const ANSWER_LINES: usize = 100;
+const ANSWER_TIMEOUT: Duration = Duration::from_millis(200);
 
 /// One mpv process per track, controlled through its named pipe (Windows).
 pub struct MpvPlayer {
@@ -39,7 +44,12 @@ impl MpvPlayer {
         }
     }
 
-    fn send(&self, message: &[u8]) -> io::Result<()> {
+    fn send(&self, command: Value) -> Result<(), PlayerError> {
+        self.write(format!("{}\n", json!({ "command": command })).as_bytes())
+            .map_err(|error| PlayerError(format!("cannot reach mpv: {error}")))
+    }
+
+    fn write(&self, message: &[u8]) -> io::Result<()> {
         let mut attempt = 1;
         loop {
             match OpenOptions::new().write(true).open(&self.pipe) {
@@ -52,6 +62,38 @@ impl MpvPlayer {
             }
         }
     }
+
+    /// Asked again soon enough: no retry while mpv is not ready to answer.
+    fn property(&self, name: &str) -> Option<Value> {
+        let mut pipe = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&self.pipe)
+            .ok()?;
+        let request = json!({"command": ["get_property", name], "request_id": 1});
+        pipe.write_all(format!("{request}\n").as_bytes()).ok()?;
+        // Read aside: an mpv that stops answering must not hold the caller.
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || sender.send(answer(pipe)));
+        receiver.recv_timeout(ANSWER_TIMEOUT).ok().flatten()
+    }
+
+    fn require_track(&mut self) -> Result<(), PlayerError> {
+        if self.status() != PlayerStatus::Playing {
+            return Err(PlayerError("nothing is playing".into()));
+        }
+        Ok(())
+    }
+}
+
+fn answer(pipe: File) -> Option<Value> {
+    BufReader::new(pipe)
+        .lines()
+        .take(ANSWER_LINES)
+        .map_while(Result::ok)
+        .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
+        .find(|answer| answer["request_id"] == 1)
+        .map(|mut answer| answer["data"].take())
 }
 
 /// The pipe does not exist yet while mpv starts, and is busy right after a command.
@@ -78,11 +120,8 @@ impl AudioPlayer for MpvPlayer {
     }
 
     fn toggle_pause(&mut self) -> Result<(), PlayerError> {
-        if self.status() != PlayerStatus::Playing {
-            return Err(PlayerError("nothing is playing".into()));
-        }
-        self.send(b"{\"command\":[\"cycle\",\"pause\"]}\n")
-            .map_err(|error| PlayerError(format!("cannot reach mpv: {error}")))
+        self.require_track()?;
+        self.send(json!(["cycle", "pause"]))
     }
 
     fn stop(&mut self) {
@@ -102,6 +141,17 @@ impl AudioPlayer for MpvPlayer {
             Ok(Some(exit)) if exit.success() => PlayerStatus::Finished,
             _ => PlayerStatus::Failed,
         }
+    }
+
+    fn position(&mut self) -> Option<Duration> {
+        self.require_track().ok()?;
+        let seconds = self.property("time-pos")?.as_f64()?;
+        Duration::try_from_secs_f64(seconds).ok()
+    }
+
+    fn seek(&mut self, position: Duration) -> Result<(), PlayerError> {
+        self.require_track()?;
+        self.send(json!(["seek", position.as_secs_f64(), "absolute"]))
     }
 }
 

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use orpheus_domain::{
     AudioPlayer, EndOfQueue, PlayQueue, Randomness, StreamResolver, Track, TrackCatalog,
 };
@@ -109,6 +111,14 @@ where
 
     pub fn toggle_pause(&mut self) -> Result<(), PlaybackError> {
         self.playback.toggle_pause()
+    }
+
+    pub fn position(&mut self) -> Option<Duration> {
+        self.playback.position()
+    }
+
+    pub fn seek(&mut self, track_id: &str, position: Duration) -> Result<(), PlaybackError> {
+        self.playback.seek(track_id, position)
     }
 
     pub fn stop(&mut self) {

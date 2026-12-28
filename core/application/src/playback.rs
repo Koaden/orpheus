@@ -125,6 +125,27 @@ where
         Ok(self.player.toggle_pause()?)
     }
 
+    /// How far into the current track it is.
+    pub fn position(&mut self) -> Option<Duration> {
+        if !self.playing {
+            return None;
+        }
+        self.player.position()
+    }
+
+    /// Moves within a track, no further than its end. Ignored once another one took
+    /// over, as the position was chosen along the former.
+    pub fn seek(&mut self, track_id: &str, position: Duration) -> Result<(), PlaybackError> {
+        let Some(track) = self.now_playing() else {
+            return Err(PlayerError("nothing is playing".into()).into());
+        };
+        if track.id.to_string() != track_id {
+            return Ok(());
+        }
+        let end = track.duration.unwrap_or(Duration::MAX);
+        Ok(self.player.seek(position.min(end))?)
+    }
+
     pub fn stop(&mut self) {
         self.skip_broken = false;
         self.halt();

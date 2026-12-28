@@ -2,6 +2,7 @@
 //! Both are reached through `OrpheusPlugin.kt`.
 
 use std::thread;
+use std::time::Duration;
 
 use orpheus_application::Listening;
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
@@ -94,6 +95,11 @@ impl ExoPlayer {
 }
 
 #[derive(Deserialize)]
+struct Position {
+    milliseconds: Option<u64>,
+}
+
+#[derive(Deserialize)]
 struct Status {
     status: String,
 }
@@ -127,5 +133,15 @@ impl AudioPlayer for ExoPlayer {
             },
             Err(_) => PlayerStatus::Idle,
         }
+    }
+
+    fn position(&mut self) -> Option<Duration> {
+        let position: Position = self.0.call("position", json!({})).ok()?;
+        position.milliseconds.map(Duration::from_millis)
+    }
+
+    fn seek(&mut self, position: Duration) -> Result<(), PlayerError> {
+        let milliseconds = u64::try_from(position.as_millis()).unwrap_or(u64::MAX);
+        self.send("seek", json!({"milliseconds": milliseconds}))
     }
 }

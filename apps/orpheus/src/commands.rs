@@ -107,6 +107,19 @@ pub fn toggle_pause(shared: State<'_, Shared>) -> Result<View, String> {
     act(&shared, Session::toggle_pause)
 }
 
+/// Seconds into the current track.
+#[tauri::command(async)]
+pub fn position(shared: State<'_, Shared>) -> Option<u64> {
+    shared.lock().position().map(|position| position.as_secs())
+}
+
+#[tauri::command(async)]
+pub fn seek(shared: State<'_, Shared>, track: String, seconds: u64) -> Result<View, String> {
+    act(&shared, |session| {
+        session.seek(&track, Duration::from_secs(seconds))
+    })
+}
+
 #[tauri::command(async)]
 pub fn stop(shared: State<'_, Shared>) {
     shared.lock().stop();

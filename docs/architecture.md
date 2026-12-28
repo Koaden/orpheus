@@ -16,7 +16,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 |---|---|---|
 | `TrackCatalog` | search, radio from a track | ytmusicapi (search), yt-dlp |
 | `StreamResolver` | turn a track into a playable audio URL | yt-dlp |
-| `AudioPlayer` | play, pause, status | mpv (Windows), ExoPlayer (Android) |
+| `AudioPlayer` | play, pause, seek, position, status | mpv (Windows), ExoPlayer (Android) |
 | `Randomness` | shuffle | fastrand |
 
 Later milestones add their own ports (library storage, downloads, sync transport) when they start.

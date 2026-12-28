@@ -18,6 +18,7 @@ pub struct View {
 
 #[derive(Clone, PartialEq, Serialize)]
 struct TrackView {
+    id: String,
     title: String,
     artist: String,
     seconds: Option<u64>,
@@ -44,6 +45,7 @@ impl From<&Session> for View {
 impl From<&Track> for TrackView {
     fn from(track: &Track) -> Self {
         Self {
+            id: track.id.to_string(),
             title: track.title.clone(),
             artist: track.artist.clone(),
             seconds: track.duration.map(|duration| duration.as_secs()),
