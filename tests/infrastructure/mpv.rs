@@ -1,7 +1,7 @@
 use std::thread;
 use std::time::{Duration, Instant};
 
-use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl};
+use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Volume, VolumeControl};
 use orpheus_infrastructure::MpvPlayer;
 use orpheus_tests::track;
 
@@ -118,6 +118,27 @@ fn sends_the_seek_command_to_the_running_track() -> Result<(), PlayerError> {
     let mut player = playing(r#"expects ["seek",30.0,"absolute"]"#)?;
 
     player.seek(Duration::from_secs(30))?;
+
+    assert_eq!(PlayerStatus::Finished, status_once_over(&mut player));
+    Ok(())
+}
+
+#[test]
+fn sends_the_volume_to_the_running_track() -> Result<(), PlayerError> {
+    let mut player = playing("expects volume")?;
+
+    player.set_volume(Volume::new(30))?;
+
+    assert_eq!(PlayerStatus::Finished, status_once_over(&mut player));
+    Ok(())
+}
+
+#[test]
+fn starts_the_next_tracks_at_the_chosen_volume() -> Result<(), PlayerError> {
+    let mut player = player();
+    player.set_volume(Volume::new(30))?;
+
+    player.play(&track("a"), &StreamUrl("started with --volume=30".into()))?;
 
     assert_eq!(PlayerStatus::Finished, status_once_over(&mut player));
     Ok(())

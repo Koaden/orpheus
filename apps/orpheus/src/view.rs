@@ -1,7 +1,7 @@
 use orpheus_domain::{EndOfQueue, Track};
 use serde::Serialize;
 
-use crate::platform::Session;
+use crate::platform::{self, Session};
 
 /// What the page shows.
 #[derive(Clone, PartialEq, Serialize)]
@@ -14,6 +14,8 @@ pub struct View {
     shuffle: bool,
     repeat_one: bool,
     end: &'static str,
+    /// None where the device sets the volume.
+    volume: Option<u8>,
 }
 
 #[derive(Clone, PartialEq, Serialize)]
@@ -38,6 +40,7 @@ impl From<&Session> for View {
                 EndOfQueue::Stop => "stop",
                 EndOfQueue::Repeat => "repeat",
             },
+            volume: platform::volume(session),
         }
     }
 }

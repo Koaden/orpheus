@@ -6,7 +6,9 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
+use orpheus_domain::{
+    AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track, Volume, VolumeControl,
+};
 use serde_json::{Value, json};
 
 /// Windows error: the pipe is still serving the previous command.
@@ -23,6 +25,7 @@ pub struct MpvPlayer {
     leading_args: Vec<String>,
     process: Option<Child>,
     pipe: String,
+    volume: Volume,
 }
 
 impl Default for MpvPlayer {
@@ -41,6 +44,7 @@ impl MpvPlayer {
             leading_args,
             process: None,
             pipe: format!(r"\\.\pipe\orpheus-mpv-{}-{player}", std::process::id()),
+            volume: Volume::default(),
         }
     }
 
@@ -108,6 +112,7 @@ impl AudioPlayer for MpvPlayer {
             .args(&self.leading_args)
             .args(["--no-video", "--no-terminal", "--ytdl=no"])
             .arg(format!("--input-ipc-server={}", self.pipe))
+            .arg(format!("--volume={}", self.volume.percent()))
             .arg("--")
             .arg(&url.0)
             .stdin(Stdio::null())
@@ -152,6 +157,20 @@ impl AudioPlayer for MpvPlayer {
     fn seek(&mut self, position: Duration) -> Result<(), PlayerError> {
         self.require_track()?;
         self.send(json!(["seek", position.as_secs_f64(), "absolute"]))
+    }
+}
+
+impl VolumeControl for MpvPlayer {
+    fn volume(&self) -> Volume {
+        self.volume
+    }
+
+    fn set_volume(&mut self, volume: Volume) -> Result<(), PlayerError> {
+        self.volume = volume;
+        if self.status() != PlayerStatus::Playing {
+            return Ok(());
+        }
+        self.send(json!(["set_property", "volume", volume.percent()]))
     }
 }
 

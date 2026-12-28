@@ -9,6 +9,8 @@ let view = { results: [], queue: [], position: 0, now: null };
 let seeking = false;
 /** The track the position is being chosen along, which may end meanwhile. */
 let seekedTrack = null;
+/** The volume last chosen, while it is being sent. */
+let wantedVolume = null;
 
 function duration(seconds) {
   if (seconds === null) return "";
@@ -65,6 +67,8 @@ function render(next) {
   element("shuffle").setAttribute("aria-pressed", String(view.shuffle));
   element("repeat").setAttribute("aria-pressed", String(view.repeat_one));
   element("end").value = view.end;
+  element("volume-control").hidden = view.volume === null;
+  if (view.volume !== null && wantedVolume === null) element("volume").value = view.volume;
   showLength();
   showEmpty();
 }
@@ -191,6 +195,24 @@ element("seek").addEventListener("change", async (event) => {
   await run("seek", { track, seconds: Number(event.target.value) });
   seeking = false;
 });
+/** One volume at a time, else an older one could be applied last. */
+element("volume").addEventListener("input", async (event) => {
+  const sending = wantedVolume !== null;
+  wantedVolume = Number(event.target.value);
+  if (sending) return;
+  try {
+    let sent = null;
+    while (sent !== wantedVolume) {
+      sent = wantedVolume;
+      await invoke("set_volume", { percent: sent });
+    }
+  } catch (error) {
+    say(String(error), true);
+  } finally {
+    wantedVolume = null;
+  }
+});
+
 toggle("shuffle", "set_shuffle");
 toggle("repeat", "set_repeat_one");
 element("end").addEventListener("change", (event) =>

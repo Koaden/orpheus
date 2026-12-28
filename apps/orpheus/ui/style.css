@@ -184,6 +184,11 @@ label {
   color: var(--muted);
 }
 
+#volume {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
 select {
   margin-left: 4px;
   padding: 0 8px;

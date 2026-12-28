@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::{PlayerError, StreamUrl, Track};
+use crate::{PlayerError, StreamUrl, Track, Volume};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerStatus {
@@ -23,4 +23,11 @@ pub trait AudioPlayer {
     /// How far into the track it is. None while the player cannot tell.
     fn position(&mut self) -> Option<Duration>;
     fn seek(&mut self, position: Duration) -> Result<(), PlayerError>;
+}
+
+/// A player with a volume of its own, where the device has none for it.
+pub trait VolumeControl {
+    fn volume(&self) -> Volume;
+    /// Also applies to the tracks played afterwards.
+    fn set_volume(&mut self, volume: Volume) -> Result<(), PlayerError>;
 }

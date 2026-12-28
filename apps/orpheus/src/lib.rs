@@ -19,6 +19,8 @@ pub fn run() {
             commands::toggle_pause,
             commands::position,
             commands::seek,
+            #[cfg(not(target_os = "android"))]
+            commands::set_volume,
             commands::stop,
             commands::set_shuffle,
             commands::set_repeat_one,
