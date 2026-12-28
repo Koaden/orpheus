@@ -25,9 +25,7 @@ pub struct Playback<C, R, P, N> {
     queue: PlayQueue,
     /// Whether the player was handed the current track and not stopped since.
     playing: bool,
-    retried: bool,
     failures: FailureStreak,
-    skip_broken: bool,
 }
 
 impl<C, R, P, N> Playback<C, R, P, N>
@@ -45,9 +43,7 @@ where
             randomness,
             queue: PlayQueue::default(),
             playing: false,
-            retried: false,
             failures: FailureStreak::default(),
-            skip_broken: false,
         }
     }
 
@@ -108,7 +104,7 @@ where
             self.preload_upcoming();
         }
         match self.player.status() {
-            PlayerStatus::Idle if self.skip_broken => self.move_on(PlayQueue::skip),
+            PlayerStatus::Idle if self.failures.is_skipping() => self.move_on(PlayQueue::skip),
             PlayerStatus::Idle | PlayerStatus::Playing => Ok(false),
             PlayerStatus::Failed => {
                 self.retry_current()?;
@@ -142,12 +138,12 @@ where
         if track.id.to_string() != track_id {
             return Ok(());
         }
-        let end = track.duration.unwrap_or(Duration::MAX);
-        Ok(self.player.seek(position.min(end))?)
+        let reachable = track.reachable_position(position);
+        Ok(self.player.seek(reachable)?)
     }
 
     pub fn stop(&mut self) {
-        self.skip_broken = false;
+        self.failures.cancel_skip();
         self.halt();
     }
 
@@ -191,7 +187,7 @@ where
         step: fn(&mut PlayQueue) -> Option<&Track>,
     ) -> Result<bool, PlaybackError> {
         self.silence();
-        self.skip_broken = false;
+        self.failures.cancel_skip();
         if self.queue.needs_radio() {
             self.request_radio();
             self.receive_radio().inspect_err(|_| self.player.stop())?;
@@ -209,8 +205,7 @@ where
         let Some(track) = self.queue.current() else {
             return Ok(());
         };
-        self.retried = false;
-        self.skip_broken = false;
+        self.failures.next_track();
         let started = self
             .streams
             .get(track)
@@ -226,12 +221,11 @@ where
         let Some(track) = self.queue.current() else {
             return Ok(());
         };
-        if self.retried {
+        if self.failures.refused() != AfterFailure::Retry {
             self.streams.forget(&track.id);
-            self.give_up_current();
+            self.halt_unless_skipping();
             return Err(PlayerError("the track could not be played".into()).into());
         }
-        self.retried = true;
         let started = self
             .streams
             .get_reliable(track)
@@ -255,8 +249,12 @@ where
 
     /// The next call to `advance_if_finished` will skip the track.
     fn give_up_current(&mut self) {
-        self.skip_broken = self.failures.record() == AfterFailure::Skip;
-        if !self.skip_broken {
+        self.failures.give_up();
+        self.halt_unless_skipping();
+    }
+
+    fn halt_unless_skipping(&mut self) {
+        if !self.failures.is_skipping() {
             self.halt();
         }
     }
