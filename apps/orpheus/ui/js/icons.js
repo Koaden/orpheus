@@ -9,18 +9,26 @@ const drawings = {
     '<path d="M19 12L5 12M12 19L5 12L12 5"/>',
   "chevron-down":
     '<path d="M6 9L12 15L18 9"/>',
+  "chevron-right":
+    '<path d="M9 6L15 12L9 18"/>',
   "list-plus":
     '<path d="M11 12L3 12M16 6L3 6M16 18L3 18M18 9L18 15M21 12L15 12"/>',
   more:
     '<circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/>',
   next:
     '<path d="M4 6.4C4 5.2,5.3 4.5,6.3 5.1L14.8 10.7C15.8 11.3,15.8 12.7,14.8 13.3L6.3 18.9C5.3 19.5,4 18.8,4 17.6Z" fill="currentColor" stroke="none"/><rect x="17.2" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
-  "play-pause":
-    '<path d="M3 6.5C3 5.3 4.3 4.6 5.3 5.2L12.6 10.7C13.5 11.3 13.5 12.7 12.6 13.3L5.3 18.8C4.3 19.4 3 18.7 3 17.5Z" fill="currentColor" stroke="none"/><rect x="15" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/><rect x="19.7" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
+  pause:
+    '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>',
+  play:
+    '<path d="M7 5.5C7 3.9 8.6 3.1 9.9 3.9L19.2 10.3C20.4 11.1 20.4 12.9 19.2 13.7L9.9 20.1C8.6 20.9 7 20.1 7 18.5Z" fill="currentColor" stroke="none"/>',
+  plus:
+    '<path d="M5 12L19 12M12 5L12 19"/>',
   previous:
     '<path d="M20 6.4C20 5.2,18.7 4.5,17.7 5.1L9.2 10.7C8.2 11.3,8.2 12.7,9.2 13.3L17.7 18.9C18.7 19.5,20 18.8,20 17.6Z" fill="currentColor" stroke="none"/><rect x="4" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
   queue:
     '<path d="M4 6L20 6M4 12L20 12M4 18L14 18"/>',
+  repeat:
+    '<path d="M17 2L21 6L17 10M3 11L3 10C3 7.79 4.79 6 7 6L21 6M7 22L3 18L7 14M21 13L21 14C21 16.21 19.21 18 17 18L3 18"/>',
   "repeat-one":
     '<path d="M17 2L21 6L17 10M3 11L3 10C3 7.79,4.79 6,7 6L21 6M7 22L3 18L7 14M21 13L21 14C21 16.21,19.21 18,17 18L3 18"/><path d="M11 10.5L12.5 9.5L12.5 14.5"/>',
   search:

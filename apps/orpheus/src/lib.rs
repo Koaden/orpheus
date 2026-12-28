@@ -16,7 +16,7 @@ pub fn run() {
             commands::next,
             commands::previous,
             commands::toggle_pause,
-            commands::position,
+            commands::playback,
             commands::seek,
             #[cfg(not(target_os = "android"))]
             commands::set_volume,

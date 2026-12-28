@@ -1,6 +1,7 @@
 /** A track as a row of a list. */
 import { iconButton } from "./buttons.js";
 import { duration } from "./dom.js";
+import { icon } from "./icons.js";
 import { openMenu } from "./menu.js";
 import { run, start, say } from "./session.js";
 import { onSwipeRight } from "./swipe.js";
@@ -32,8 +33,19 @@ export function resultRow(track, index) {
   const play = description(track, "button");
   play.type = "button";
   play.addEventListener("click", () => start("play", { index }));
-  row.append(play, iconButton("more", text("track.menu", { title: track.title }), () => openMenu(track, () => add(index))));
-  onSwipeRight(play, () => add(index));
+  const more = iconButton("more", text("track.menu", { title: track.title }), () =>
+    openMenu(track, () => add(index)),
+  );
+  // Uncovered as the row slides away, to say what releasing does.
+  const reveal = document.createElement("span");
+  const body = document.createElement("div");
+  reveal.className = "swipe-reveal";
+  reveal.append(icon("plus"));
+  body.className = "row-body";
+  body.append(play, more);
+  row.className = "swipeable";
+  row.append(reveal, body);
+  onSwipeRight(body, () => add(index));
   return row;
 }
 

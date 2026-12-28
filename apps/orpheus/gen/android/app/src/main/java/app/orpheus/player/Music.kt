@@ -87,6 +87,8 @@ class Music private constructor(private val context: Context) {
         return true
     }
 
+    fun paused(): Boolean = !player.playWhenReady
+
     fun position(): Long? =
         if (interrupted || player.mediaItemCount == 0) null else player.currentPosition
 

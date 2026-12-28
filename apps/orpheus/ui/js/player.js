@@ -1,5 +1,6 @@
 /** The full player and the mini player: the controls of what is being played. */
 import { duration, element } from "./dom.js";
+import { icon } from "./icons.js";
 import { onRender, run, say, start, view } from "./session.js";
 import { text } from "./texts.js";
 
@@ -11,10 +12,33 @@ let seeking = false;
 let seekedTrack = null;
 /** The volume last chosen, while it is being sent. */
 let wantedVolume = null;
+/** What the play button offers: resuming when paused, pausing otherwise. */
+let paused = false;
+let toggles = 0;
+let shownTrack = null;
+
+/** The filled part of the bar, and the line of the mini player. */
+function paintProgress() {
+  const bar = element("seek");
+  const played = Number(bar.max) ? bar.value / bar.max : 0;
+  bar.style.setProperty("--played", played);
+  element("mini-elapsed").style.setProperty("--played", played);
+}
 
 function showPosition(seconds) {
   element("seek").value = seconds;
   element("elapsed").textContent = duration(seconds);
+  paintProgress();
+}
+
+function showPaused(next) {
+  if (next === paused) return;
+  paused = next;
+  const label = text(paused ? "player.play" : "player.pause");
+  for (const button of document.querySelectorAll('[data-action="pause"]')) {
+    button.replaceChildren(icon(paused ? "play" : "pause"));
+    button.setAttribute("aria-label", label);
+  }
 }
 
 function showLength(now) {
@@ -23,7 +47,8 @@ function showLength(now) {
   element("seek").max = seconds ?? 0;
   element("seek").disabled = !seconds;
   element("length").textContent = duration(seconds);
-  if (!now) showPosition(0);
+  if (now) paintProgress();
+  else showPosition(0);
 }
 
 function show({ now, queue, following, can_skip, shuffle, repeat_one, end, volume }) {
@@ -33,6 +58,9 @@ function show({ now, queue, following, can_skip, shuffle, repeat_one, end, volum
   element("mini-player").hidden = !now && queue.length === 0;
   element("mini-title").textContent = now?.title ?? text("player.nothing");
   element("mini-artist").textContent = now?.artist ?? "";
+  // A track starts playing: the last one may have been left paused.
+  if (now?.id !== shownTrack) showPaused(false);
+  shownTrack = now?.id;
   showToggles({ shuffle, repeat_one });
   element("next-up").hidden = !following;
   element("next-title").textContent = following?.title ?? "";
@@ -53,18 +81,25 @@ function offer(action, available) {
 
 function showToggles(pressed) {
   for (const toggle of document.querySelectorAll("[data-toggle]")) {
-    toggle.setAttribute("aria-pressed", String(pressed[toggle.dataset.toggle]));
+    const on = pressed[toggle.dataset.toggle];
+    toggle.setAttribute("aria-pressed", String(on));
+    if (toggle.dataset.toggle === "repeat_one") {
+      toggle.replaceChildren(icon(on ? "repeat-one" : "repeat"));
+    }
   }
 }
 
 /** One question at a time: the next one waits for the answer. */
-async function followPosition() {
+async function followPlayback() {
   if (view.now && !document.hidden) {
-    const seconds = await invoke("position");
-    // Unknown while the track loads.
-    if (!seeking) showPosition(seconds ?? 0);
+    const asked = toggles;
+    const playback = await invoke("playback");
+    // Both are unknown while the track loads.
+    if (!seeking) showPosition(playback.seconds ?? 0);
+    // An answer sent before the last press would undo it.
+    if (asked === toggles) showPaused(playback.paused ?? paused);
   }
-  setTimeout(followPosition, 500);
+  setTimeout(followPlayback, 500);
 }
 
 /** One volume at a time, else an older one could be applied last. */
@@ -93,6 +128,7 @@ function listenToSeek() {
   bar.addEventListener("input", () => {
     seeking = true;
     element("elapsed").textContent = duration(Number(bar.value));
+    paintProgress();
   });
   // A drag that ends where it began changes nothing: releasing has to be enough.
   ["pointerup", "pointercancel"].forEach((name) =>
@@ -109,7 +145,12 @@ function listenToSeek() {
 
 const actions = {
   previous: () => start("previous"),
-  pause: () => run("toggle_pause"),
+  pause: () => {
+    // Shown at once: what the player says follows.
+    toggles += 1;
+    showPaused(!paused);
+    return run("toggle_pause");
+  },
   next: async () => {
     const { answer } = await start("next");
     if (answer === false) say(text("queue.over"));
@@ -138,5 +179,5 @@ export function openPlayer() {
   listenToButtons();
   listenToSeek();
   onRender(show);
-  followPosition();
+  followPlayback();
 }

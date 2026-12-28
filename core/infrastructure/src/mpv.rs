@@ -129,6 +129,10 @@ impl AudioPlayer for MpvAudioPlayer {
         self.send(json!(["cycle", "pause"]))
     }
 
+    fn paused(&self) -> Option<bool> {
+        self.property("pause")?.as_bool()
+    }
+
     fn stop(&mut self) {
         if let Some(mut process) = self.process.take() {
             // Both fail only when mpv has already exited.

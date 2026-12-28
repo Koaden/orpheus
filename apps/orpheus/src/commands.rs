@@ -9,12 +9,20 @@ use orpheus_application::PlayQueueError;
 use orpheus_domain::EndOfQueue;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::platform::Session;
 use crate::view::View;
 
 const TICK: Duration = Duration::from_millis(500);
+
+/// Each is null while the player cannot tell.
+#[derive(Serialize)]
+pub struct Playback {
+    seconds: Option<u64>,
+    paused: Option<bool>,
+}
 
 pub struct Shared(Mutex<Session>);
 
@@ -104,14 +112,17 @@ pub fn toggle_pause(shared: State<'_, Shared>) -> Result<View, String> {
     act(&shared, |session| session.play_track.toggle_pause())
 }
 
-/// Seconds into the current track.
+/// Asked while a track is current: it moves, and pauses, without the page.
 #[tauri::command(async)]
-pub fn position(shared: State<'_, Shared>) -> Option<u64> {
-    shared
-        .lock()
-        .play_track
-        .position()
-        .map(|position| position.as_secs())
+pub fn playback(shared: State<'_, Shared>) -> Playback {
+    let mut session = shared.lock();
+    Playback {
+        seconds: session
+            .play_track
+            .position()
+            .map(|position| position.as_secs()),
+        paused: session.play_track.paused(),
+    }
 }
 
 #[tauri::command(async)]

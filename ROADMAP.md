@@ -44,6 +44,9 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 - [x] Existing screens rebuilt on these foundations
 - [x] Interface in English by default, all texts in one place
 - [x] Track row menu, swipe to add to the queue on mobile
+- [ ] Queue in two parts: tracks added by hand play before the rest of what was started
+- [ ] Repeat button with three states (off, all, one), replacing the end of queue setting
+- [ ] Radio by itself when nothing is left to play and repeat is off
 - [ ] Android: check the end of a track with the screen off, unplugged
 - [ ] Android: check the lock screen controls
 - [ ] Android: check that Stop removes the notification

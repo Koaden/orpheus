@@ -53,6 +53,11 @@ where
         Ok(self.player.toggle_pause()?)
     }
 
+    pub fn paused(&self) -> Option<bool> {
+        self.current.as_ref()?;
+        self.player.paused()
+    }
+
     /// How far into the current track it is.
     pub fn position(&mut self) -> Option<Duration> {
         self.current.as_ref()?;

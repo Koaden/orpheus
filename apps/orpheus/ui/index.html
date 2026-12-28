@@ -12,9 +12,9 @@
   </head>
   <body>
     <header>
-      <form id="search" role="search">
-        <input id="query" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="search.label" autocomplete="off" />
+      <form id="search" class="search-field" role="search">
         <button type="submit" class="icon-button" data-icon="search" data-label="search.submit"></button>
+        <input id="query" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="search.label" autocomplete="off" />
       </form>
     </header>
 
@@ -29,9 +29,15 @@
       <button type="button" id="open-player" class="track">
         <span class="track-names"><span id="mini-title"></span><small id="mini-artist"></small></span>
       </button>
-      <button type="button" class="icon-button" data-action="pause" data-icon="play-pause" data-label="player.pause"></button>
-      <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
+      <button type="button" class="icon-button" data-action="pause" data-icon="pause" data-label="player.pause"></button>
+      <span id="mini-elapsed" class="mini-elapsed"></span>
     </section>
+
+    <nav class="tab-bar" data-label="nav.label">
+      <button type="button" id="tab-search" class="tab" aria-current="page" data-icon="search">
+        <span data-text="nav.search"></span>
+      </button>
+    </nav>
 
     <dialog id="track-menu" class="sheet" aria-labelledby="menu-title">
       <div class="sheet-body">
@@ -65,14 +71,15 @@
         <div class="transport">
           <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
           <button type="button" class="icon-button" data-action="previous" data-icon="previous" data-label="player.previous"></button>
-          <button type="button" class="icon-button play-button" data-action="pause" data-icon="play-pause" data-label="player.pause"></button>
+          <button type="button" class="icon-button play-button" data-action="pause" data-icon="pause" data-label="player.pause"></button>
           <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
-          <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat-one" data-label="player.repeatOne"></button>
+          <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat" data-label="player.repeatOne"></button>
         </div>
         <div class="next-up">
           <button type="button" id="open-queue" class="icon-button" data-icon="queue" data-label="queue.open"></button>
           <button type="button" id="next-up" class="track" data-action="next">
             <span class="track-names"><small data-text="queue.nextUp"></small><span id="next-title"></span></span>
+            <span data-icon="chevron-right"></span>
           </button>
         </div>
         <div class="settings">
@@ -95,10 +102,10 @@
 
     <dialog id="queue" class="screen" aria-labelledby="queue-heading">
       <div class="screen-header">
-        <button type="button" class="icon-button" data-close data-icon="arrow-left" data-label="queue.back"></button>
+        <button type="button" class="icon-button" data-close data-icon="chevron-down" data-label="queue.back"></button>
         <h1 id="queue-heading" data-text="queue.title"></h1>
         <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
-        <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat-one" data-label="player.repeatOne"></button>
+        <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat" data-label="player.repeatOne"></button>
       </div>
       <p class="message" role="status" hidden></p>
       <div class="screen-body">
