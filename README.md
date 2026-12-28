@@ -1,6 +1,6 @@
 # Orpheus
 
-A personal music player that streams audio from YouTube through [yt-dlp](https://github.com/yt-dlp/yt-dlp). Written in Rust, with a terminal interface and a [Tauri 2](https://tauri.app) app for Windows and Android.
+A personal music player that streams audio from YouTube through [yt-dlp](https://github.com/yt-dlp/yt-dlp). Written in Rust, with a [Tauri 2](https://tauri.app) app for Windows and Android.
 
 No account, no server: everyone runs their own copy.
 
@@ -10,9 +10,8 @@ Early stage, built from source. There are no releases yet.
 
 | Interface | State |
 |---|---|
-| Terminal (Windows) | search, play, queue, shuffle, repeat, radio |
-| Desktop app (Windows) | experimental, same features |
-| Android app | experimental, same features, no notification or lock screen controls |
+| Desktop app (Windows) | experimental: search, play, queue, shuffle, repeat, radio |
+| Android app | experimental, same features, notification and lock screen controls |
 
 The apps' interface is in French only for now. What comes next is in the [roadmap](ROADMAP.md).
 
@@ -38,14 +37,6 @@ cd orpheus
 ```powershell
 python -m pip install -U -r requirements.txt
 ```
-
-```powershell
-cargo run -p orpheus-cli
-```
-
-A first session: `search around the world`, `play 1`, `next`, `queue`, `quit`. Type `help` for every command.
-
-The desktop app needs the same tools:
 
 ```powershell
 cargo run -p orpheus-app

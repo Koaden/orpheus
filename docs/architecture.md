@@ -7,7 +7,6 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `core/domain` | `models/` (`Track`, `Queue`, business rules), `ports/`, `errors/` | nothing |
 | `core/application` | use cases | domain |
 | `core/infrastructure` | adapters (yt-dlp, mpv, later SQLite and sync) | domain |
-| `apps/cli` | commands, output, wiring | all |
 | `apps/orpheus` | Tauri app, Android and desktop: commands, views, page in `ui/`, wiring | all |
 
 ## Ports
@@ -43,12 +42,12 @@ The same word in every layer.
 `YtDlp` fills two ports with one process, so it keeps its own name.
 
 ## Use cases
-`Session` is what both apps drive: it keeps the last search results and ties the use cases together. The apps reach `PlayTrack` through it for what concerns the current track only.
+`Session` is what the app drives: it keeps the last search results and ties the use cases together. The app reaches `PlayTrack` through it for what concerns the current track only.
 
 ```mermaid
 flowchart TD
-    Apps[apps] --> Session
-    Apps -->|pause, seek, stop, volume| PlayTrack
+    App[app] --> Session
+    App -->|pause, seek, stop, volume| PlayTrack
     Session --> SearchTracks
     Session --> PlayQueue
     PlayQueue -->|starts a track| PlayTrack
@@ -77,7 +76,7 @@ Not implemented yet: milestones M3 and M6 of the [roadmap](../ROADMAP.md).
 
 ## Rules
 - Stream URLs expire and are usually bound to the client IP: resolve at play time, never store them. Resolve the next track of the queue ahead of time.
-- Errors: `thiserror` in domain and application, `anyhow` in the CLI. No `unwrap`.
+- Errors: `thiserror` in domain and application. No `unwrap`.
 - Tests: one per business rule, in-memory fakes for ports. Adding a port means adding its fake in the same change.
 - yt-dlp is used as a Python library in long-lived worker processes (`ytdlp/worker.py`), started with the app, so that requests do not pay for its loading.
 - Streams come from the `visionos` client: Opus, no ad delay. Refusals (403) depend on the yt-dlp session (its cookies), not on the track: about one new session in five has nearly all its URLs refused, the others none. The worker checks each URL with the request the player will make, and changes session on a refusal. Last resort: the `tv_simply` client, lower quality (AAC) but neither refused nor delayed. A track the player still cannot play is retried once with it.

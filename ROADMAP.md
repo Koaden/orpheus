@@ -7,7 +7,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 | # | Content |
 |---|---|
 | M0 | Workspace, docs, CI |
-| M1 | Terminal interface: search, stream, play queue, shuffle, repeat, radio |
+| M1 | Playback core: search, stream, play queue, shuffle, repeat, radio |
 | M2 | Android spike: play a stream on a real phone |
 
 The desktop and Android apps already exist in an experimental state: M4 and M5 finish them.
