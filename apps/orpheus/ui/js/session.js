@@ -1,12 +1,16 @@
 /** The link with the Rust side: what it last showed, and the commands it takes. */
 import { element } from "./dom.js";
-import { text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
+const NOTICE_MS = 2000;
+const ERROR_MS = 5000;
+
 export let view = { results: [], queue: [], position: 0, now: null };
 const renderers = [];
+let dismissal;
+let loading = 0;
 
 export function onRender(renderer) {
   renderers.push(renderer);
@@ -21,22 +25,27 @@ export async function refresh() {
   render(await invoke("state"));
 }
 
+// A modal screen makes what is outside of it silent to screen readers.
+function place(toast) {
+  ([...document.querySelectorAll("dialog:modal")].pop() ?? document.body).append(toast);
+  toast.showPopover();
+}
+
+/** A short notice that leaves by itself. */
 export function say(message, isError = false) {
-  // Every screen has its own: a dialog hides what is under it.
-  for (const status of document.querySelectorAll(".message")) {
-    status.textContent = message;
-    status.classList.toggle("error", isError);
-    status.hidden = message === "";
-  }
+  const toast = element("toast");
+  clearTimeout(dismissal);
+  if (toast.matches(":popover-open")) toast.hidePopover();
+  toast.classList.toggle("error", isError);
+  place(toast);
+  toast.textContent = message;
+  dismissal = setTimeout(() => toast.hidePopover(), isError ? ERROR_MS : NOTICE_MS);
 }
 
 /** Runs a command, then shows where things stand, even after a failure. */
-export async function run(command, args, waiting = "") {
-  say(waiting);
+export async function run(command, args) {
   try {
-    const answer = await invoke(command, args);
-    say("");
-    return { answer };
+    return { answer: await invoke(command, args) };
   } catch (error) {
     say(String(error), true);
     return { failed: true };
@@ -45,16 +54,30 @@ export async function run(command, args, waiting = "") {
   }
 }
 
-/** For a command that starts a track, which takes a moment. */
-export function start(command, args) {
-  return run(command, args, text("player.loading"));
+/**
+ * For a command that starts a track, which takes a moment: the play buttons
+ * turn meanwhile, and the track is shown at once when already known.
+ */
+export async function start(command, args, track) {
+  if (track) render({ ...view, now: track });
+  loading += 1;
+  document.body.classList.add("loading");
+  try {
+    return await run(command, args);
+  } finally {
+    loading -= 1;
+    document.body.classList.toggle("loading", loading > 0);
+  }
 }
 
 export function follow() {
-  listen("changed", ({ payload }) => {
-    if (payload.now && payload.now.title !== view.now?.title) say("");
-    render(payload);
-  });
+  // A notice outlives the screen it was shown on. `close` does not bubble.
+  const rescue = ({ target }) => {
+    const toast = element("toast");
+    if (target.contains(toast) && toast.matches(":popover-open")) place(toast);
+  };
+  document.addEventListener("close", rescue, true);
+  listen("changed", ({ payload }) => render(payload));
   listen("problem", ({ payload }) => say(payload, true));
   return refresh();
 }

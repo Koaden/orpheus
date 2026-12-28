@@ -32,7 +32,7 @@ export function resultRow(track, index) {
   const row = document.createElement("li");
   const play = description(track, "button");
   play.type = "button";
-  play.addEventListener("click", () => start("play", { index }));
+  play.addEventListener("click", () => start("play", { index }, track));
   const more = iconButton("more", text("track.menu", { title: track.title }), () =>
     openMenu(track, () => add(index), more),
   );

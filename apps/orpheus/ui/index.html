@@ -19,8 +19,6 @@
       </form>
     </header>
 
-    <p class="message" role="status" hidden></p>
-
     <main>
       <p id="empty" class="empty" data-text="search.empty"></p>
       <h2 id="results-heading" class="desktop-only" data-text="search.songs" hidden></h2>
@@ -62,7 +60,6 @@
           <strong id="source-query"></strong>
         </div>
       </div>
-      <p class="message" role="status" hidden></p>
       <div class="screen-body player-body">
         <div class="now">
           <h1 id="now-title"></h1>
@@ -107,7 +104,6 @@
         <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat" data-label="player.repeatOne"></button>
         <button type="button" class="icon-button desktop-only" data-close data-icon="x" data-label="queue.close"></button>
       </div>
-      <p class="message" role="status" hidden></p>
       <div class="screen-body">
         <p id="queue-empty" class="empty" data-text="queue.empty"></p>
         <section id="now-playing">
@@ -120,5 +116,7 @@
         </section>
       </div>
     </dialog>
+
+    <p id="toast" class="toast" role="status" popover="manual"></p>
   </body>
 </html>
