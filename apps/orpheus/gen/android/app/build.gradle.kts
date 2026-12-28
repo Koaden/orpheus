@@ -27,10 +27,10 @@ tasks.named("preBuild") { dependsOn(copyLauncherIcon) }
 android {
     sourceSets.getByName("main").res.srcDir(launcherIconDir.get().asFile)
     compileSdk = 37
-    namespace = "dev.koaden.orpheus"
+    namespace = "app.orpheus.player"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "dev.koaden.orpheus"
+        applicationId = "app.orpheus.player"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

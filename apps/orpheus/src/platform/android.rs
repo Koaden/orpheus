@@ -18,7 +18,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
     Builder::new("platform")
         .setup(|app, api| {
             let native =
-                Native(api.register_android_plugin("dev.koaden.orpheus", "OrpheusPlugin")?);
+                Native(api.register_android_plugin("app.orpheus.player", "OrpheusPlugin")?);
             let youtube = YtDlp::with_bridge(native.clone());
             let player = ExoPlayer(native);
             let session = Listening::new(youtube.clone(), youtube, player, SystemRandom);

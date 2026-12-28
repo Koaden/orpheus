@@ -1,5 +1,5 @@
 # Rust reaches the plugin by its name.
--keep class dev.koaden.orpheus.** { *; }
+-keep class app.orpheus.player.** { *; }
 
 # Add project specific ProGuard rules here.
 # You can control the set of applied configuration files using the
