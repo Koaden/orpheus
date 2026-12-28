@@ -5,7 +5,7 @@ mod track;
 mod volume;
 
 pub use failure_streak::{AfterFailure, FailureStreak};
-pub use queue::{EndOfQueue, PlayQueue};
+pub use queue::{EndOfQueue, Queue};
 pub use stream_url::StreamUrl;
 pub use track::{Source, Track, TrackId};
 pub use volume::Volume;

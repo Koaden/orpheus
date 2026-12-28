@@ -2,20 +2,20 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use orpheus_application::Listening;
+use orpheus_application::Session;
 use orpheus_cli::command::{self, Command, HELP};
 use orpheus_cli::console;
 use orpheus_cli::controller::Controller;
-use orpheus_infrastructure::{MpvPlayer, SystemRandom, YtDlp};
+use orpheus_infrastructure::{MpvAudioPlayer, SystemRandomness, YtDlp};
 
 const TICK: Duration = Duration::from_millis(100);
 
 /// Wires the adapters to the use cases, then runs the read and play loop.
 fn main() -> Result<()> {
     let youtube = YtDlp::start().context("cannot start python")?;
-    let player = MpvPlayer::default();
-    let listening = Listening::new(youtube.clone(), youtube, player, SystemRandom);
-    let mut controller = Controller::new(listening);
+    let player = MpvAudioPlayer::default();
+    let session = Session::new(youtube.clone(), youtube, player, SystemRandomness);
+    let mut controller = Controller::new(session);
     let lines = console::read_lines();
 
     println!("{HELP}");

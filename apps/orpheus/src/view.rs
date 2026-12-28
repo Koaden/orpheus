@@ -32,7 +32,7 @@ impl From<&Session> for View {
             results: session.results().iter().map(TrackView::from).collect(),
             queue: session.queue().tracks().map(TrackView::from).collect(),
             position: session.queue().position(),
-            now: session.now_playing().map(TrackView::from),
+            now: session.play_track.current().map(TrackView::from),
             shuffle: session.queue().is_shuffled(),
             repeat_one: session.queue().is_repeating_one(),
             end: match session.queue().end_of_queue() {

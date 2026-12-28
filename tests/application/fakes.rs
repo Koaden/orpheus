@@ -2,22 +2,45 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
     AudioPlayer, CatalogError, PlayerError, PlayerStatus, ResolveError, StreamNeed, StreamResolver,
     StreamUrl, Track, TrackCatalog, Volume, VolumeControl,
 };
+use orpheus_tests::AlwaysFirst;
 
-#[derive(Clone)]
-pub struct FixedRadio(pub Vec<Track>);
+#[derive(Clone, Default)]
+pub struct FixedCatalog {
+    pub found: Vec<Track>,
+    pub radio: Vec<Track>,
+}
 
-impl TrackCatalog for FixedRadio {
+impl TrackCatalog for FixedCatalog {
     fn search(&self, _query: &str) -> Result<Vec<Track>, CatalogError> {
-        Ok(self.0.clone())
+        Ok(self.found.clone())
     }
 
     fn radio(&self, _seed: &Track) -> Result<Vec<Track>, CatalogError> {
-        Ok(self.0.clone())
+        Ok(self.radio.clone())
     }
+}
+
+pub type Listener = Session<FixedCatalog, UrlFromId, RecordingPlayer, AlwaysFirst>;
+
+/// A session whose search has found these tracks, with an empty radio.
+pub fn searched(found: Vec<Track>, player: &RecordingPlayer) -> Result<Listener, SessionError> {
+    with_radio(found, Vec::new(), player)
+}
+
+pub fn with_radio(
+    found: Vec<Track>,
+    radio: Vec<Track>,
+    player: &RecordingPlayer,
+) -> Result<Listener, SessionError> {
+    let catalog = FixedCatalog { found, radio };
+    let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst);
+    session.search("query").map_err(PlayQueueError::from)?;
+    Ok(session)
 }
 
 pub struct UrlFromId;

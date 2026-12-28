@@ -1,8 +1,8 @@
-use orpheus_domain::{EndOfQueue, PlayQueue, QueueError, Track};
+use orpheus_domain::{EndOfQueue, Queue, QueueError, Track};
 use orpheus_tests::{AlwaysFirst, track};
 
-fn playlist(start: usize) -> PlayQueue {
-    let mut queue = PlayQueue::default();
+fn playlist(start: usize) -> Queue {
+    let mut queue = Queue::default();
     let tracks = vec![track("a"), track("b"), track("c")];
     assert_eq!(Ok(()), queue.load(tracks, start, &mut AlwaysFirst));
     queue
@@ -12,7 +12,7 @@ fn title(track: Option<&Track>) -> Option<&str> {
     track.map(|track| track.title.as_str())
 }
 
-fn titles(queue: &PlayQueue) -> Vec<&str> {
+fn titles(queue: &Queue) -> Vec<&str> {
     queue.tracks().map(|track| track.title.as_str()).collect()
 }
 
@@ -26,7 +26,7 @@ fn starts_a_playlist_at_the_chosen_track_and_follows_it() {
 
 #[test]
 fn rejects_a_start_outside_the_playlist() {
-    let error = PlayQueue::default().load(vec![track("a")], 1, &mut AlwaysFirst);
+    let error = Queue::default().load(vec![track("a")], 1, &mut AlwaysFirst);
 
     assert_eq!(Err(QueueError::UnknownPosition), error);
     assert_eq!(
@@ -104,7 +104,7 @@ fn restores_the_playlist_order_when_shuffle_is_turned_off() {
 
 #[test]
 fn shuffles_a_playlist_loaded_after_shuffle_was_chosen() {
-    let mut queue = PlayQueue::default();
+    let mut queue = Queue::default();
     queue.set_shuffle(true, &mut AlwaysFirst);
 
     let tracks = vec![track("a"), track("b"), track("c")];
