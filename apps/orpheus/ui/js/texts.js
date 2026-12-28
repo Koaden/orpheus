@@ -5,6 +5,7 @@ const texts = {
   "search.submit": "Search",
   "search.waiting": "Searching…",
   "search.empty": "Search for a track to start.",
+  "track.menu": "More actions for {title}",
   "queue.title": "Queue",
   "queue.open": "Open the queue",
   "queue.back": "Back to the player",
@@ -32,8 +33,8 @@ const texts = {
   "end.repeat": "Repeat",
 };
 
-export function text(key) {
-  return texts[key];
+export function text(key, values = {}) {
+  return texts[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
 }
 
 /** Fills the texts the page asks for in its `data-` attributes. */
