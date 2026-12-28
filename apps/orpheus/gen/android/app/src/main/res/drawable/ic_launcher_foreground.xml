@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The paths of assets/icon.svg, in the part of the canvas every launcher mask keeps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group
+        android:translateX="128"
+        android:translateY="128">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M257 410C164 410 108 352 108 276C108 228 132 200 150 176C164 156 162 140 148 140C138 140 134 148 136 154C139 166 122 172 112 160C94 138 108 102 150 104C194 106 214 146 194 188C180 216 156 236 156 278C156 332 196 368 257 368Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M255 410C348 410 404 352 404 276C404 228 380 200 362 176C348 156 350 140 364 140C374 140 378 148 376 154C373 166 390 172 400 160C418 138 404 102 362 104C318 106 298 146 318 188C332 216 356 236 356 278C356 332 316 368 255 368Z" />
+        <path
+            android:pathData="M178 214H334"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="18" />
+        <path
+            android:pathData="M228 214V372M256 214V372M284 214V372"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="15" />
+    </group>
+</vector>
