@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl};
 use orpheus_infrastructure::MpvPlayer;
+use orpheus_tests::track;
 
 const FAKE_MPV: &str = include_str!("../fakes/fake_mpv.py");
 
@@ -12,7 +13,7 @@ fn player() -> MpvPlayer {
 
 fn playing(behaviour: &str) -> Result<MpvPlayer, PlayerError> {
     let mut player = player();
-    player.play(&StreamUrl(behaviour.into()))?;
+    player.play(&track("a"), &StreamUrl(behaviour.into()))?;
     Ok(player)
 }
 
@@ -75,5 +76,5 @@ fn refuses_to_pause_when_nothing_plays() {
 fn reports_a_player_that_cannot_be_started() {
     let mut player = MpvPlayer::with_command("no-such-program", Vec::new());
 
-    assert!(player.play(&StreamUrl("ends".into())).is_err());
+    assert!(player.play(&track("a"), &StreamUrl("ends".into())).is_err());
 }

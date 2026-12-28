@@ -21,6 +21,44 @@ fn chains_the_radio_after_a_single_track() -> Result<(), PlaybackError> {
 }
 
 #[test]
+fn tells_the_player_which_track_it_plays() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+
+    playback.play(vec![track("a"), track("b")], 1)?;
+
+    assert_eq!(vec!["b"], *player.shown.borrow());
+    Ok(())
+}
+
+#[test]
+fn does_not_stop_the_player_between_two_tracks() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+    playback.play(vec![track("a"), track("b")], 0)?;
+
+    *player.finished.borrow_mut() = true;
+    playback.advance_if_finished()?;
+
+    assert!(!*player.stopped.borrow());
+    Ok(())
+}
+
+#[test]
+fn stops_the_player_once_the_queue_is_over() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+    playback.set_end_of_queue(EndOfQueue::Stop);
+    playback.play(vec![track("a")], 0)?;
+
+    *player.finished.borrow_mut() = true;
+    playback.advance_if_finished()?;
+
+    assert!(*player.stopped.borrow());
+    Ok(())
+}
+
+#[test]
 fn keeps_playing_the_current_track_until_it_ends() -> Result<(), PlaybackError> {
     let player = RecordingPlayer::default();
     let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);

@@ -127,7 +127,7 @@ where
 
     pub fn stop(&mut self) {
         self.skip_broken = false;
-        self.silence();
+        self.halt();
     }
 
     pub fn set_shuffle(&mut self, shuffled: bool) {
@@ -173,9 +173,10 @@ where
         self.skip_broken = false;
         if self.queue.needs_radio() {
             self.request_radio();
-            self.receive_radio()?;
+            self.receive_radio().inspect_err(|_| self.player.stop())?;
         }
         if step(&mut self.queue).is_none() {
+            self.halt();
             return Ok(false);
         }
         self.start_current()?;
@@ -193,7 +194,7 @@ where
             .streams
             .get(track)
             .map_err(PlaybackError::from)
-            .and_then(|url| Ok(self.player.play(&url)?));
+            .and_then(|url| Ok(self.player.play(track, &url)?));
         self.playing = started.is_ok();
         started.inspect_err(|_| self.give_up_current())
     }
@@ -214,12 +215,19 @@ where
             .streams
             .get_reliable(track)
             .map_err(PlaybackError::from)
-            .and_then(|url| Ok(self.player.play(&url)?));
+            .and_then(|url| Ok(self.player.play(track, &url)?));
         self.playing = started.is_ok();
         started.inspect_err(|_| self.give_up_current())
     }
 
+    /// Between two tracks.
     fn silence(&mut self) {
+        self.player.interrupt();
+        self.playing = false;
+    }
+
+    /// Nothing comes next.
+    fn halt(&mut self) {
         self.player.stop();
         self.playing = false;
     }
@@ -227,6 +235,9 @@ where
     /// The next call to `advance_if_finished` will skip the track.
     fn give_up_current(&mut self) {
         self.skip_broken = self.failures.record() == AfterFailure::Skip;
+        if !self.skip_broken {
+            self.halt();
+        }
     }
 
     fn request_radio(&mut self) {

@@ -36,17 +36,23 @@ impl StreamResolver for UrlFromId {
 #[derive(Clone, Default)]
 pub struct RecordingPlayer {
     pub played: Rc<RefCell<Vec<String>>>,
+    /// The titles the player was given to show.
+    pub shown: Rc<RefCell<Vec<String>>>,
     pub finished: Rc<RefCell<bool>>,
     pub failed: Rc<RefCell<bool>>,
     pub idle: Rc<RefCell<bool>>,
+    /// Whether the player was stopped for good since it last played.
+    pub stopped: Rc<RefCell<bool>>,
 }
 
 impl AudioPlayer for RecordingPlayer {
-    fn play(&mut self, url: &StreamUrl) -> Result<(), PlayerError> {
+    fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
+        self.shown.borrow_mut().push(track.title.clone());
         self.played.borrow_mut().push(url.0.clone());
         *self.finished.borrow_mut() = false;
         *self.failed.borrow_mut() = false;
         *self.idle.borrow_mut() = false;
+        *self.stopped.borrow_mut() = false;
         Ok(())
     }
 
@@ -55,6 +61,11 @@ impl AudioPlayer for RecordingPlayer {
     }
 
     fn stop(&mut self) {
+        *self.stopped.borrow_mut() = true;
+        self.interrupt();
+    }
+
+    fn interrupt(&mut self) {
         *self.finished.borrow_mut() = false;
     }
 
