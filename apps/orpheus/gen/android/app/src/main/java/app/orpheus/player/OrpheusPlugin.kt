@@ -28,6 +28,11 @@ class PlayArgs {
 }
 
 @InvokeArg
+class SeekArgs {
+    var milliseconds: Long = 0
+}
+
+@InvokeArg
 class WatchSkipsArgs {
     lateinit var onSkip: Channel
 }
@@ -105,6 +110,25 @@ class OrpheusPlugin(private val activity: Activity) : Plugin(activity) {
     fun status(invoke: Invoke) {
         activity.runOnUiThread {
             invoke.resolve(JSObject().put("status", music.status()))
+        }
+    }
+
+    @Command
+    fun position(invoke: Invoke) {
+        activity.runOnUiThread {
+            invoke.resolve(JSObject().put("milliseconds", music.position()))
+        }
+    }
+
+    @Command
+    fun seek(invoke: Invoke) {
+        val milliseconds = invoke.parseArgs(SeekArgs::class.java).milliseconds
+        activity.runOnUiThread {
+            if (music.seek(milliseconds)) {
+                invoke.resolve(JSObject())
+            } else {
+                invoke.reject("nothing is playing")
+            }
         }
     }
 

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::{PlayerError, StreamUrl, Track};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,4 +20,7 @@ pub trait AudioPlayer {
         self.stop();
     }
     fn status(&mut self) -> PlayerStatus;
+    /// How far into the track it is. None while the player cannot tell.
+    fn position(&mut self) -> Option<Duration>;
+    fn seek(&mut self, position: Duration) -> Result<(), PlayerError>;
 }

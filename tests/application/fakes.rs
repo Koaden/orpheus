@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use orpheus_domain::{
     AudioPlayer, CatalogError, PlayerError, PlayerStatus, ResolveError, StreamNeed, StreamResolver,
@@ -43,6 +44,8 @@ pub struct RecordingPlayer {
     pub idle: Rc<RefCell<bool>>,
     /// Whether the player was stopped for good since it last played.
     pub stopped: Rc<RefCell<bool>>,
+    /// Where the player says it is, moved by seeking.
+    pub position: Rc<RefCell<Option<Duration>>>,
 }
 
 impl AudioPlayer for RecordingPlayer {
@@ -79,5 +82,14 @@ impl AudioPlayer for RecordingPlayer {
         } else {
             PlayerStatus::Playing
         }
+    }
+
+    fn position(&mut self) -> Option<Duration> {
+        *self.position.borrow()
+    }
+
+    fn seek(&mut self, position: Duration) -> Result<(), PlayerError> {
+        *self.position.borrow_mut() = Some(position);
+        Ok(())
     }
 }

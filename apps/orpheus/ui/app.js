@@ -5,6 +5,10 @@ const element = (id) => document.getElementById(id);
 const tabs = document.querySelectorAll("[data-tab]");
 
 let view = { results: [], queue: [], position: 0, now: null };
+/** Whether the listener is dragging the position, which then must not move by itself. */
+let seeking = false;
+/** The track the position is being chosen along, which may end meanwhile. */
+let seekedTrack = null;
 
 function duration(seconds) {
   if (seconds === null) return "";
@@ -61,7 +65,32 @@ function render(next) {
   element("shuffle").setAttribute("aria-pressed", String(view.shuffle));
   element("repeat").setAttribute("aria-pressed", String(view.repeat_one));
   element("end").value = view.end;
+  showLength();
   showEmpty();
+}
+
+function showPosition(seconds) {
+  element("seek").value = seconds;
+  element("elapsed").textContent = duration(seconds);
+}
+
+function showLength() {
+  // Null while playing a track of unknown length.
+  const seconds = view.now ? view.now.seconds : 0;
+  element("seek").max = seconds ?? 0;
+  element("seek").disabled = !seconds;
+  element("length").textContent = duration(seconds);
+  if (!view.now) showPosition(0);
+}
+
+/** One question at a time: the next one waits for the answer. */
+async function followPosition() {
+  if (view.now && !document.hidden) {
+    const seconds = await invoke("position");
+    // Unknown while the track loads.
+    if (!seeking) showPosition(seconds ?? 0);
+  }
+  setTimeout(followPosition, 500);
 }
 
 function selectedTab() {
@@ -144,6 +173,24 @@ function toggle(id, command) {
   });
 }
 
+["pointerdown", "keydown"].forEach((name) =>
+  element("seek").addEventListener(name, () => (seekedTrack = view.now?.id)),
+);
+element("seek").addEventListener("input", (event) => {
+  seeking = true;
+  element("elapsed").textContent = duration(Number(event.target.value));
+});
+// A drag that ends where it began changes nothing: releasing has to be enough.
+["pointerup", "pointercancel"].forEach((name) =>
+  element("seek").addEventListener(name, () => (seeking = false)),
+);
+element("seek").addEventListener("change", async (event) => {
+  seeking = true;
+  const track = seekedTrack ?? view.now?.id;
+  seekedTrack = null;
+  await run("seek", { track, seconds: Number(event.target.value) });
+  seeking = false;
+});
 toggle("shuffle", "set_shuffle");
 toggle("repeat", "set_repeat_one");
 element("end").addEventListener("change", (event) =>
@@ -156,3 +203,4 @@ listen("changed", ({ payload }) => {
 });
 listen("problem", ({ payload }) => say(payload, true));
 invoke("state").then(render);
+followPosition();

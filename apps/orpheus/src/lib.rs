@@ -17,6 +17,8 @@ pub fn run() {
             commands::next,
             commands::previous,
             commands::toggle_pause,
+            commands::position,
+            commands::seek,
             commands::stop,
             commands::set_shuffle,
             commands::set_repeat_one,

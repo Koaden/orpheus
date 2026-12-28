@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use orpheus_application::{Playback, PlaybackError};
 use orpheus_domain::{CatalogError, EndOfQueue, Track, TrackCatalog};
 use orpheus_tests::{AlwaysFirst, track};
@@ -206,5 +208,70 @@ fn reports_a_radio_that_cannot_be_loaded() -> Result<(), PlaybackError> {
         playback.play_next(),
         Err(PlaybackError::Catalog(_))
     ));
+    Ok(())
+}
+
+#[test]
+fn seeks_within_the_current_track() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+    playback.play(vec![track("a")], 0)?;
+
+    playback.seek("youtube:a", Duration::from_secs(42))?;
+
+    assert_eq!(Some(Duration::from_secs(42)), playback.position());
+    Ok(())
+}
+
+#[test]
+fn does_not_seek_past_the_end_of_the_track() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+    let short = Track {
+        duration: Some(Duration::from_secs(30)),
+        ..track("a")
+    };
+    playback.play(vec![short], 0)?;
+
+    playback.seek("youtube:a", Duration::from_secs(90))?;
+
+    assert_eq!(Some(Duration::from_secs(30)), *player.position.borrow());
+    Ok(())
+}
+
+#[test]
+fn ignores_a_seek_meant_for_a_track_that_is_over() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+    playback.play(vec![track("a"), track("b")], 0)?;
+    playback.play_next()?;
+
+    playback.seek("youtube:a", Duration::from_secs(42))?;
+
+    assert_eq!(None, *player.position.borrow());
+    Ok(())
+}
+
+#[test]
+fn refuses_to_seek_when_nothing_plays() {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+
+    let refused = playback.seek("youtube:a", Duration::from_secs(1));
+
+    assert!(refused.is_err());
+    assert_eq!(None, *player.position.borrow());
+}
+
+#[test]
+fn has_no_position_once_stopped() -> Result<(), PlaybackError> {
+    let player = RecordingPlayer::default();
+    let mut playback = Playback::new(FixedRadio(vec![]), UrlFromId, player.clone(), AlwaysFirst);
+    playback.play(vec![track("a")], 0)?;
+    *player.position.borrow_mut() = Some(Duration::from_secs(5));
+
+    playback.stop();
+
+    assert_eq!(None, playback.position());
     Ok(())
 }

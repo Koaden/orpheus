@@ -59,7 +59,7 @@ fn is_idle_once_stopped() -> Result<(), PlayerError> {
 
 #[test]
 fn sends_the_pause_command_to_the_running_track() -> Result<(), PlayerError> {
-    let mut player = playing("waits-for-pause")?;
+    let mut player = playing("expects cycle")?;
 
     player.toggle_pause()?;
 
@@ -77,4 +77,48 @@ fn reports_a_player_that_cannot_be_started() {
     let mut player = MpvPlayer::with_command("no-such-program", Vec::new());
 
     assert!(player.play(&track("a"), &StreamUrl("ends".into())).is_err());
+}
+
+#[test]
+fn asks_the_running_track_how_far_it_is() -> Result<(), PlayerError> {
+    let mut player = playing("answers 12.5")?;
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut position = None;
+    while position.is_none() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(20));
+        position = player.position();
+    }
+
+    assert_eq!(Some(Duration::from_millis(12_500)), position);
+    Ok(())
+}
+
+#[test]
+fn does_not_wait_for_an_mpv_that_stopped_answering() -> Result<(), PlayerError> {
+    let mut player = playing("silent")?;
+
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(2) {
+        assert_eq!(None, player.position());
+        thread::sleep(Duration::from_millis(20));
+    }
+
+    assert!(started.elapsed() < Duration::from_secs(10));
+    Ok(())
+}
+
+#[test]
+fn has_no_position_before_playing_anything() {
+    assert_eq!(None, player().position());
+}
+
+#[test]
+fn sends_the_seek_command_to_the_running_track() -> Result<(), PlayerError> {
+    let mut player = playing(r#"expects ["seek",30.0,"absolute"]"#)?;
+
+    player.seek(Duration::from_secs(30))?;
+
+    assert_eq!(PlayerStatus::Finished, status_once_over(&mut player));
+    Ok(())
 }
