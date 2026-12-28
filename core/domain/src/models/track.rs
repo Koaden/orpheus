@@ -48,4 +48,9 @@ impl Track {
             source,
         }
     }
+
+    /// The closest position to the wanted one that the track has.
+    pub fn reachable_position(&self, wanted: Duration) -> Duration {
+        wanted.min(self.duration.unwrap_or(Duration::MAX))
+    }
 }
