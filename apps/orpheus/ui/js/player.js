@@ -1,9 +1,12 @@
 /** The full player and the mini player: the controls of what is being played. */
 import { showCover, showLargeCover, tintOf } from "./cover.js";
+import { creditNames } from "./credits.js";
 import { duration, element } from "./dom.js";
 import { icon } from "./icons.js";
+import { goToAlbum, goToArtist } from "./links.js";
+import { openMenu } from "./menu.js";
 import { paintSave } from "./save.js";
-import { onRender, run, say, start, view } from "./session.js";
+import { onRender, run, say, sayError, start, view } from "./session.js";
 import { text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
@@ -83,6 +86,14 @@ function showSource(source) {
     : (source.name ?? text("playlist.liked"));
 }
 
+/** The title to come, and who plays it. */
+function showFollowing(following) {
+  const artist = document.createElement("span");
+  artist.className = "next-artist";
+  artist.textContent = following?.artist ?? "";
+  element("next-title").replaceChildren(following?.title ?? "", artist);
+}
+
 function show({ now, queue, following, can_skip, shuffle, repeat, source, volume }) {
   for (const button of document.querySelectorAll("[data-save]")) {
     button.classList.toggle("unavailable", !now);
@@ -90,8 +101,8 @@ function show({ now, queue, following, can_skip, shuffle, repeat, source, volume
   }
   // Kept in place while empty, so the header does not change height.
   showSource(source);
-  element("now-title").textContent = now ? now.title : text("player.nothing");
-  element("now-artist").textContent = now?.artist ?? "";
+  showLink("now-title", now ? now.title : text("player.nothing"), now?.album, "track.album");
+  showArtists(now);
   // The queue outlives a stop, and the mini player is the way back to it.
   const idle = !now && queue.length === 0;
   element("mini-player").hidden = idle;
@@ -111,7 +122,8 @@ function show({ now, queue, following, can_skip, shuffle, repeat, source, volume
   showShuffle(shuffle);
   showRepeat(repeat);
   element("next-up").hidden = !following;
-  element("next-title").textContent = following?.title ?? "";
+  showFollowing(following);
+  element("player-more").hidden = !now;
   offer("pause", Boolean(now));
   offer("next", can_skip);
   element("volume-control").hidden = volume === null;
@@ -120,6 +132,31 @@ function show({ now, queue, following, can_skip, shuffle, repeat, source, volume
     paintVolume();
   }
   showLength(now);
+}
+
+/** A name of the player, which leads somewhere when the catalog knows where. */
+function showLink(id, name, target, hint) {
+  const link = element(id);
+  link.textContent = name;
+  link.disabled = !target;
+  link.title = target ? text(hint) : "";
+}
+
+/** The artists the line shows, so that it is not drawn again under the pointer. */
+let shownArtists = "";
+
+function showArtists(track) {
+  const shown = JSON.stringify([track?.artist, track?.credits, track?.artist_id]);
+  if (shown === shownArtists) return;
+  shownArtists = shown;
+  const name = () => {
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "link inline";
+    link.title = text("track.artist");
+    return link;
+  };
+  element("now-artist").replaceChildren(...(track ? creditNames(track, name, goToArtist) : []));
 }
 
 /** Hidden in place, so the buttons around it do not move. */
@@ -168,7 +205,7 @@ async function sendVolume(event) {
       await invoke("set_volume", { percent: sent });
     }
   } catch (error) {
-    say(String(error), true);
+    sayError(error);
   } finally {
     wantedVolume = null;
   }
@@ -232,6 +269,10 @@ export function openPlayer() {
   element("now-cover").addEventListener("load", ({ target }) => paintTint(tintOf(target)));
   element("volume").addEventListener("input", paintVolume);
   element("volume").addEventListener("input", sendVolume);
+  element("now-title").addEventListener("click", () => goToAlbum(view.now));
+  element("player-more").addEventListener("click", ({ currentTarget }) =>
+    openMenu(view.now, currentTarget),
+  );
   listenToButtons();
   listenToSeek();
   onRender(show);

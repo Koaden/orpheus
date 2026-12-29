@@ -30,6 +30,7 @@ function row(cover, title, detail, open) {
   const mark = icon("chevron-right");
   mark.classList.add("row-mark");
   item.firstChild.append(mark);
+  item.className = "release";
   return item;
 }
 

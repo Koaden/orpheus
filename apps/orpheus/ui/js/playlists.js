@@ -1,7 +1,7 @@
 /** The playlists as last read, and how they look in lists. */
 import { coverImage } from "./cover.js";
 import { icon } from "./icons.js";
-import { run, say } from "./session.js";
+import { run, sayError } from "./session.js";
 import { text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
@@ -18,7 +18,7 @@ export async function reloadPlaylists() {
   try {
     playlists = await invoke("playlists");
   } catch (error) {
-    say(String(error), true);
+    sayError(error);
     return;
   }
   renderers.forEach((renderer) => renderer(playlists));

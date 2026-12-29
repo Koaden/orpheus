@@ -109,7 +109,18 @@ def artist_names(result):
 
 
 def first_artist_id(result):
+    # Who uploads a video is mostly a mere channel, which has no page of an artist.
+    if result.get("videoType") == "MUSIC_VIDEO_TYPE_UGC":
+        return None
     return next((a["id"] for a in result.get("artists") or [] if a.get("id")), None)
+
+
+def credits(result):
+    linked = result.get("videoType") != "MUSIC_VIDEO_TYPE_UGC"
+    return [
+        {"name": artist["name"], "artist_id": artist.get("id") if linked else None}
+        for artist in result.get("artists") or []
+    ]
 
 
 def track_entry(result, cover=None, album=None):
@@ -119,6 +130,7 @@ def track_entry(result, cover=None, album=None):
         "title": result["title"],
         "channel": artist_names(result),
         "artist_id": first_artist_id(result),
+        "credits": credits(result),
         "album": album or (listed.get("id") if isinstance(listed, dict) else None),
         "duration": result.get("duration_seconds"),
         "cover": cover or cover_url(result.get("thumbnails")),
@@ -168,7 +180,11 @@ def search(query, limit, find=_music.search):
 
 
 def artist(artist_id, catalog=_music):
-    page = catalog.get_artist(artist_id)
+    try:
+        page = catalog.get_artist(artist_id)
+    except KeyError as error:
+        # What a channel without the page of an artist answers.
+        raise LookupError("no artist page") from error
     songs = page.get("songs") or {}
     popular = songs.get("results") or []
     if songs.get("browseId"):
@@ -186,6 +202,14 @@ def artist(artist_id, catalog=_music):
             for result in (page.get(section) or {}).get("results") or []
         ],
     }
+
+
+def has_artist_page(artist_id, catalog=_music):
+    try:
+        catalog.get_artist(artist_id)
+    except KeyError:
+        return {"found": False}
+    return {"found": True}
 
 
 def album(album_id, catalog=_music):
@@ -261,6 +285,8 @@ def answer(request):
             return listing(f"{watch_url(video_id)}&list=RD{video_id}", request["limit"])
         case "artist":
             return artist(request["artist_id"])
+        case "artist_page":
+            return has_artist_page(request["artist_id"])
         case "album":
             return album(request["album_id"])
         case "resolve":

@@ -37,7 +37,16 @@ pub struct Track {
     pub cover: Option<String>,
     /// Unknown when the source does not tell, as in a radio.
     pub artist_id: Option<ArtistId>,
+    /// Who made it, one by one. Empty when the source only tells them as one name.
+    pub credits: Vec<Credit>,
     pub album: Option<AlbumId>,
+}
+
+/// One of those who made a track.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Credit {
+    pub name: String,
+    pub artist_id: Option<ArtistId>,
 }
 
 impl Track {
@@ -55,6 +64,7 @@ impl Track {
             source,
             cover: None,
             artist_id: None,
+            credits: Vec::new(),
             album: None,
         }
     }
@@ -71,6 +81,10 @@ impl Track {
             artist_id: Some(artist_id),
             ..self
         }
+    }
+
+    pub fn with_credits(self, credits: Vec<Credit>) -> Self {
+        Self { credits, ..self }
     }
 
     pub fn with_album(self, album: AlbumId) -> Self {

@@ -1,8 +1,8 @@
-import { openAlbum } from "./album.js";
-import { openArtist } from "./artist.js";
+import { artistPageOf } from "./artist-pages.js";
 import { showCover } from "./cover.js";
 import { desktop, element } from "./dom.js";
 import { isBusy, isKept, toggleDownload } from "./downloads.js";
+import { goToAlbum, goToArtist } from "./links.js";
 import { openPicker } from "./picker.js";
 import { run, say } from "./session.js";
 import { text } from "./texts.js";
@@ -27,7 +27,7 @@ export function openMenu(track, anchor) {
   const action = isKept(track.id) ? "download.remove" : "download.add";
   element("menu-download-label").textContent = text(busy ? "download.busy" : action);
   element("menu-download").disabled = busy;
-  element("menu-artist-page").hidden = !track.artist_id;
+  element("menu-artist-page").hidden = !artistPageOf(track);
   element("menu-album").hidden = !track.album;
   showMenu(element("track-menu"), anchor);
 }
@@ -55,12 +55,10 @@ export function listenToMenu() {
     openPicker(chosen);
   });
   element("menu-artist-page").addEventListener("click", () => {
-    menu.close();
-    openArtist(chosen.artist_id);
+    goToArtist(chosen);
   });
   element("menu-album").addEventListener("click", () => {
-    menu.close();
-    openAlbum(chosen.album);
+    goToAlbum(chosen);
   });
   element("menu-download").addEventListener("click", () => {
     menu.close();

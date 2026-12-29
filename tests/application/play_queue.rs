@@ -166,6 +166,10 @@ impl Discography for FlakyRadio {
         Err(CatalogError("offline".into()))
     }
 
+    fn has_artist_page(&self, _id: &ArtistId) -> Result<bool, CatalogError> {
+        Err(CatalogError("offline".into()))
+    }
+
     fn album(&self, _id: &AlbumId) -> Result<AlbumPage, CatalogError> {
         Err(CatalogError("offline".into()))
     }

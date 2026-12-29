@@ -17,5 +17,5 @@ pub use playlist::{Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPict
 pub use queue::{Queue, Repeat};
 pub use search_results::SearchResults;
 pub use stream_url::StreamUrl;
-pub use track::{Source, Track, TrackId};
+pub use track::{Credit, Source, Track, TrackId};
 pub use volume::Volume;

@@ -1,5 +1,6 @@
 /** A page read from the catalog, which takes a moment: an artist or an album. */
-import { say } from "./session.js";
+import { rememberArtistPage } from "./artist-pages.js";
+import { sayError } from "./session.js";
 import { back, isShown, showPage } from "./tabs.js";
 
 const { invoke } = window.__TAURI__.core;
@@ -17,7 +18,8 @@ export function catalogPage(name, draw) {
     try {
       content = await invoke(name, { id });
     } catch (error) {
-      say(String(error), true);
+      sayError(error);
+      if (String(error).includes("no artist page")) rememberArtistPage(id, false);
       if (isShown(name, id) && drawn?.id !== id) back();
       return;
     }

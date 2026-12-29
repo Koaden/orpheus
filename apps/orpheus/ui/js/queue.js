@@ -1,6 +1,7 @@
 import { iconButton } from "./buttons.js";
 import { desktop, element } from "./dom.js";
-import { drawRows, gripButton, isDragging } from "./reorder.js";
+import { icon } from "./icons.js";
+import { drawRows, isDragging, movable } from "./reorder.js";
 import { onRender, refresh, run } from "./session.js";
 import { text } from "./texts.js";
 import { queueRow } from "./tracks.js";
@@ -16,11 +17,11 @@ function comingRow(track) {
     run("remove_from_queue", { position: ahead + rowsBefore(row) }),
   );
   remove.classList.add("row-remove");
-  const grip = gripButton(track.title, coming(), (from, to) =>
-    run("move_in_queue", { from: ahead + from, to: ahead + to }),
-  );
   row.dataset.key = track.id;
-  row.append(remove, grip);
+  const handle = icon("grip");
+  handle.classList.add("row-handle");
+  row.append(remove, handle);
+  movable(row, coming(), (from, to) => run("move_in_queue", { from: ahead + from, to: ahead + to }));
   return row;
 }
 

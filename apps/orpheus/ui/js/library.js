@@ -5,7 +5,7 @@ import { albumEntry, artistEntry } from "./entries.js";
 import { openPicker } from "./picker.js";
 import { openPlaylist } from "./playlist.js";
 import { artOf, nameOf, onPlaylists, playlists, sizeOf } from "./playlists.js";
-import { onRender, say, start, view } from "./session.js";
+import { onRender, sayError, start, view } from "./session.js";
 import { text } from "./texts.js";
 import { playlistRow } from "./tracks.js";
 
@@ -85,7 +85,7 @@ async function loadDownloads() {
   try {
     downloads = await invoke("downloads");
   } catch (error) {
-    say(String(error), true);
+    sayError(error);
     return;
   }
   showDownloads();
@@ -95,7 +95,7 @@ async function loadCollection() {
   try {
     kept = await invoke("collection");
   } catch (error) {
-    say(String(error), true);
+    sayError(error);
     return;
   }
   showLibrary();
@@ -137,15 +137,18 @@ function show() {
 }
 
 function toggleFilter() {
+  const finder = element("library-finder");
   const field = element("library-filter");
-  field.hidden = !field.hidden;
+  finder.hidden = !finder.hidden;
   field.value = "";
-  if (!field.hidden) field.focus();
+  finder.parentElement.classList.toggle("finding", !finder.hidden);
+  if (!finder.hidden) field.focus();
   showLibrary();
 }
 
 export function openLibrary() {
   element("library-search").addEventListener("click", toggleFilter);
+  element("library-cancel").addEventListener("click", toggleFilter);
   element("library-filter").addEventListener("input", showLibrary);
   element("library-new").addEventListener("click", () => openPicker());
   for (const chip of document.querySelectorAll("[data-filter]")) {

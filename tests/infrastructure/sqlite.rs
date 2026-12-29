@@ -3,9 +3,9 @@ use std::time::Duration;
 use std::{env, fs, process};
 
 use orpheus_domain::{
-    Artist, ArtistId, CollectionLibrary, DownloadLibrary, HistoryError, LibraryError, Listen,
-    ListeningHistory, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture,
-    Volume, VolumeMemory,
+    Artist, ArtistId, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError,
+    Listen, ListeningHistory, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName,
+    PlaylistPicture, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::track;
@@ -34,6 +34,24 @@ fn keeps_the_recent_tracks_once_each_between_launches() -> Result<(), HistoryErr
     let history = SqliteLibrary::open(&path)?;
 
     assert_eq!(vec![track("a"), track("c")], history.recent_tracks(2)?);
+    Ok(())
+}
+
+#[test]
+fn keeps_who_made_a_track_between_launches() -> Result<(), HistoryError> {
+    let path = database("credits");
+    let credit = |name: &str, id: Option<&str>| Credit {
+        name: name.into(),
+        artist_id: id.map(ArtistId::new),
+    };
+    let made = track("a").with_credits(vec![credit("Mika", Some("mika")), credit("Guest", None)]);
+    let mut listen = Listen::new(made.clone());
+    listen.heard_at(Duration::from_secs(3));
+    SqliteLibrary::open(&path)?.record(&listen)?;
+
+    let history = SqliteLibrary::open(&path)?;
+
+    assert_eq!(vec![made], history.recent_tracks(1)?);
     Ok(())
 }
 

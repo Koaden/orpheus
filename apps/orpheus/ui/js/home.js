@@ -1,6 +1,6 @@
 /** The first page: what was listened to lately. */
 import { element } from "./dom.js";
-import { onRender, say, view } from "./session.js";
+import { onRender, sayError, view } from "./session.js";
 import { recentCard } from "./tracks.js";
 
 const { invoke } = window.__TAURI__.core;
@@ -18,7 +18,7 @@ async function load() {
   try {
     recent = await invoke("history");
   } catch (error) {
-    say(String(error), true);
+    sayError(error);
     return;
   }
   element("recent").replaceChildren(...recent.map(recentCard));

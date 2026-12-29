@@ -178,6 +178,41 @@ class Catalog:
         }
 
 
+class ArtistLinkTest(unittest.TestCase):
+    def test_leads_to_no_artist_from_the_video_of_a_channel(self):
+        video = result("video", "a", videoType="MUSIC_VIDEO_TYPE_UGC")
+
+        self.assertIsNone(worker.track_entry(video)["artist_id"])
+
+    def test_names_each_artist_of_a_track(self):
+        song = {
+            "videoId": "v",
+            "title": "t",
+            "artists": [{"name": "Mika", "id": "a"}, {"name": "Guest", "id": None}],
+        }
+
+        self.assertEqual(
+            [{"name": "Mika", "artist_id": "a"}, {"name": "Guest", "artist_id": None}],
+            worker.track_entry(song)["credits"],
+        )
+
+    def test_says_that_a_channel_has_no_artist_page(self):
+        class Channel:
+            def get_artist(self, artist_id):
+                raise KeyError("musicImmersiveHeaderRenderer")
+
+        with self.assertRaisesRegex(LookupError, "no artist page"):
+            worker.artist("channel", catalog=Channel())
+
+    def test_tells_whether_a_channel_has_an_artist_page(self):
+        class Channel:
+            def get_artist(self, artist_id):
+                raise KeyError("musicImmersiveHeaderRenderer")
+
+        self.assertEqual({"found": False}, worker.has_artist_page("channel", catalog=Channel()))
+        self.assertEqual({"found": True}, worker.has_artist_page("artist", catalog=Catalog()))
+
+
 class PageTest(unittest.TestCase):
     def test_takes_the_popular_tracks_with_their_durations(self):
         page = worker.artist("artist", catalog=Catalog())

@@ -9,9 +9,9 @@ pub use errors::{
     QueueError, ResolveError,
 };
 pub use models::{
-    AfterFailure, Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, FailureStreak, Listen,
-    Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, Queue, Repeat, SearchResults,
-    Source, StreamUrl, Track, TrackId, Volume,
+    AfterFailure, Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, Credit, FailureStreak,
+    Listen, Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, Queue, Repeat,
+    SearchResults, Source, StreamUrl, Track, TrackId, Volume,
 };
 pub use ports::{
     AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, PlayerStatus,

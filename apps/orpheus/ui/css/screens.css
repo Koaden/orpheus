@@ -76,7 +76,6 @@
 .source {
   flex: 1;
   min-width: 0;
-  margin-right: calc(var(--touch-target) + var(--space-2));
   text-align: center;
 }
 
@@ -111,7 +110,7 @@
 .player-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 /* Sits at the bottom, and still scrolls from its top on a short screen. */
@@ -128,7 +127,7 @@
 
 /* As large as the screen allows, the controls staying below. */
 #now-cover {
-  width: min(100%, max(160px, 100dvh - 440px));
+  width: min(100% - 2 * var(--space-2), max(160px, 100dvh - 440px));
   height: auto;
   aspect-ratio: 1;
   align-self: center;
@@ -157,8 +156,14 @@
   font-size: var(--font-md);
 }
 
+/* Tall enough to be aimed at with a finger. */
+.now p .link {
+  padding-block: 2px;
+}
+
 #seek {
   width: 100%;
+  min-height: var(--space-6);
 }
 
 .times {
@@ -206,6 +211,17 @@
 .screen::backdrop,
 .sheet::backdrop {
   background: rgb(0 0 0 / 60%);
+}
+
+/* The handle of a sheet that came up from the bottom. */
+.sheet::before {
+  content: "";
+  display: block;
+  width: var(--space-6);
+  height: var(--space-1);
+  margin: var(--space-2) auto 0;
+  border-radius: var(--radius-full);
+  background: var(--color-track);
 }
 
 .sheet-body {
@@ -282,4 +298,89 @@
 .menu-action svg {
   width: 24px;
   height: 24px;
+}
+
+.next-artist {
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+#queue-heading {
+  margin-left: var(--touch-target);
+  text-align: center;
+}
+
+.row-handle {
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  margin: auto 0 auto var(--space-1);
+  color: var(--color-text-muted);
+}
+
+/* In the queue, the duration follows the artist. */
+#queue .track {
+  display: grid;
+  grid-template-columns: auto fit-content(100%) minmax(max-content, 1fr);
+  align-content: center;
+  column-gap: var(--space-1);
+}
+
+#queue .track-names {
+  display: contents;
+}
+
+#queue .cover {
+  grid-row: 1 / 3;
+  margin-right: var(--space-2);
+}
+
+/* The title takes the width there is, without giving its own to the columns. */
+#queue .track-names > span {
+  grid-column: 2 / -1;
+  contain: inline-size;
+}
+
+#queue .track > small {
+  white-space: nowrap;
+}
+
+#queue .track > small:not(:empty)::before {
+  content: "· ";
+}
+
+#library-finder:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+#library-finder .search-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+#library-finder input {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-mark {
+  display: flex;
+  padding-left: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.field-mark svg {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+[data-page="library"].finding > :is(.title-bar, .chips) {
+  display: none;
+}
+
+.album-head {
+  display: contents;
 }

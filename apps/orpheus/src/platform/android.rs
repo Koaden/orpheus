@@ -27,6 +27,9 @@ pub type Session = ApplicationSession<
     SqliteLibrary,
 >;
 
+/// Asked outside the session, which a slow answer would hold up.
+pub type Catalog = YtDlp<Native>;
+
 pub type Downloads = DownloadTracks<DownloadFolder<Native>, SqliteLibrary>;
 
 /// The buttons of the phone set the volume: the app has none of its own.
@@ -46,6 +49,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let files = youtube.clone().downloading_into(folder);
             app.manage(DownloadTracks::new(files, history.clone()));
             let resolver = LocalFirst::new(youtube.clone(), history.clone());
+            app.manage(youtube.clone());
             let session = Session::new(youtube, resolver, player, SystemRandomness, history);
             commands::open(app, session);
             let app = app.clone();
