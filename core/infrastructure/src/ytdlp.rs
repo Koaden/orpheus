@@ -10,11 +10,15 @@ use orpheus_domain::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+mod lrclib;
 mod pages;
 mod process;
+mod youtube_lyrics;
 
+pub use lrclib::LrclibLyricsSource;
 pub use pages::{parse_album, parse_artist, parse_search};
 pub use process::{Workers, read_answer};
+pub use youtube_lyrics::YouTubeLyricsSource;
 
 /// Carries a request to `worker.py` and brings back its answer.
 pub trait YtDlpBridge {
@@ -56,6 +60,22 @@ impl<B: YtDlpBridge> YtDlp<B> {
             ytdlp: self,
             folder,
         }
+    }
+
+    /// The lyrics asked through this yt-dlp's process.
+    pub fn lyrics_source(&self) -> LrclibLyricsSource<B>
+    where
+        B: Clone,
+    {
+        LrclibLyricsSource::new(self.bridge.clone())
+    }
+
+    /// The lyrics YouTube Music attaches to a video, asked through the same process.
+    pub fn video_lyrics_source(&self) -> YouTubeLyricsSource<B>
+    where
+        B: Clone,
+    {
+        YouTubeLyricsSource::new(self.bridge.clone())
     }
 
     fn catalog(&self, request: Value) -> Result<Value, CatalogError> {

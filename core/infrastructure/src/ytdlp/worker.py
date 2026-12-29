@@ -6,6 +6,8 @@ import os
 import re
 import sys
 import threading
+import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -30,10 +32,17 @@ POPULAR_TRACKS = 5
 # The size asked for is written in the address of YouTube Music's pictures.
 PICTURE_SIZE = re.compile(r"=w\d+-h\d+")
 COVER_SIZE = "=w544-h544"
+LRCLIB = "https://lrclib.net/api"
+# The lengths LRCLIB accepts.
+LRCLIB_SECONDS = range(1, 3601)
 
 # A YoutubeDL serves one thread at a time: Android calls this module from several.
 _local = threading.local()
 _music = ytmusicapi.YTMusic()
+# Asking for timed lyrics switches a client to the mobile app while it lasts, which its
+# other requests must not see: lyrics have their own, asked one at a time.
+_lyrics_music = ytmusicapi.YTMusic()
+_lyrics_lock = threading.Lock()
 
 
 def session_key(options):
@@ -306,6 +315,58 @@ def saved(info):
     return {"file": info["requested_downloads"][0]["filepath"]}
 
 
+def ask_lrclib(path, params, agent):
+    """The parsed answer, or None when LRCLIB has nothing."""
+    url = f"{LRCLIB}/{path}?{urllib.parse.urlencode(params)}"
+    request = urllib.request.Request(url, headers={"User-Agent": agent})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+def lyrics(songs, seconds, agent, ask=ask_lrclib):
+    """The songs of LRCLIB that may be this one, under the first name it knows any by."""
+    for song in songs:
+        matches = lrclib_matches(song, seconds, agent, ask)
+        if matches:
+            break
+    return {"matches": matches}
+
+
+def lrclib_matches(song, seconds, agent, ask):
+    named = {"track_name": song["title"], "artist_name": song["artist"]}
+    matches = []
+    if seconds in LRCLIB_SECONDS:
+        exact = ask("get", {**named, "duration": seconds}, agent)
+        matches = [exact] if exact else []
+    # The exact match may only have the words, where another of the same song has the timing.
+    if not any(m.get("syncedLyrics") or m.get("instrumental") for m in matches):
+        try:
+            matches += ask("search", named, agent) or []
+        except Exception:
+            if not matches:
+                raise
+    return matches
+
+
+def video_lyrics(video_id, catalog=_lyrics_music):
+    """What YouTube Music shows as the lyrics of a video: most videos have none."""
+    with _lyrics_lock:
+        browse_id = catalog.get_watch_playlist(video_id).get("lyrics")
+        found = catalog.get_lyrics(browse_id, timestamps=True) if browse_id else None
+    if not found:
+        return {"synced": None, "plain": None}
+    if not found["hasTimestamps"]:
+        return {"synced": None, "plain": found["lyrics"]}
+    # A note stands for a break.
+    lines = [[line.start_time, line.text.replace("\u266a", "").strip()] for line in found["lyrics"]]
+    return {"synced": lines, "plain": "\n".join(text for _, text in lines)}
+
+
 def answer(request):
     match request["op"]:
         case "search":
@@ -322,6 +383,10 @@ def answer(request):
             return resolve(request["video_id"], request["reliable"])
         case "download":
             return download(request["video_id"], request["folder"])
+        case "lyrics":
+            return lyrics(request["songs"], request["seconds"], request["agent"])
+        case "video_lyrics":
+            return video_lyrics(request["video_id"])
 
 
 def answer_line(line):

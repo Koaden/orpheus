@@ -2,9 +2,13 @@ use std::cell::RefCell;
 use std::time::Duration;
 
 use orpheus_domain::{
-    CatalogError, Discography, ResolveError, Source, StreamNeed, StreamResolver, Track,
+    CatalogError, Credit, Discography, LyricsError, LyricsSource, ResolveError, Source, StreamNeed,
+    StreamResolver, SyncedLyrics, Track,
 };
-use orpheus_infrastructure::{YtDlp, YtDlpBridge, parse_album, parse_search, parse_tracks};
+use orpheus_infrastructure::{
+    LrclibLyricsSource, YouTubeLyricsSource, YtDlp, YtDlpBridge, parse_album, parse_search,
+    parse_tracks,
+};
 use orpheus_tests::{album_id, artist_id, track};
 use serde_json::{Value, json};
 
@@ -132,5 +136,65 @@ fn reads_an_album_under_the_identifier_it_was_asked_with() -> Result<(), Catalog
     assert_eq!("album", page.album.id.to_string());
     assert_eq!(Some(artist_id("artist")), page.artist_id);
     assert_eq!(1, page.tracks.len());
+    Ok(())
+}
+
+#[test]
+fn asks_lrclib_by_the_first_of_those_who_made_the_track() -> Result<(), LyricsError> {
+    let bridge = FixedBridge::answering(Ok(json!({"matches": []})));
+    let mut duet = track("abc").with_credits(vec![Credit {
+        name: "Mika".into(),
+        artist_id: None,
+    }]);
+    duet.duration = Some(Duration::from_secs(200));
+
+    LrclibLyricsSource::new(&bridge).candidates(&duet)?;
+
+    let asked = &bridge.asked.borrow()[0];
+    assert_eq!("lyrics", asked["op"]);
+    assert_eq!("abc", asked["songs"][0]["title"]);
+    assert_eq!("Mika", asked["songs"][0]["artist"]);
+    assert_eq!(200, asked["seconds"]);
+    Ok(())
+}
+
+#[test]
+fn reads_the_songs_lrclib_matched() -> Result<(), LyricsError> {
+    let matched = json!({
+        "duration": 200.0,
+        "syncedLyrics": "[00:01.00] one",
+        "plainLyrics": null,
+        "instrumental": false,
+    });
+    let bridge = FixedBridge::answering(Ok(json!({"matches": [matched]})));
+
+    let candidates = LrclibLyricsSource::new(&bridge).candidates(&track("abc"))?;
+
+    assert_eq!(Some(Duration::from_secs(200)), candidates[0].duration);
+    assert_eq!(SyncedLyrics::parse("[00:01.00] one"), candidates[0].synced);
+    assert_eq!(None, candidates[0].plain);
+    Ok(())
+}
+
+#[test]
+fn reads_the_lyrics_youtube_music_shows_for_the_video() -> Result<(), LyricsError> {
+    let answer = json!({"synced": [[1000, "one"]], "plain": "one"});
+    let bridge = FixedBridge::answering(Ok(answer));
+
+    let candidates = YouTubeLyricsSource::new(&bridge).candidates(&track("abc"))?;
+
+    assert_eq!(SyncedLyrics::parse("[00:01.00] one"), candidates[0].synced);
+    let expected = json!({"op": "video_lyrics", "video_id": "abc"});
+    assert_eq!(vec![expected], *bridge.asked.borrow());
+    Ok(())
+}
+
+#[test]
+fn has_no_candidate_for_a_video_without_lyrics() -> Result<(), LyricsError> {
+    let bridge = FixedBridge::answering(Ok(json!({"synced": null, "plain": null})));
+
+    let candidates = YouTubeLyricsSource::new(&bridge).candidates(&track("abc"))?;
+
+    assert!(candidates.is_empty());
     Ok(())
 }
