@@ -1,6 +1,7 @@
 """Long-lived yt-dlp process: one JSON request per line on stdin, one JSON answer per line."""
 
 import json
+import os
 import re
 import sys
 import threading
@@ -35,14 +36,20 @@ def session_key(options):
     return json.dumps(options, sort_keys=True)
 
 
-def extract(url, **options):
+def extract(url, download=False, **options):
     key = session_key(options)
     downloaders = thread_downloaders()
     if key not in downloaders:
         downloaders[key] = yt_dlp.YoutubeDL(
-            {"quiet": True, "no_warnings": True, "noplaylist": True, **options}
+            {
+                "quiet": True,
+                "no_warnings": True,
+                "noprogress": True,
+                "noplaylist": True,
+                **options,
+            }
         )
-    return downloaders[key].extract_info(url, download=False)
+    return downloaders[key].extract_info(url, download=download)
 
 
 def thread_downloaders():
@@ -142,6 +149,28 @@ def resolve(
         return {"url": stream_url}
 
 
+def download(video_id, folder, extract=extract, renew_session=renew_session):
+    """Saves the audio in the folder.
+
+    The fast client comes first here: it offers the audio alone, where the reliable one
+    only has it along with the picture.
+    """
+    url = watch_url(video_id)
+    into = {"outtmpl": os.path.join(folder, "%(id)s.%(ext)s")}
+    for attempt in range(FAST_ATTEMPTS):
+        if attempt:
+            renew_session(**FAST_STREAM, **into)
+        try:
+            return saved(extract(url, download=True, **FAST_STREAM, **into))
+        except yt_dlp.utils.DownloadError:
+            pass
+    return saved(extract(url, download=True, **RELIABLE_STREAM, **into))
+
+
+def saved(info):
+    return {"file": info["requested_downloads"][0]["filepath"]}
+
+
 def answer(request):
     match request["op"]:
         case "search":
@@ -151,6 +180,8 @@ def answer(request):
             return listing(f"{watch_url(video_id)}&list=RD{video_id}", request["limit"])
         case "resolve":
             return resolve(request["video_id"], request["reliable"])
+        case "download":
+            return download(request["video_id"], request["folder"])
 
 
 def answer_line(line):

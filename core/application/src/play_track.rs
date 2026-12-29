@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use orpheus_domain::{
     AfterFailure, AudioPlayer, FailureStreak, PlayerError, PlayerStatus, StreamResolver, Track,
-    Volume, VolumeControl,
+    TrackId, Volume, VolumeControl,
 };
 
 use crate::stream_cache::StreamCache;
@@ -45,6 +45,11 @@ where
             plays: 0,
             failures: FailureStreak::default(),
         }
+    }
+
+    /// To call when where a track is played from has changed.
+    pub(crate) fn forget_stream(&self, track: &TrackId) {
+        self.streams.forget(track);
     }
 
     /// The track being heard, paused or not.

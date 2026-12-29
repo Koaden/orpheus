@@ -25,6 +25,7 @@ pub struct View {
     source: Option<OriginView>,
     /// The tracks kept in a playlist, sorted so that equal views compare equal.
     saved: BTreeSet<String>,
+    downloaded: BTreeSet<String>,
     /// None where the device sets the volume.
     volume: Option<u8>,
 }
@@ -88,6 +89,12 @@ impl From<&Session> for View {
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
+            downloaded: session
+                .downloads()
+                .unwrap_or_default()
+                .iter()
+                .map(|track| track.id.to_string())
+                .collect(),
             volume: platform::volume(session),
         }
     }
@@ -111,12 +118,14 @@ pub enum OriginView {
     Search(String),
     /// No name for the liked songs.
     Playlist(Option<String>),
+    Downloads,
 }
 
 impl From<&Origin> for OriginView {
     fn from(origin: &Origin) -> Self {
         match origin {
             Origin::Search(query) => Self::Search(query.clone()),
+            Origin::Downloads => Self::Downloads,
             Origin::Playlist(name) => {
                 Self::Playlist(name.as_ref().map(|name| name.as_str().to_owned()))
             }
@@ -133,4 +142,6 @@ pub struct PlaylistView {
     pub cover: Option<String>,
     /// Whether the track asked about is in it.
     pub holds: bool,
+    /// Whether every track of it is on the device.
+    pub downloaded: bool,
 }

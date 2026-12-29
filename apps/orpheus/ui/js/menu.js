@@ -1,5 +1,6 @@
 import { showCover } from "./cover.js";
 import { desktop, element } from "./dom.js";
+import { isBusy, isKept, toggleDownload } from "./downloads.js";
 import { openPicker } from "./picker.js";
 import { run, say } from "./session.js";
 import { text } from "./texts.js";
@@ -20,6 +21,10 @@ export function openMenu(track, anchor) {
   showCover(element("menu-cover"), track.cover);
   element("menu-title").textContent = track.title;
   element("menu-artist").textContent = track.artist;
+  const busy = isBusy(track.id);
+  const action = isKept(track.id) ? "download.remove" : "download.add";
+  element("menu-download-label").textContent = text(busy ? "download.busy" : action);
+  element("menu-download").disabled = busy;
   const menu = element("track-menu");
   menu.removeAttribute("style");
   menu.showModal();
@@ -40,6 +45,10 @@ export function listenToMenu() {
   element("menu-playlist").addEventListener("click", () => {
     menu.close();
     openPicker(chosen);
+  });
+  element("menu-download").addEventListener("click", () => {
+    menu.close();
+    toggleDownload(chosen);
   });
   // The sheet is filled by its body, so a click on the dialog itself is on the backdrop.
   menu.addEventListener("click", (event) => {

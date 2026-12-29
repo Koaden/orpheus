@@ -2,7 +2,7 @@ use std::thread;
 use std::time::Duration;
 
 use orpheus_application::{Origin, PlayQueueError, Session, SessionError};
-use orpheus_domain::{Track, Volume, VolumeControl};
+use orpheus_domain::{DownloadLibrary, Track, Volume, VolumeControl};
 use orpheus_tests::{AlwaysFirst, track};
 
 use crate::fakes::{
@@ -206,5 +206,21 @@ fn plays_a_playlist_from_the_chosen_track() -> Result<(), SessionError> {
         session.source(),
         Some(Origin::Playlist(Some(name))) if name.as_str() == "Evening"
     ));
+    Ok(())
+}
+
+#[test]
+fn plays_the_downloads_from_the_picked_one() -> Result<(), Box<dyn std::error::Error>> {
+    let player = RecordingPlayer::default();
+    let mut library = MemoryLibrary::default();
+    library.keep_download(&track("b"), "b.webm".as_ref())?;
+    library.keep_download(&track("a"), "a.webm".as_ref())?;
+    let catalog = FixedCatalog::default();
+    let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library);
+
+    session.play_downloads(1)?;
+
+    assert_eq!(vec![&track("a"), &track("b")], queued(&session));
+    assert_eq!(Some(&Origin::Downloads), session.source());
     Ok(())
 }

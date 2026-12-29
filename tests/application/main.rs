@@ -1,5 +1,7 @@
+mod download_tracks;
 mod edit_playlists;
 mod fakes;
+mod local_first;
 mod log_listens;
 mod play_queue;
 mod play_track;

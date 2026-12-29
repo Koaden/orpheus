@@ -3,8 +3,8 @@ use std::time::Duration;
 use std::{env, fs, process};
 
 use orpheus_domain::{
-    HistoryError, LibraryError, Listen, ListeningHistory, PlaylistId, PlaylistLibrary,
-    PlaylistName, Volume, VolumeMemory,
+    DownloadLibrary, HistoryError, LibraryError, Listen, ListeningHistory, PlaylistId,
+    PlaylistLibrary, PlaylistName, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::track;
@@ -81,5 +81,23 @@ fn keeps_playlists_and_their_tracks_between_launches() -> Result<(), LibraryErro
     assert_eq!(2, listed.len());
     assert_eq!((None, 1), (listed[0].name.clone(), listed[0].size));
     assert_eq!((Some(name), 1), (listed[1].name.clone(), listed[1].size));
+    Ok(())
+}
+
+#[test]
+fn keeps_downloads_as_long_as_their_file_is_there() -> Result<(), Box<dyn std::error::Error>> {
+    let path = database("downloads");
+    let file = path.with_extension("webm");
+    std::fs::write(&file, "audio")?;
+    let mut library = SqliteLibrary::open(&path)?;
+    library.keep_download(&track("a"), &file)?;
+    assert_eq!(Some(file.clone()), library.downloaded_file(&track("a").id)?);
+    assert_eq!(vec![track("a")], library.downloads()?);
+
+    std::fs::remove_file(&file)?;
+    assert_eq!(None, library.downloaded_file(&track("a").id)?);
+    library.forget_download(&track("a").id)?;
+
+    assert!(library.downloads()?.is_empty());
     Ok(())
 }

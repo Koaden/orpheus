@@ -70,9 +70,12 @@ function showLength(now) {
 function showSource(source) {
   element("source").style.visibility = source ? "" : "hidden";
   if (!source) return;
-  const searched = source.kind === "search";
-  element("source-kind").textContent = text(searched ? "player.fromSearch" : "player.fromPlaylist");
-  element("source-name").textContent = source.name ?? text("playlist.liked");
+  const downloads = source.kind === "downloads";
+  const kinds = { search: "player.fromSearch", playlist: "player.fromPlaylist" };
+  element("source-kind").textContent = text(kinds[source.kind] ?? "player.from");
+  element("source-name").textContent = downloads
+    ? text("library.downloads")
+    : (source.name ?? text("playlist.liked"));
 }
 
 function show({ now, queue, following, can_skip, shuffle, repeat, source, volume }) {

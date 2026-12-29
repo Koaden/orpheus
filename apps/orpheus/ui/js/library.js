@@ -1,11 +1,22 @@
 /** The playlists wherever they are listed: library, first page and sidebar. */
+import { markKept } from "./downloads.js";
 import { element } from "./dom.js";
 import { openPicker } from "./picker.js";
 import { openPlaylist } from "./playlist.js";
 import { artOf, nameOf, onPlaylists, playlists, sizeOf } from "./playlists.js";
+import { onRender, say, start, view } from "./session.js";
 import { text } from "./texts.js";
+import { playlistRow } from "./tracks.js";
+
+const { invoke } = window.__TAURI__.core;
 
 const TILES = 6;
+
+/** The chip pressed, none showing everything. */
+let filter = null;
+let downloads = [];
+/** Which tracks the list of downloads was last read for. */
+let readFor = "";
 
 function entry(playlist, className, detail) {
   const item = document.createElement("li");
@@ -20,6 +31,7 @@ function entry(playlist, className, detail) {
   if (detail) {
     const small = document.createElement("small");
     small.textContent = detail;
+    markKept(small, playlist.downloaded);
     names.append(small);
   }
   button.append(artOf(playlist), names);
@@ -28,17 +40,63 @@ function entry(playlist, className, detail) {
   return item;
 }
 
-function filtered() {
+function matches(words) {
   const wanted = element("library-filter").value.trim().toLowerCase();
-  return playlists.filter((playlist) => nameOf(playlist).toLowerCase().includes(wanted));
+  return words.toLowerCase().includes(wanted);
+}
+
+function showDownloads() {
+  const rows = downloads
+    .map((track, index) => {
+      if (!matches(`${track.title} ${track.artist}`)) return null;
+      const row = playlistRow(track, () => start("play_downloads", { index }, track));
+      row.classList.toggle("playing", track.id === view.now?.id);
+      return row;
+    })
+    .filter(Boolean);
+  element("downloads").replaceChildren(...rows);
+  element("downloads-empty").hidden = filter !== "downloads" || downloads.length > 0;
 }
 
 function showLibrary() {
+  const listed = filter === "downloads" ? [] : playlists.filter((one) => matches(nameOf(one)));
   element("library").replaceChildren(
-    ...filtered().map((playlist) =>
+    ...listed.map((playlist) =>
       entry(playlist, "track", text("playlist.kind", { size: sizeOf(playlist.size) })),
     ),
   );
+  element("downloads").hidden = filter !== "downloads";
+  showDownloads();
+}
+
+async function loadDownloads() {
+  try {
+    downloads = await invoke("downloads");
+  } catch (error) {
+    say(String(error), true);
+    return;
+  }
+  showDownloads();
+}
+
+function followView() {
+  const kept = String(view.downloaded ?? []);
+  if (kept !== readFor) {
+    readFor = kept;
+    loadDownloads();
+    return;
+  }
+  for (const row of element("downloads").children) {
+    row.classList.toggle("playing", row.querySelector("[data-kept]").dataset.kept === view.now?.id);
+  }
+}
+
+function press(chip) {
+  filter = filter === chip.dataset.filter ? null : chip.dataset.filter;
+  for (const other of document.querySelectorAll("[data-filter]")) {
+    other.setAttribute("aria-pressed", String(other.dataset.filter === filter));
+  }
+  showLibrary();
 }
 
 function show() {
@@ -63,5 +121,9 @@ export function openLibrary() {
   element("library-search").addEventListener("click", toggleFilter);
   element("library-filter").addEventListener("input", showLibrary);
   element("library-new").addEventListener("click", () => openPicker());
+  for (const chip of document.querySelectorAll("[data-filter]")) {
+    chip.addEventListener("click", () => press(chip));
+  }
   onPlaylists(show);
+  onRender(followView);
 }
