@@ -1,11 +1,16 @@
-/** Moves a row: held anywhere and dragged, or with Alt and the arrows of a keyboard. */
+/**
+ * Moves a row: dragged by its handle or held anywhere else, or with Alt and the arrows
+ * of a keyboard.
+ */
 import { refresh } from "./session.js";
 
 const STEPS = { ArrowUp: -1, ArrowDown: 1 };
 /** How far a mouse goes before a click becomes a drag. */
 const SLACK = 5;
+/** A finger wavers more than a mouse while it holds still. */
+const TOUCH_SLACK = 10;
 /** How long a finger stays before it holds the row, rather than scrolls the list. */
-const HOLD_MS = 400;
+const HOLD_MS = 250;
 
 let dragging = false;
 
@@ -38,11 +43,17 @@ export function movable(row, lists, move) {
     dragged = false;
     // The buttons of a row keep their own gesture.
     if (event.button !== 0 || dragging || event.target.closest(".icon-button")) return;
+    // The handle is there to be dragged: no need to tell it from a press or a scroll.
+    if (event.target.closest(".row-handle")) {
+      dragged = true;
+      return drag(row, rows, move);
+    }
     const listening = new AbortController();
     const { signal } = listening;
-    const far = ({ clientX, clientY }) =>
-      Math.hypot(clientX - event.clientX, clientY - event.clientY) > SLACK;
     const touch = event.pointerType === "touch";
+    const far = ({ clientX, clientY }) =>
+      Math.hypot(clientX - event.clientX, clientY - event.clientY) >
+      (touch ? TOUCH_SLACK : SLACK);
     const take = () => {
       listening.abort();
       // Drawn again meanwhile: this row is no longer the one on screen.

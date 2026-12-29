@@ -3,6 +3,7 @@
 mod download_tracks;
 mod edit_collection;
 mod edit_playlists;
+mod keep_resume_point;
 mod local_first;
 mod log_listens;
 mod play_queue;

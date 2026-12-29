@@ -9,9 +9,9 @@ use orpheus_domain::{
     Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, AudioPlayer, CatalogError,
     CollectionLibrary, Discography, DownloadError, DownloadLibrary, HistoryError, LibraryError,
     Listen, ListeningHistory, PlayerError, PlayerStatus, Playlist, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, ResolveError, SearchResults, StreamNeed,
-    StreamResolver, StreamUrl, Track, TrackCatalog, TrackFiles, TrackId, Volume, VolumeControl,
-    VolumeMemory,
+    PlaylistLibrary, PlaylistName, PlaylistPicture, ResolveError, ResumeMemory, ResumePoint,
+    SearchResults, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, TrackFiles, TrackId,
+    Volume, VolumeControl, VolumeMemory,
 };
 use orpheus_tests::AlwaysFirst;
 
@@ -106,7 +106,10 @@ pub struct RecordingPlayer {
 }
 
 impl AudioPlayer for RecordingPlayer {
-    fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
+    fn play(&mut self, track: &Track, url: &StreamUrl, from: Duration) -> Result<(), PlayerError> {
+        if !from.is_zero() {
+            *self.position.borrow_mut() = Some(from);
+        }
         self.shown.borrow_mut().push(track.title.clone());
         self.played.borrow_mut().push(url.0.clone());
         *self.finished.borrow_mut() = false;
@@ -178,6 +181,7 @@ pub struct MemoryLibrary {
     pictures: Rc<RefCell<Vec<(PlaylistId, PlaylistPicture)>>>,
     shuffled: Rc<RefCell<Vec<PlaylistId>>>,
     pub volume: Rc<RefCell<Option<Volume>>>,
+    pub resume: Rc<RefCell<Option<ResumePoint>>>,
     pub downloads: MemoryDownloads,
     listens: Rc<RefCell<Vec<Listen>>>,
     held: Rc<RefCell<Option<Listen>>>,
@@ -233,6 +237,17 @@ impl VolumeMemory for MemoryLibrary {
 
     fn remember_volume(&mut self, volume: Volume) -> Result<(), LibraryError> {
         self.volume.replace(Some(volume));
+        Ok(())
+    }
+}
+
+impl ResumeMemory for MemoryLibrary {
+    fn remembered_resume_point(&self) -> Result<Option<ResumePoint>, LibraryError> {
+        Ok(self.resume.borrow().clone())
+    }
+
+    fn remember_resume_point(&mut self, point: &ResumePoint) -> Result<(), LibraryError> {
+        self.resume.replace(Some(point.clone()));
         Ok(())
     }
 }

@@ -36,6 +36,7 @@ pub fn run() {
             commands::rename_playlist,
             commands::set_playlist_shuffle,
             commands::move_in_playlist,
+            commands::skip_to_in_queue,
             commands::remove_from_queue,
             commands::move_in_queue,
             commands::downloads,

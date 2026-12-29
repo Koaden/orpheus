@@ -131,10 +131,16 @@ export function recentCard(track) {
   return row;
 }
 
-export function queueRow(track, isCurrent = false) {
+export function queueRow(track, play) {
   const row = document.createElement("li");
-  if (isCurrent) row.className = "current";
-  row.append(description(track, "div"));
-  if (isCurrent) row.append(saveButton(track), moreButton(track));
+  const described = description(track, play ? "button" : "div");
+  row.append(described);
+  if (play) {
+    described.type = "button";
+    described.addEventListener("click", play);
+  } else {
+    row.className = "current";
+    row.append(saveButton(track), moreButton(track));
+  }
   return row;
 }

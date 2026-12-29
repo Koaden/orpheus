@@ -1,16 +1,20 @@
 use orpheus_domain::{
     Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, AudioPlayer, CatalogError,
     CollectionLibrary, Discography, DownloadLibrary, HistoryError, LibraryError, ListeningHistory,
-    PlaylistId, PlaylistLibrary, PlaylistName, Queue, Randomness, Repeat, StreamResolver, Track,
-    TrackCatalog, TrackId, Volume, VolumeControl, VolumeMemory,
+    PlaylistId, PlaylistLibrary, PlaylistName, Queue, Randomness, Repeat, ResumeMemory,
+    StreamResolver, Track, TrackCatalog, TrackId, Volume, VolumeControl, VolumeMemory,
 };
 
 use crate::edit_collection::EditCollection;
 use crate::edit_playlists::EditPlaylists;
+use crate::keep_resume_point::KeepResumePoint;
 use crate::log_listens::LogListens;
 use crate::play_queue::{PlayQueue, PlayQueueError};
 use crate::play_track::PlayTrack;
 use crate::search_tracks::SearchTracks;
+
+/// How many tracks of a list are resolved before one is picked.
+const READY_AHEAD: usize = 3;
 
 pub use error::SessionError;
 
@@ -43,6 +47,7 @@ pub struct Session<C, R, P, N, L> {
     search_tracks: SearchTracks<C>,
     discography: C,
     log_listens: LogListens<L>,
+    resume_point: KeepResumePoint<L>,
     /// What is kept between launches.
     library: L,
     /// The last search, which results are picked from by position.
@@ -67,7 +72,12 @@ where
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
     N: Randomness,
-    L: ListeningHistory + PlaylistLibrary + DownloadLibrary + CollectionLibrary + Clone,
+    L: ListeningHistory
+        + PlaylistLibrary
+        + DownloadLibrary
+        + CollectionLibrary
+        + ResumeMemory
+        + Clone,
 {
     pub fn new(catalog: C, resolver: R, player: P, randomness: N, library: L) -> Self {
         Self {
@@ -78,6 +88,7 @@ where
             search_tracks: SearchTracks::new(catalog.clone()),
             discography: catalog,
             log_listens: LogListens::new(library.clone()),
+            resume_point: KeepResumePoint::new(library.clone()),
             library,
             results: Vec::new(),
             query: String::new(),
@@ -162,6 +173,7 @@ where
     /// The tracks of a playlist, to show them.
     pub fn open_playlist(&mut self, playlist: &PlaylistId) -> Result<&[Track], SessionError> {
         self.opened = self.playlists.tracks(playlist)?;
+        self.get_ready(&self.opened);
         Ok(&self.opened)
     }
 
@@ -223,6 +235,10 @@ where
         Ok(self.playlists.move_track(playlist, &track.id, to)?)
     }
 
+    pub fn skip_to_in_queue(&mut self, position: usize) -> Result<(), PlayQueueError> {
+        self.play_queue.skip_to(position, &mut self.play_track)
+    }
+
     pub fn remove_from_queue(&mut self, position: usize) -> Result<(), PlayQueueError> {
         self.play_queue.remove(position, &self.play_track)
     }
@@ -236,6 +252,7 @@ where
             Some(page) if page.artist.id == *id => page,
             _ => self.discography.artist(id)?,
         };
+        self.get_ready(&page.tracks);
         Ok(self.artist_page.insert(page))
     }
 
@@ -244,6 +261,7 @@ where
             Some(page) if page.album.id == *id => page,
             _ => self.discography.album(id)?,
         };
+        self.get_ready(&page.tracks);
         Ok(self.album_page.insert(page))
     }
 
@@ -337,6 +355,26 @@ where
             .ok_or(SessionError::UnknownTrack)
     }
 
+    pub fn toggle_pause(&mut self) -> Result<(), PlayQueueError> {
+        self.play_queue.toggle_pause(&mut self.play_track)
+    }
+
+    /// To call once at launch: what was last heard waits, paused, where it was left.
+    pub fn restore_resume_point(&mut self) -> Result<(), SessionError> {
+        if let Some(point) = self.resume_point.remembered()? {
+            self.play_queue
+                .cue(point.track, point.position, &mut self.play_track)?;
+        }
+        Ok(())
+    }
+
+    /// To call regularly, so that the next launch starts where this one stops.
+    pub fn keep_resume_point(&mut self) -> Result<(), LibraryError> {
+        let position = self.play_track.position();
+        self.resume_point
+            .observe(self.play_track.current(), position)
+    }
+
     /// Returns whether another track started.
     pub fn play_next(&mut self) -> Result<bool, PlayQueueError> {
         self.play_queue.next(&mut self.play_track)
@@ -371,6 +409,8 @@ where
     /// Stops for good, recording what was being heard.
     pub fn close(&mut self) -> Result<(), HistoryError> {
         let logged = self.log_listen();
+        // Losing the place to resume from is no reason to lose the history too.
+        let _ = self.keep_resume_point();
         self.play_track.stop();
         logged?;
         self.log_listens.finish().map(drop)
@@ -378,6 +418,13 @@ where
 
     pub fn recent_tracks(&self) -> Result<Vec<Track>, HistoryError> {
         self.log_listens.recent_tracks()
+    }
+
+    /// Resolves the first tracks of a list shown, so that they start at once.
+    pub fn get_ready(&self, tracks: &[Track]) {
+        for track in tracks.iter().take(READY_AHEAD) {
+            self.play_track.preload_one(track);
+        }
     }
 
     /// Plays a track of the history again, which the radio follows.

@@ -12,7 +12,7 @@ pub enum PlayerStatus {
 
 pub trait AudioPlayer {
     /// The track is what a player can show of the stream it is given.
-    fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError>;
+    fn play(&mut self, track: &Track, url: &StreamUrl, from: Duration) -> Result<(), PlayerError>;
     fn toggle_pause(&mut self) -> Result<(), PlayerError>;
     /// Also true when paused from outside the app. None while the player cannot tell.
     fn paused(&self) -> Option<bool>;

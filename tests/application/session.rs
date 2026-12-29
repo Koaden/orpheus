@@ -1,8 +1,12 @@
+use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::Duration;
 
 use orpheus_application::{Origin, PlayQueueError, Session, SessionError};
-use orpheus_domain::{DownloadLibrary, Track, Volume, VolumeControl};
+use orpheus_domain::{
+    DownloadLibrary, PlaylistId, ResolveError, ResumePoint, StreamNeed, StreamResolver, StreamUrl,
+    Track, Volume, VolumeControl,
+};
 use orpheus_tests::{AlwaysFirst, track};
 
 use crate::fakes::{
@@ -241,5 +245,90 @@ fn shuffles_only_the_playlist_that_asks_for_it() -> Result<(), SessionError> {
     session.play_playlist(&shuffled, None)?;
     session.play(0)?;
     assert!(!session.queue().is_shuffled());
+    Ok(())
+}
+
+#[test]
+fn resumes_what_was_last_heard_where_it_was_left() -> Result<(), SessionError> {
+    let library = MemoryLibrary::default();
+    let player = RecordingPlayer::default();
+    let mut before = Session::new(
+        FixedCatalog {
+            found: both(),
+            ..FixedCatalog::default()
+        },
+        UrlFromId,
+        player.clone(),
+        AlwaysFirst,
+        library.clone(),
+    );
+    before.search("query").map_err(PlayQueueError::from)?;
+    before.play(1)?;
+    *player.position.borrow_mut() = Some(Duration::from_secs(40));
+    before.close()?;
+
+    let player = RecordingPlayer::default();
+    let mut session = session_with(&player, library);
+    session.restore_resume_point()?;
+
+    assert_eq!(Some(&track("b")), session.play_track.current());
+    assert_eq!(Some(true), session.play_track.paused());
+    assert_eq!(Some(Duration::from_secs(40)), session.play_track.position());
+    assert!(player.played.borrow().is_empty());
+
+    session.toggle_pause()?;
+
+    assert_eq!(vec!["youtube:b"], *player.played.borrow());
+    assert_eq!(Some(Duration::from_secs(40)), *player.position.borrow());
+    Ok(())
+}
+
+#[test]
+fn does_not_count_a_track_waiting_to_be_resumed_as_heard() -> Result<(), SessionError> {
+    let library = MemoryLibrary::default();
+    let point = ResumePoint::new(track("a"), Duration::from_secs(40));
+    library.resume.replace(Some(point));
+    let mut session = session_with(&RecordingPlayer::default(), library.clone());
+
+    session.restore_resume_point()?;
+    session.log_listen()?;
+    session.close()?;
+
+    assert!(library.recorded().is_empty());
+    Ok(())
+}
+
+/// Says which tracks it was asked about, from whatever thread.
+struct Asked(Sender<String>);
+
+impl StreamResolver for Asked {
+    fn resolve(&self, track: &Track, _need: StreamNeed) -> Result<StreamUrl, ResolveError> {
+        let _ = self.0.send(track.title.clone());
+        Ok(StreamUrl(track.id.to_string()))
+    }
+}
+
+#[test]
+fn gets_the_first_tracks_of_an_opened_playlist_ready() -> Result<(), SessionError> {
+    let library = MemoryLibrary::default();
+    for id in ["a", "b", "c", "d"] {
+        library
+            .saved
+            .borrow_mut()
+            .push((PlaylistId::liked(), track(id)));
+    }
+    let (asked, resolved) = channel();
+    let catalog = FixedCatalog::default();
+    let player = RecordingPlayer::default();
+    let mut session = Session::new(catalog, Asked(asked), player, AlwaysFirst, library);
+
+    session.open_playlist(&PlaylistId::liked())?;
+
+    let mut ready: Vec<String> = (0..3)
+        .filter_map(|_| resolved.recv_timeout(Duration::from_secs(5)).ok())
+        .collect();
+    ready.sort();
+    assert_eq!(vec!["a", "b", "c"], ready);
+    assert!(resolved.recv_timeout(Duration::from_millis(100)).is_err());
     Ok(())
 }

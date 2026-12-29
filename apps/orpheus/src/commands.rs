@@ -36,7 +36,9 @@ impl Shared {
 }
 
 /// Makes the session available to the commands and keeps chaining its tracks.
-pub fn open<R: Runtime>(app: &AppHandle<R>, session: Session) {
+pub fn open<R: Runtime>(app: &AppHandle<R>, mut session: Session) {
+    // Nothing to resume is no reason not to start.
+    let _ = session.restore_resume_point();
     app.manage(Shared(Mutex::new(session)));
     let app = app.clone();
     thread::spawn(move || {
@@ -50,6 +52,14 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, session: Session) {
 fn tick<R: Runtime>(app: &AppHandle<R>) {
     drive(app, Session::advance_if_finished);
     log_listen(app);
+    keep_resume_point(app);
+}
+
+fn keep_resume_point<R: Runtime>(app: &AppHandle<R>) {
+    let kept = app.state::<Shared>().lock().keep_resume_point();
+    if let Err(error) = kept {
+        let _ = app.emit("problem", error.to_string());
+    }
 }
 
 fn log_listen<R: Runtime>(app: &AppHandle<R>) {
@@ -111,8 +121,11 @@ pub fn play(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
 /// The tracks listened to, most recent first.
 #[tauri::command(async)]
 pub fn history(shared: State<'_, Shared>) -> Result<Vec<TrackView>, String> {
-    let tracks = shared.lock().recent_tracks();
+    let session = shared.lock();
+    let tracks = session.recent_tracks();
     let tracks = tracks.map_err(|error| error.to_string())?;
+    // The home screen shows them, and they are the likeliest to be played.
+    session.get_ready(&tracks);
     Ok(tracks.iter().map(TrackView::from).collect())
 }
 
@@ -139,7 +152,7 @@ pub fn previous(shared: State<'_, Shared>) -> Result<View, String> {
 
 #[tauri::command(async)]
 pub fn toggle_pause(shared: State<'_, Shared>) -> Result<View, String> {
-    act(&shared, |session| session.play_track.toggle_pause())
+    act(&shared, Session::toggle_pause)
 }
 
 /// Asked while a track is current: it moves, and pauses, without the page.
@@ -335,6 +348,11 @@ pub fn move_in_playlist(
         .lock()
         .move_in_playlist(&PlaylistId::new(id), &track, to)
         .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn skip_to_in_queue(shared: State<'_, Shared>, position: usize) -> Result<View, String> {
+    act(&shared, |session| session.skip_to_in_queue(position))
 }
 
 #[tauri::command(async)]

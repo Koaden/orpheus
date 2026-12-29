@@ -25,13 +25,16 @@ function follow() {
   });
 }
 
-function draw({ artist, subscribers, tracks, albums }) {
+function countedAlbums(count) {
+  if (!count) return "";
+  return count === 1 ? text("artist.oneAlbum") : text("artist.albumCount", { count });
+}
+
+function draw({ artist, album_count: albumCount, tracks, albums }) {
   tintFrom(element("artist-hero"), artist.cover);
   element("artist-portrait").replaceChildren(coverImage(artist.cover));
   element("artist-name").textContent = artist.name;
-  element("artist-subscribers").textContent = subscribers
-    ? text("artist.subscribers", { count: subscribers })
-    : "";
+  element("artist-album-count").textContent = countedAlbums(albumCount);
   element("artist-tracks").replaceChildren(
     ...tracks.map((track, index) =>
       popularRow(track, () => start("play_artist", { id: artist.id, index }, track)),

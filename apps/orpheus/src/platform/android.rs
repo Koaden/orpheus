@@ -131,8 +131,8 @@ struct Status {
 }
 
 impl AudioPlayer for ExoAudioPlayer {
-    fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
-        let shown = json!({"url": url.0, "title": track.title, "artist": track.artist, "cover": track.cover});
+    fn play(&mut self, track: &Track, url: &StreamUrl, from: Duration) -> Result<(), PlayerError> {
+        let shown = json!({"url": url.0, "title": track.title, "artist": track.artist, "cover": track.cover, "from": u64::try_from(from.as_millis()).unwrap_or(u64::MAX)});
         self.send("play", shown)
     }
 

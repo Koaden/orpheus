@@ -27,7 +27,7 @@ fn browsing(player: &RecordingPlayer) -> Listener {
     let catalog = FixedCatalog {
         artist: Some(ArtistPage {
             artist: artist(),
-            subscribers: None,
+            album_count: None,
             tracks: vec![track("a"), track("b")],
             albums: vec![album()],
         }),

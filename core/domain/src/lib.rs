@@ -11,10 +11,10 @@ pub use errors::{
 pub use models::{
     AfterFailure, Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, Credit, FailureStreak,
     Listen, Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, Queue, Repeat,
-    SearchResults, Source, StreamUrl, Track, TrackId, Volume,
+    ResumePoint, SearchResults, Source, StreamUrl, Track, TrackId, Volume,
 };
 pub use ports::{
     AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, PlayerStatus,
-    PlaylistLibrary, Randomness, StreamNeed, StreamResolver, TrackCatalog, TrackFiles,
-    VolumeControl, VolumeMemory,
+    PlaylistLibrary, Randomness, ResumeMemory, StreamNeed, StreamResolver, TrackCatalog,
+    TrackFiles, VolumeControl, VolumeMemory,
 };

@@ -113,9 +113,9 @@
   gap: var(--space-4);
 }
 
-/* Sits at the bottom, and still scrolls from its top on a short screen. */
+/* Centred in the room the controls leave, and still scrolls from its top on a short screen. */
 .player-body > :first-child {
-  margin-top: auto;
+  margin-block: auto;
 }
 
 #player {
@@ -312,10 +312,14 @@
 
 .row-handle {
   flex: none;
-  width: var(--space-5);
-  height: var(--space-5);
-  margin: auto 0 auto var(--space-1);
+  width: var(--space-6);
+  height: var(--touch-target);
+  padding: var(--space-3) var(--space-1);
+  margin: auto 0;
   color: var(--color-text-muted);
+  cursor: grab;
+  /* Dragging it moves the row, never the list or the sheet. */
+  touch-action: none;
 }
 
 /* In the queue, the duration follows the artist. */
@@ -382,5 +386,10 @@
 }
 
 .album-head {
+  display: contents;
+}
+
+/* The entries, one per artist, are laid out as the others of the sheet. */
+#menu-artists {
   display: contents;
 }

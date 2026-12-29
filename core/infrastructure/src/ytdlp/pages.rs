@@ -41,7 +41,7 @@ struct AlbumEntry {
 struct ArtistAnswer {
     name: String,
     cover: Option<String>,
-    subscribers: Option<String>,
+    album_count: Option<u32>,
     #[serde(default)]
     entries: Vec<Entry>,
     #[serde(default)]
@@ -113,7 +113,7 @@ pub fn parse_artist(id: &ArtistId, answer: Value) -> Result<ArtistPage, CatalogE
             name: page.name,
             cover: page.cover,
         },
-        subscribers: page.subscribers,
+        album_count: page.album_count,
         tracks: page.entries.into_iter().filter_map(to_track).collect(),
         albums: page.albums.into_iter().map(Album::from).collect(),
     })

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use orpheus_domain::{
     AudioPlayer, CatalogError, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog,
 };
@@ -55,6 +57,39 @@ where
         self.start_current(track)
     }
 
+    /// Sets up a track to be resumed where it was left.
+    pub(crate) fn cue<R, P>(
+        &mut self,
+        cued: Track,
+        from: Duration,
+        track: &mut PlayTrack<R, P>,
+    ) -> Result<(), PlayQueueError>
+    where
+        R: StreamResolver + Send + Sync + 'static,
+        P: AudioPlayer,
+    {
+        track.cue(&cued, from);
+        self.queue.load(vec![cued], 0, &mut self.randomness)?;
+        Ok(())
+    }
+
+    /// Starts the track waiting to be resumed, pauses or resumes otherwise.
+    pub(crate) fn toggle_pause<R, P>(
+        &mut self,
+        track: &mut PlayTrack<R, P>,
+    ) -> Result<(), PlayQueueError>
+    where
+        R: StreamResolver + Send + Sync + 'static,
+        P: AudioPlayer,
+    {
+        let (Some(from), Some(current)) = (track.cued_at(), self.queue.current()) else {
+            return Ok(track.toggle_pause()?);
+        };
+        track.start_from(current, from)?;
+        self.prepare_next(track);
+        Ok(())
+    }
+
     /// Returns whether the added track started, which happens when nothing was queued.
     pub(crate) fn add<R, P>(
         &mut self,
@@ -103,6 +138,20 @@ where
         P: AudioPlayer,
     {
         self.queue.previous();
+        track.forgive_failures();
+        self.start_current(track)
+    }
+
+    pub(crate) fn skip_to<R, P>(
+        &mut self,
+        position: usize,
+        track: &mut PlayTrack<R, P>,
+    ) -> Result<(), PlayQueueError>
+    where
+        R: StreamResolver + Send + Sync + 'static,
+        P: AudioPlayer,
+    {
+        self.queue.skip_to(position)?;
         track.forgive_failures();
         self.start_current(track)
     }

@@ -13,7 +13,7 @@ fn player() -> MpvAudioPlayer {
 
 fn playing(behaviour: &str) -> Result<MpvAudioPlayer, PlayerError> {
     let mut player = player();
-    player.play(&track("a"), &StreamUrl(behaviour.into()))?;
+    player.play(&track("a"), &StreamUrl(behaviour.into()), Duration::ZERO)?;
     Ok(player)
 }
 
@@ -76,7 +76,11 @@ fn refuses_to_pause_when_nothing_plays() {
 fn reports_a_player_that_cannot_be_started() {
     let mut player = MpvAudioPlayer::with_command("no-such-program", Vec::new());
 
-    assert!(player.play(&track("a"), &StreamUrl("ends".into())).is_err());
+    assert!(
+        player
+            .play(&track("a"), &StreamUrl("ends".into()), Duration::ZERO)
+            .is_err()
+    );
 }
 
 #[test]
@@ -153,7 +157,11 @@ fn starts_the_next_tracks_at_the_chosen_volume() -> Result<(), PlayerError> {
     let mut player = player();
     player.set_volume(Volume::new(30))?;
 
-    player.play(&track("a"), &StreamUrl("started with --volume=30".into()))?;
+    player.play(
+        &track("a"),
+        &StreamUrl("started with --volume=30".into()),
+        Duration::ZERO,
+    )?;
 
     assert_eq!(PlayerStatus::Finished, status_once_over(&mut player));
     Ok(())

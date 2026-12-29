@@ -1,7 +1,9 @@
 import { artistPageOf } from "./artist-pages.js";
 import { showCover } from "./cover.js";
+import { creditsOf } from "./credits.js";
 import { desktop, element } from "./dom.js";
 import { isBusy, isKept, toggleDownload } from "./downloads.js";
+import { icon } from "./icons.js";
 import { goToAlbum, goToArtist } from "./links.js";
 import { openPicker } from "./picker.js";
 import { run, say } from "./session.js";
@@ -17,6 +19,23 @@ function place(menu, anchor) {
   menu.style.left = `${right - menu.offsetWidth}px`;
 }
 
+/** One entry per artist of the track who has a page. */
+function artistEntries(track) {
+  const credits = creditsOf(track);
+  return credits.flatMap(({ name, artist_id }) => {
+    const page = { artist_id, cover: track.cover };
+    if (!artistPageOf(page)) return [];
+    const entry = document.createElement("button");
+    const label = document.createElement("span");
+    entry.type = "button";
+    entry.className = "menu-action";
+    label.textContent = credits.length > 1 ? text("track.artistNamed", { name }) : text("track.artist");
+    entry.append(icon("user"), label);
+    entry.addEventListener("click", () => goToArtist(page));
+    return [entry];
+  });
+}
+
 /** The actions on one track: a sheet, or on a computer a popover by its button. */
 export function openMenu(track, anchor) {
   chosen = track;
@@ -27,7 +46,7 @@ export function openMenu(track, anchor) {
   const action = isKept(track.id) ? "download.remove" : "download.add";
   element("menu-download-label").textContent = text(busy ? "download.busy" : action);
   element("menu-download").disabled = busy;
-  element("menu-artist-page").hidden = !artistPageOf(track);
+  element("menu-artists").replaceChildren(...artistEntries(track));
   element("menu-album").hidden = !track.album;
   showMenu(element("track-menu"), anchor);
 }
@@ -53,9 +72,6 @@ export function listenToMenu() {
   element("menu-playlist").addEventListener("click", () => {
     menu.close();
     openPicker(chosen);
-  });
-  element("menu-artist-page").addEventListener("click", () => {
-    goToArtist(chosen);
   });
   element("menu-album").addEventListener("click", () => {
     goToAlbum(chosen);
