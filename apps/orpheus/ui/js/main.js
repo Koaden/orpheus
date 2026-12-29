@@ -2,13 +2,18 @@ import { closeOnSwipeDown } from "./drag.js";
 import { desktop, element } from "./dom.js";
 import { openHome } from "./home.js";
 import { drawIcons } from "./icons.js";
+import { openLibrary } from "./library.js";
 import { listenToMenu } from "./menu.js";
+import { listenToPicker } from "./picker.js";
 import { openPlayer } from "./player.js";
+import { openPlaylistPage } from "./playlist.js";
+import { reloadPlaylists } from "./playlists.js";
 import { openQueue } from "./queue.js";
+import { listenToSaveButtons } from "./save.js";
 import { openSearch } from "./search.js";
 import { follow } from "./session.js";
 import { openSidebar } from "./sidebar.js";
-import { backToStart, openTabs } from "./tabs.js";
+import { back, openTabs } from "./tabs.js";
 import { translate } from "./texts.js";
 
 for (const close of document.querySelectorAll("[data-close]")) {
@@ -30,14 +35,18 @@ openTabs();
 openHome();
 openSearch();
 listenToMenu();
+listenToPicker();
+listenToSaveButtons();
+openLibrary();
+openPlaylistPage();
 openPlayer();
 openQueue();
-follow();
+follow().then(reloadPlaylists);
 
 // Android's back button, forwarded by the activity.
 window.closeTopScreen = () => {
   const top = [...document.querySelectorAll("dialog[open]")].pop();
-  if (!top) return backToStart();
+  if (!top) return back();
   top.close();
   return true;
 };

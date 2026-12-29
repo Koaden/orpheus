@@ -6,13 +6,14 @@ use std::thread;
 use std::time::Duration;
 
 use orpheus_application::PlayQueueError;
+use orpheus_domain::PlaylistId;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::platform::Session;
-use crate::view::{RepeatMode, TrackView, View};
+use crate::view::{PlaylistView, RepeatMode, TrackView, View};
 
 const TICK: Duration = Duration::from_millis(500);
 
@@ -181,4 +182,102 @@ pub fn set_repeat(shared: State<'_, Shared>, mode: RepeatMode) -> View {
     let mut session = shared.lock();
     session.set_repeat(mode.into());
     View::from(&*session)
+}
+
+/// The playlists, saying which hold the track asked about.
+#[tauri::command(async)]
+pub fn playlists(
+    shared: State<'_, Shared>,
+    track: Option<String>,
+) -> Result<Vec<PlaylistView>, String> {
+    let session = shared.lock();
+    let playlists = session.playlists.all().map_err(to_message)?;
+    playlists
+        .into_iter()
+        .map(|playlist| {
+            let holds = match &track {
+                Some(track) => session
+                    .playlists
+                    .tracks(&playlist.id)
+                    .map_err(to_message)?
+                    .iter()
+                    .any(|held| held.id.to_string() == *track),
+                None => false,
+            };
+            Ok(PlaylistView {
+                id: playlist.id.to_string(),
+                name: playlist.name.map(|name| name.as_str().to_owned()),
+                size: playlist.size,
+                cover: playlist.cover,
+                holds,
+            })
+        })
+        .collect()
+}
+
+#[tauri::command(async)]
+pub fn playlist(shared: State<'_, Shared>, id: String) -> Result<Vec<TrackView>, String> {
+    let mut session = shared.lock();
+    let tracks = session
+        .open_playlist(&PlaylistId::new(id))
+        .map_err(to_message)?;
+    Ok(tracks.iter().map(TrackView::from).collect())
+}
+
+#[tauri::command(async)]
+pub fn create_playlist(shared: State<'_, Shared>, name: String) -> Result<String, String> {
+    let id = shared.lock().playlists.create(&name).map_err(to_message)?;
+    Ok(id.to_string())
+}
+
+#[tauri::command(async)]
+pub fn delete_playlist(shared: State<'_, Shared>, id: String) -> Result<(), String> {
+    shared
+        .lock()
+        .playlists
+        .delete(&PlaylistId::new(id))
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn set_in_playlist(
+    shared: State<'_, Shared>,
+    id: String,
+    track: String,
+    held: bool,
+) -> Result<(), String> {
+    let mut session = shared.lock();
+    let id = PlaylistId::new(id);
+    if held {
+        session.add_to_playlist(&id, &track)
+    } else {
+        session.remove_from_playlist(&id, &track)
+    }
+    .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn like(shared: State<'_, Shared>, track: String) -> Result<(), String> {
+    shared.lock().like(&track).map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn add_track(shared: State<'_, Shared>, track: String) -> Result<(), String> {
+    shared
+        .lock()
+        .add_track(&track)
+        .map(drop)
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn play_playlist(shared: State<'_, Shared>, id: String, index: usize) -> Result<(), String> {
+    shared
+        .lock()
+        .play_playlist(&PlaylistId::new(id), index)
+        .map_err(to_message)
+}
+
+fn to_message(error: impl std::fmt::Display) -> String {
+    error.to_string()
 }

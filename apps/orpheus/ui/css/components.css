@@ -447,6 +447,133 @@ label {
   font-size: var(--font-sm);
 }
 
+.save {
+  color: var(--color-text-muted);
+}
+
+.save.saved {
+  color: var(--color-accent);
+}
+
+.liked-art {
+  display: grid;
+  place-items: center;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.liked-art svg {
+  width: 40%;
+  height: 40%;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.title-bar h1 {
+  flex: 1;
+}
+
+#library-filter {
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+
+#library .cover {
+  width: 56px;
+  height: 56px;
+}
+
+/* The playlists as shortcuts on the first page. */
+#tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+
+#tiles li {
+  padding: 0;
+}
+
+.tile {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-sm);
+  font-weight: 700;
+  text-align: left;
+}
+
+.tile .cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 0;
+}
+
+/* The top of a page about one thing takes its colour. */
+.hero {
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  background: linear-gradient(var(--hero, var(--color-surface)), var(--color-background));
+}
+
+.hero.liked {
+  --hero: color-mix(in srgb, var(--color-accent) 35%, var(--color-background));
+}
+
+.hero-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.hero-head .cover {
+  width: 120px;
+  height: 120px;
+}
+
+.hero-head h1 {
+  font-size: var(--font-xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.hero-head p {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hero-actions .play-button {
+  width: 56px;
+  height: 56px;
+}
+
+/* The length is already after the artist. */
+.detailed > small {
+  display: none;
+}
+
 .card small {
   color: var(--color-text-muted);
   font-size: var(--font-xs);

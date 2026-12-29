@@ -2,6 +2,7 @@
 import { showCover, showLargeCover, tintOf } from "./cover.js";
 import { duration, element } from "./dom.js";
 import { icon } from "./icons.js";
+import { paintSave } from "./save.js";
 import { onRender, run, say, start, view } from "./session.js";
 import { text } from "./texts.js";
 
@@ -66,10 +67,21 @@ function showLength(now) {
   else showPosition(0);
 }
 
+function showSource(source) {
+  element("source").style.visibility = source ? "" : "hidden";
+  if (!source) return;
+  const searched = source.kind === "search";
+  element("source-kind").textContent = text(searched ? "player.fromSearch" : "player.fromPlaylist");
+  element("source-name").textContent = source.name ?? text("playlist.liked");
+}
+
 function show({ now, queue, following, can_skip, shuffle, repeat, source, volume }) {
+  for (const button of document.querySelectorAll("[data-save]")) {
+    button.classList.toggle("unavailable", !now);
+    paintSave(button, now);
+  }
   // Kept in place while empty, so the header does not change height.
-  element("source").style.visibility = source === null ? "hidden" : "";
-  element("source-query").textContent = source ?? "";
+  showSource(source);
   element("now-title").textContent = now ? now.title : text("player.nothing");
   element("now-artist").textContent = now?.artist ?? "";
   // The queue outlives a stop, and the mini player is the way back to it.

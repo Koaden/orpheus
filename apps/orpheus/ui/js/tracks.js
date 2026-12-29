@@ -3,12 +3,13 @@ import { iconButton } from "./buttons.js";
 import { coverImage } from "./cover.js";
 import { duration } from "./dom.js";
 import { icon } from "./icons.js";
-import { openMenu } from "./menu.js";
-import { run, start, say } from "./session.js";
+import { addToQueue, openMenu } from "./menu.js";
+import { saveButton } from "./save.js";
+import { start } from "./session.js";
 import { onSwipeRight } from "./swipe.js";
 import { text } from "./texts.js";
 
-function description(track, tag) {
+function description(track, tag, detail = track.artist) {
   const created = document.createElement(tag);
   const names = document.createElement("span");
   const title = document.createElement("span");
@@ -17,28 +18,25 @@ function description(track, tag) {
   created.className = "track";
   names.className = "track-names";
   title.textContent = track.title;
-  artist.textContent = track.artist;
+  artist.textContent = detail;
   length.textContent = duration(track.seconds);
   names.append(title, artist);
   created.append(coverImage(track.cover), names, length);
   return created;
 }
 
-async function add(index) {
-  const { failed } = await run("add", { index });
-  if (!failed) say(text("queue.added"));
+function moreButton(track) {
+  const more = iconButton("more", text("track.menu", { title: track.title }), () =>
+    openMenu(track, more),
+  );
+  return more;
 }
 
-export function resultRow(track, index) {
+/** A row that swipes to the queue, with its buttons after the track. */
+function trackRow(track, play, buttons) {
   const row = document.createElement("li");
-  const play = description(track, "button");
-  play.type = "button";
-  play.addEventListener("click", () => start("play", { index }, track));
-  const more = iconButton("more", text("track.menu", { title: track.title }), () =>
-    openMenu(track, () => add(index), more),
-  );
   // Stands for the swipe where there is a mouse.
-  const queue = iconButton("list-plus", text("queue.add"), () => add(index));
+  const queue = iconButton("list-plus", text("queue.add"), () => addToQueue(track));
   queue.classList.add("row-add", "desktop-only");
   // Uncovered as the row slides away, to say what releasing does.
   const reveal = document.createElement("span");
@@ -46,11 +44,29 @@ export function resultRow(track, index) {
   reveal.className = "swipe-reveal";
   reveal.append(icon("list-plus"));
   body.className = "row-body";
-  body.append(play, queue, more);
+  body.append(play, queue, ...buttons);
   row.className = "swipeable";
   row.append(reveal, body);
-  onSwipeRight(body, () => add(index));
+  onSwipeRight(body, () => addToQueue(track));
   return row;
+}
+
+export function resultRow(track, index) {
+  const play = description(track, "button");
+  play.type = "button";
+  play.addEventListener("click", () => start("play", { index }, track));
+  return trackRow(track, play, [saveButton(track), moreButton(track)]);
+}
+
+/** In a playlist the length goes with the artist, which leaves room for the title. */
+export function playlistRow(track, action) {
+  const length = duration(track.seconds);
+  const detail = length ? `${track.artist} · ${length}` : track.artist;
+  const play = description(track, "button", detail);
+  play.type = "button";
+  play.classList.add("detailed");
+  play.addEventListener("click", action);
+  return trackRow(track, play, [saveButton(track), moreButton(track)]);
 }
 
 /** A track of the history, which tapping plays again. */

@@ -1,8 +1,10 @@
 use orpheus_domain::{
-    AudioPlayer, CatalogError, HistoryError, ListeningHistory, Queue, Randomness, Repeat,
-    StreamResolver, Track, TrackCatalog, Volume, VolumeControl, VolumeMemory,
+    AudioPlayer, CatalogError, HistoryError, ListeningHistory, PlaylistId, PlaylistLibrary,
+    PlaylistName, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog, Volume,
+    VolumeControl, VolumeMemory,
 };
 
+use crate::edit_playlists::EditPlaylists;
 use crate::log_listens::LogListens;
 use crate::play_queue::{PlayQueue, PlayQueueError};
 use crate::play_track::PlayTrack;
@@ -12,10 +14,20 @@ pub use error::SessionError;
 
 mod error;
 
+/// What the queue was started from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Origin {
+    /// The query of the results.
+    Search(String),
+    /// None for the liked songs.
+    Playlist(Option<PlaylistName>),
+}
+
 /// What a listener does in any interface: it keeps the results of the last search and
 /// ties the use cases together.
 pub struct Session<C, R, P, N, L> {
     pub play_track: PlayTrack<R, P>,
+    pub playlists: EditPlaylists<L>,
     play_queue: PlayQueue<C, N>,
     search_tracks: SearchTracks<C>,
     log_listens: LogListens<L>,
@@ -25,8 +37,9 @@ pub struct Session<C, R, P, N, L> {
     results: Vec<Track>,
     /// What the results answer.
     query: String,
-    /// The query of the results the queue was started from.
-    source: Option<String>,
+    source: Option<Origin>,
+    /// The tracks of the list last opened, which can be picked from too.
+    opened: Vec<Track>,
 }
 
 impl<C, R, P, N, L> Session<C, R, P, N, L>
@@ -35,11 +48,12 @@ where
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
     N: Randomness,
-    L: ListeningHistory + Clone,
+    L: ListeningHistory + PlaylistLibrary + Clone,
 {
     pub fn new(catalog: C, resolver: R, player: P, randomness: N, library: L) -> Self {
         Self {
             play_track: PlayTrack::new(resolver, player),
+            playlists: EditPlaylists::new(library.clone()),
             play_queue: PlayQueue::new(catalog.clone(), randomness),
             search_tracks: SearchTracks::new(catalog),
             log_listens: LogListens::new(library.clone()),
@@ -47,6 +61,7 @@ where
             results: Vec::new(),
             query: String::new(),
             source: None,
+            opened: Vec::new(),
         }
     }
 
@@ -54,9 +69,9 @@ where
         &self.results
     }
 
-    /// The search the queue was started from, which later searches leave as it is.
-    pub fn source(&self) -> Option<&str> {
-        self.source.as_deref()
+    /// Later searches leave it as it is.
+    pub fn source(&self) -> Option<&Origin> {
+        self.source.as_ref()
     }
 
     pub fn queue(&self) -> &Queue {
@@ -74,7 +89,7 @@ where
     pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
         let track = self.result(index)?;
         self.play_queue.play(vec![track], 0, &mut self.play_track)?;
-        self.source = Some(self.query.clone());
+        self.source = Some(self.searched());
         Ok(())
     }
 
@@ -85,7 +100,7 @@ where
         }
         let results = self.results.clone();
         self.play_queue.play(results, index, &mut self.play_track)?;
-        self.source = Some(self.query.clone());
+        self.source = Some(self.searched());
         Ok(())
     }
 
@@ -94,9 +109,86 @@ where
         let track = self.result(index)?;
         let started = self.play_queue.add(track, &mut self.play_track)?;
         if started {
-            self.source = Some(self.query.clone());
+            self.source = Some(self.searched());
         }
         Ok(started)
+    }
+
+    /// Queues a track that is shown somewhere. Returns whether it started.
+    pub fn add_track(&mut self, track_id: &str) -> Result<bool, SessionError> {
+        let track = self.find(track_id)?;
+        Ok(self.play_queue.add(track, &mut self.play_track)?)
+    }
+
+    /// The tracks of a playlist, to show them.
+    pub fn open_playlist(&mut self, playlist: &PlaylistId) -> Result<&[Track], SessionError> {
+        self.opened = self.playlists.tracks(playlist)?;
+        Ok(&self.opened)
+    }
+
+    pub fn play_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        index: usize,
+    ) -> Result<(), SessionError> {
+        let tracks = self.playlists.tracks(playlist)?;
+        if index >= tracks.len() {
+            return Err(SessionError::UnknownTrack);
+        }
+        let name = self
+            .playlists
+            .all()?
+            .into_iter()
+            .find(|listed| listed.id == *playlist)
+            .and_then(|listed| listed.name);
+        self.play_queue.play(tracks, index, &mut self.play_track)?;
+        self.source = Some(Origin::Playlist(name));
+        Ok(())
+    }
+
+    pub fn add_to_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track_id: &str,
+    ) -> Result<(), SessionError> {
+        let track = self.find(track_id)?;
+        Ok(self.playlists.add(playlist, &track)?)
+    }
+
+    pub fn remove_from_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track_id: &str,
+    ) -> Result<(), SessionError> {
+        let track = self.find(track_id)?;
+        Ok(self.playlists.remove(playlist, &track.id)?)
+    }
+
+    /// What the quick add button does.
+    pub fn like(&mut self, track_id: &str) -> Result<(), SessionError> {
+        self.add_to_playlist(&PlaylistId::liked(), track_id)
+    }
+
+    /// A track shown somewhere: in a list, the results, the queue or the history.
+    fn find(&self, track_id: &str) -> Result<Track, SessionError> {
+        let is_it = |track: &&Track| track.id.to_string() == track_id;
+        let shown = self
+            .opened
+            .iter()
+            .chain(&self.results)
+            .chain(self.queue().tracks())
+            .chain(self.play_track.current())
+            .find(is_it);
+        if let Some(track) = shown {
+            return Ok(track.clone());
+        }
+        let liked = self.playlists.tracks(&PlaylistId::liked())?;
+        self.recent_tracks()?
+            .iter()
+            .chain(&liked)
+            .find(is_it)
+            .cloned()
+            .ok_or(SessionError::UnknownTrack)
     }
 
     /// Returns whether another track started.
@@ -151,6 +243,10 @@ where
         self.play_queue.play(vec![track], 0, &mut self.play_track)?;
         self.source = None;
         Ok(())
+    }
+
+    fn searched(&self) -> Origin {
+        Origin::Search(self.query.clone())
     }
 
     fn result(&self, index: usize) -> Result<Track, SessionError> {

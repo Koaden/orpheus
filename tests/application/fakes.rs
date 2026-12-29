@@ -5,8 +5,8 @@ use std::time::Duration;
 use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
     AudioPlayer, CatalogError, HistoryError, LibraryError, Listen, ListeningHistory, PlayerError,
-    PlayerStatus, ResolveError, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, Volume,
-    VolumeControl, VolumeMemory,
+    PlayerStatus, Playlist, PlaylistId, PlaylistLibrary, PlaylistName, ResolveError, StreamNeed,
+    StreamResolver, StreamUrl, Track, TrackCatalog, TrackId, Volume, VolumeControl, VolumeMemory,
 };
 use orpheus_tests::AlwaysFirst;
 
@@ -139,8 +139,12 @@ impl VolumeControl for RecordingPlayer {
     }
 }
 
+type Named = (PlaylistId, Option<PlaylistName>);
+
 #[derive(Clone, Default)]
 pub struct MemoryLibrary {
+    pub playlists: Rc<RefCell<Vec<Named>>>,
+    pub saved: Rc<RefCell<Vec<(PlaylistId, Track)>>>,
     pub volume: Rc<RefCell<Option<Volume>>>,
     listens: Rc<RefCell<Vec<Listen>>>,
     held: Rc<RefCell<Option<Listen>>>,
@@ -194,6 +198,73 @@ impl VolumeMemory for MemoryLibrary {
 
     fn remember_volume(&mut self, volume: Volume) -> Result<(), LibraryError> {
         self.volume.replace(Some(volume));
+        Ok(())
+    }
+}
+
+impl PlaylistLibrary for MemoryLibrary {
+    fn playlists(&self) -> Result<Vec<Playlist>, LibraryError> {
+        let liked = (PlaylistId::liked(), None);
+        Ok(std::iter::once(liked)
+            .chain(self.playlists.borrow().clone())
+            .map(|(id, name)| {
+                let tracks = self.playlist_tracks(&id).unwrap_or_default();
+                Playlist {
+                    id,
+                    name,
+                    size: tracks.len(),
+                    cover: tracks.first().and_then(|track| track.cover.clone()),
+                }
+            })
+            .collect())
+    }
+
+    fn playlist_tracks(&self, playlist: &PlaylistId) -> Result<Vec<Track>, LibraryError> {
+        Ok(self
+            .saved
+            .borrow()
+            .iter()
+            .filter(|(id, _)| id == playlist)
+            .map(|(_, track)| track.clone())
+            .collect())
+    }
+
+    fn create_playlist(&mut self, name: &PlaylistName) -> Result<PlaylistId, LibraryError> {
+        let id = PlaylistId::new(format!("playlist-{}", self.playlists.borrow().len()));
+        self.playlists
+            .borrow_mut()
+            .push((id.clone(), Some(name.clone())));
+        Ok(id)
+    }
+
+    fn delete_playlist(&mut self, playlist: &PlaylistId) -> Result<(), LibraryError> {
+        self.playlists.borrow_mut().retain(|(id, _)| id != playlist);
+        self.saved.borrow_mut().retain(|(id, _)| id != playlist);
+        Ok(())
+    }
+
+    fn add_to_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track: &Track,
+    ) -> Result<(), LibraryError> {
+        let held = self.playlist_tracks(playlist)?;
+        if !held.iter().any(|kept| kept.id == track.id) {
+            self.saved
+                .borrow_mut()
+                .push((playlist.clone(), track.clone()));
+        }
+        Ok(())
+    }
+
+    fn remove_from_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track: &TrackId,
+    ) -> Result<(), LibraryError> {
+        self.saved
+            .borrow_mut()
+            .retain(|(id, kept)| id != playlist || kept.id != *track);
         Ok(())
     }
 }

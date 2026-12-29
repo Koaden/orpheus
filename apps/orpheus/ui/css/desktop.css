@@ -96,6 +96,129 @@
     display: none;
   }
 
+  .shortcuts {
+    display: flex !important;
+    flex-direction: column;
+    min-height: 0;
+    padding-top: var(--space-4);
+    overflow-y: auto;
+  }
+
+  .shortcuts h2 {
+    padding: 0 var(--space-3) var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-xs);
+  }
+
+  .shortcuts li {
+    padding: 0;
+  }
+
+  .shortcut {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    height: 48px;
+    background: none;
+    font-size: var(--font-sm);
+    text-align: left;
+  }
+
+  .shortcut:hover {
+    background: var(--color-surface-raised);
+  }
+
+  .shortcut .cover {
+    width: 32px;
+    height: 32px;
+    min-height: 0;
+  }
+
+  .folded .shortcuts h2,
+  .folded .shortcut .track-names {
+    display: none;
+  }
+
+  .folded .shortcut {
+    justify-content: center;
+    padding: 0;
+  }
+
+  #tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .tile,
+  .tile .cover {
+    height: 64px;
+  }
+
+  .tile .cover {
+    width: 64px;
+  }
+
+  /* The library as a wall of cards. */
+  #library {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--space-4);
+    padding-top: var(--space-2);
+  }
+
+  #library li {
+    align-items: flex-start;
+  }
+
+  #library .track {
+    display: block;
+    width: 100%;
+  }
+
+  #library .cover {
+    width: 100%;
+    height: auto;
+    margin-bottom: var(--space-2);
+    aspect-ratio: 1;
+    border-radius: var(--radius-md);
+  }
+
+  #library .track-names {
+    display: block;
+  }
+
+  .title-bar h1 {
+    flex: 1;
+  }
+
+  #library-filter {
+    max-width: 480px;
+  }
+
+  .hero {
+    margin: 0 calc(-1 * var(--space-6));
+    padding: var(--space-2) var(--space-6) var(--space-3);
+  }
+
+  .hero-head .cover {
+    width: 176px;
+    height: 176px;
+  }
+
+  .hero-actions .spacer {
+    display: none;
+  }
+
+  .hero-actions {
+    gap: var(--space-4);
+  }
+
+  .hero-actions .play-button {
+    order: -1;
+  }
+
   /* Track rows */
   .row-body {
     min-height: 56px;
@@ -216,6 +339,11 @@
     grid-area: now;
     min-width: 0;
     margin: 0;
+  }
+
+  /* Beside the names, not at the far end of their column. */
+  .now-names {
+    flex: 0 1 auto;
   }
 
   .now h1,
@@ -343,6 +471,22 @@
 
   .sheet-heading {
     display: none;
+  }
+
+  /* A dialog in the middle of the window, with room for names. */
+  .picker {
+    position: fixed;
+    inset: 0;
+    width: 360px;
+    margin: auto;
+  }
+
+  .picker::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+
+  .picker .sheet-body {
+    padding: var(--space-4);
   }
 
   .menu-action {

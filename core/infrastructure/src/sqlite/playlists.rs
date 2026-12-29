@@ -1,0 +1,151 @@
+use orpheus_domain::{
+    LibraryError, Playlist, PlaylistId, PlaylistLibrary, PlaylistName, Track, TrackId,
+};
+use rusqlite::{Transaction, params};
+use serde_json::json;
+
+use super::{SqliteLibrary, StoredTrack, unkept};
+
+/// The liked songs have no row of their own, being always there.
+const LIST: &str = "
+    WITH listed (id, name, rank) AS (
+        SELECT 'liked', NULL, 0
+        UNION ALL SELECT id, name, rowid FROM playlists
+    )
+    SELECT id, name,
+        (SELECT count(*) FROM playlist_tracks WHERE playlist = listed.id),
+        (SELECT payload ->> 'cover' FROM playlist_tracks
+            WHERE playlist = listed.id ORDER BY rowid LIMIT 1)
+    FROM listed ORDER BY rank
+";
+
+/// Appends an event and applies it to the state tables, or neither.
+const APPEND: &str = "
+    INSERT INTO events (device, seq, at, kind, payload)
+    SELECT id,
+        1 + (SELECT coalesce(max(seq), 0) FROM events WHERE events.device = device.id),
+        unixepoch(), ?1, ?2
+    FROM device
+";
+
+impl SqliteLibrary {
+    fn change(
+        &mut self,
+        kind: &str,
+        payload: &serde_json::Value,
+        apply: impl FnOnce(&Transaction) -> rusqlite::Result<usize>,
+    ) -> Result<(), LibraryError> {
+        let mut database = self.database();
+        let transaction = database.transaction().map_err(unkept)?;
+        // A change of nothing is not an event.
+        if apply(&transaction).map_err(unkept)? > 0 {
+            transaction
+                .execute(APPEND, [kind, &payload.to_string()])
+                .map_err(unkept)?;
+        }
+        transaction.commit().map_err(unkept)
+    }
+}
+
+impl PlaylistLibrary for SqliteLibrary {
+    fn playlists(&self) -> Result<Vec<Playlist>, LibraryError> {
+        let database = self.database();
+        let mut statement = database.prepare(LIST).map_err(unkept)?;
+        let rows = statement
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, u32>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
+            })
+            .map_err(unkept)?;
+        rows.map(|row| {
+            let (id, name, size, cover) = row.map_err(unkept)?;
+            let name = name.and_then(|name| PlaylistName::new(&name).ok());
+            Ok(Playlist {
+                id: PlaylistId::new(id),
+                name,
+                size: size as usize,
+                cover,
+            })
+        })
+        .collect()
+    }
+
+    fn playlist_tracks(&self, playlist: &PlaylistId) -> Result<Vec<Track>, LibraryError> {
+        let database = self.database();
+        let mut statement = database
+            .prepare("SELECT payload FROM playlist_tracks WHERE playlist = ?1 ORDER BY rowid")
+            .map_err(unkept)?;
+        let payloads = statement
+            .query_map([playlist.to_string()], |row| row.get::<_, String>(0))
+            .map_err(unkept)?;
+        payloads
+            .map(|payload| {
+                let stored: StoredTrack =
+                    serde_json::from_str(&payload.map_err(unkept)?).map_err(unkept)?;
+                Ok(stored.into())
+            })
+            .collect()
+    }
+
+    fn create_playlist(&mut self, name: &PlaylistName) -> Result<PlaylistId, LibraryError> {
+        let id: String = self
+            .database()
+            .query_row("SELECT lower(hex(randomblob(16)))", [], |row| row.get(0))
+            .map_err(unkept)?;
+        let payload = json!({"playlist": id, "name": name.as_str()});
+        self.change("playlist_created", &payload, |transaction| {
+            transaction.execute(
+                "INSERT INTO playlists VALUES (?1, ?2)",
+                [&id, name.as_str()],
+            )
+        })?;
+        Ok(PlaylistId::new(id))
+    }
+
+    fn delete_playlist(&mut self, playlist: &PlaylistId) -> Result<(), LibraryError> {
+        let id = playlist.to_string();
+        let payload = json!({"playlist": id});
+        self.change("playlist_deleted", &payload, |transaction| {
+            transaction.execute("DELETE FROM playlist_tracks WHERE playlist = ?1", [&id])?;
+            transaction.execute("DELETE FROM playlists WHERE id = ?1", [&id])
+        })
+    }
+
+    fn add_to_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track: &Track,
+    ) -> Result<(), LibraryError> {
+        let id = playlist.to_string();
+        let stored = StoredTrack::from(track);
+        let kept = serde_json::to_string(&stored).map_err(unkept)?;
+        let payload = json!({"playlist": id, "track": stored});
+        self.change("track_added", &payload, |transaction| {
+            transaction.execute(
+                "INSERT OR IGNORE INTO playlist_tracks
+                    SELECT ?1, ?2, ?3
+                    WHERE ?1 = 'liked' OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
+                params![id, track.id.to_string(), kept],
+            )
+        })
+    }
+
+    fn remove_from_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track: &TrackId,
+    ) -> Result<(), LibraryError> {
+        let (id, track) = (playlist.to_string(), track.to_string());
+        let payload = json!({"playlist": id, "track": track});
+        self.change("track_removed", &payload, |transaction| {
+            transaction.execute(
+                "DELETE FROM playlist_tracks WHERE playlist = ?1 AND track = ?2",
+                [&id, &track],
+            )
+        })
+    }
+}
