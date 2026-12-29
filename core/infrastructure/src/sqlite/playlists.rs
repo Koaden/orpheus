@@ -15,7 +15,8 @@ const LIST: &str = "
     )
     SELECT id, name,
         (SELECT count(*) FROM playlist_tracks WHERE playlist = listed.id),
-        (SELECT picture FROM playlist_pictures WHERE playlist = listed.id)
+        (SELECT picture FROM playlist_pictures WHERE playlist = listed.id),
+        EXISTS (SELECT 1 FROM playlist_shuffles WHERE playlist = listed.id)
     FROM listed ORDER BY rank
 ";
 
@@ -64,11 +65,12 @@ impl PlaylistLibrary for SqliteLibrary {
                     row.get::<_, Option<String>>(1)?,
                     row.get::<_, u32>(2)?,
                     row.get::<_, Option<String>>(3)?,
+                    row.get::<_, bool>(4)?,
                 ))
             })
             .map_err(unkept)?;
         rows.map(|row| {
-            let (id, name, size, picture) = row.map_err(unkept)?;
+            let (id, name, size, picture, shuffled) = row.map_err(unkept)?;
             let picture = picture.and_then(|url| PlaylistPicture::new(url).ok());
             let covers = covers
                 .query_map([&id], |row| row.get::<_, String>(0))
@@ -80,6 +82,7 @@ impl PlaylistLibrary for SqliteLibrary {
                 name,
                 size: size as usize,
                 art: PlaylistArt::of(picture, covers),
+                shuffled,
             })
         })
         .collect()
@@ -123,7 +126,54 @@ impl PlaylistLibrary for SqliteLibrary {
         self.change("playlist_deleted", &payload, |transaction| {
             transaction.execute("DELETE FROM playlist_tracks WHERE playlist = ?1", [&id])?;
             transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])?;
+            transaction.execute("DELETE FROM playlist_shuffles WHERE playlist = ?1", [&id])?;
             transaction.execute("DELETE FROM playlists WHERE id = ?1", [&id])
+        })
+    }
+
+    fn rename_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        name: &PlaylistName,
+    ) -> Result<(), LibraryError> {
+        let id = playlist.to_string();
+        let payload = json!({"playlist": id, "name": name.as_str()});
+        self.change("playlist_renamed", &payload, |transaction| {
+            transaction.execute(
+                "UPDATE playlists SET name = ?2 WHERE id = ?1 AND name <> ?2",
+                [&id, name.as_str()],
+            )
+        })
+    }
+
+    fn set_playlist_shuffle(
+        &mut self,
+        playlist: &PlaylistId,
+        shuffled: bool,
+    ) -> Result<(), LibraryError> {
+        let id = playlist.to_string();
+        let payload = json!({"playlist": id, "shuffled": shuffled});
+        let statement = if shuffled {
+            "INSERT OR IGNORE INTO playlist_shuffles
+                SELECT ?1 WHERE ?1 = 'liked' OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)"
+        } else {
+            "DELETE FROM playlist_shuffles WHERE playlist = ?1"
+        };
+        self.change("playlist_shuffle_set", &payload, |transaction| {
+            transaction.execute(statement, [&id])
+        })
+    }
+
+    fn move_in_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track: &TrackId,
+        to: usize,
+    ) -> Result<(), LibraryError> {
+        let (id, track) = (playlist.to_string(), track.to_string());
+        let payload = json!({"playlist": id, "track": track, "to": to});
+        self.change("track_moved", &payload, |transaction| {
+            reorder(transaction, &id, &track, to)
         })
     }
 
@@ -186,4 +236,38 @@ impl PlaylistLibrary for SqliteLibrary {
             )
         })
     }
+}
+
+/// The tracks are kept in the order of their rows, which are written again.
+fn reorder(
+    transaction: &Transaction,
+    playlist: &str,
+    track: &str,
+    to: usize,
+) -> rusqlite::Result<usize> {
+    let mut statement = transaction
+        .prepare("SELECT track, payload FROM playlist_tracks WHERE playlist = ?1 ORDER BY rowid")?;
+    let mut rows = statement
+        .query_map([playlist], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let Some(from) = rows.iter().position(|(kept, _)| kept == track) else {
+        return Ok(0);
+    };
+    let to = to.min(rows.len() - 1);
+    if from == to {
+        return Ok(0);
+    }
+    let moved = rows.remove(from);
+    rows.insert(to, moved);
+    transaction.execute(
+        "DELETE FROM playlist_tracks WHERE playlist = ?1",
+        [playlist],
+    )?;
+    let mut insert = transaction.prepare("INSERT INTO playlist_tracks VALUES (?1, ?2, ?3)")?;
+    for (track, payload) in &rows {
+        insert.execute([playlist, track.as_str(), payload.as_str()])?;
+    }
+    Ok(rows.len())
 }

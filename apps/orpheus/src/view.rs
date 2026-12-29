@@ -160,7 +160,7 @@ impl From<&Origin> for OriginView {
             Origin::Downloads => Self::Downloads,
             Origin::Artist(name) => Self::Artist(name.clone()),
             Origin::Album(title) => Self::Album(title.clone()),
-            Origin::Playlist(name) => {
+            Origin::Playlist { name, .. } => {
                 Self::Playlist(name.as_ref().map(|name| name.as_str().to_owned()))
             }
         }
@@ -177,6 +177,8 @@ pub struct PlaylistView {
     pub art: Vec<String>,
     /// Whether its listener chose the image.
     pub pictured: bool,
+    /// Whether it plays shuffled.
+    pub shuffle: bool,
     /// Whether the track asked about is in it.
     pub holds: bool,
     /// Whether every track of it is on the device.

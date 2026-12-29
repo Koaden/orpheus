@@ -68,7 +68,8 @@ input[type="range"] {
   position: relative;
 }
 
-[data-toggle] {
+[data-toggle],
+#playlist-shuffle {
   color: var(--color-text-muted);
 }
 
@@ -286,6 +287,26 @@ li {
   transition:
     transform 0.15s ease-out,
     box-shadow 0s 0.15s;
+}
+
+/* Narrower than the other buttons, to leave room to the title. The finger that holds
+   the grip drags the row instead of scrolling the list. */
+.grip,
+.row-remove {
+  width: var(--space-6);
+  min-height: var(--touch-target);
+  color: var(--color-text-muted);
+}
+
+.grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+li[data-dragged],
+li[data-dragged] .row-body {
+  background: var(--color-surface-raised);
+  cursor: grabbing;
 }
 
 /* The row keeps some of its background between its title and the action uncovered. */

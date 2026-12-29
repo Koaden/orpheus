@@ -196,12 +196,12 @@ fn plays_a_playlist_from_the_chosen_track() -> Result<(), SessionError> {
     session.add_to_playlist(&id, &track("a").id.to_string())?;
     session.add_to_playlist(&id, &track("b").id.to_string())?;
 
-    session.play_playlist(&id, 1)?;
+    session.play_playlist(&id, Some(1))?;
 
     assert_eq!(1, session.queue().position());
     assert!(matches!(
         session.source(),
-        Some(Origin::Playlist(Some(name))) if name.as_str() == "Evening"
+        Some(Origin::Playlist { name: Some(name), .. }) if name.as_str() == "Evening"
     ));
     Ok(())
 }
@@ -219,5 +219,27 @@ fn plays_the_downloads_from_the_picked_one() -> Result<(), Box<dyn std::error::E
 
     assert_eq!(vec![&track("a"), &track("b")], queued(&session));
     assert_eq!(Some(&Origin::Downloads), session.source());
+    Ok(())
+}
+
+#[test]
+fn shuffles_only_the_playlist_that_asks_for_it() -> Result<(), SessionError> {
+    let mut session = searched(both(), &RecordingPlayer::default())?;
+    let shuffled = session.playlists.create("Shuffled")?;
+    let ordered = session.playlists.create("Ordered")?;
+    for id in [&shuffled, &ordered] {
+        session.add_to_playlist(id, &track("a").id.to_string())?;
+    }
+    session.set_playlist_shuffle(&shuffled, true)?;
+
+    session.play_playlist(&shuffled, None)?;
+    assert!(session.queue().is_shuffled());
+
+    session.play_playlist(&ordered, None)?;
+    assert!(!session.queue().is_shuffled());
+
+    session.play_playlist(&shuffled, None)?;
+    session.play(0)?;
+    assert!(!session.queue().is_shuffled());
     Ok(())
 }

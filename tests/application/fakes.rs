@@ -172,6 +172,7 @@ pub struct MemoryLibrary {
     pub playlists: Rc<RefCell<Vec<Named>>>,
     pub saved: Rc<RefCell<Vec<(PlaylistId, Track)>>>,
     pictures: Rc<RefCell<Vec<(PlaylistId, PlaylistPicture)>>>,
+    shuffled: Rc<RefCell<Vec<PlaylistId>>>,
     pub volume: Rc<RefCell<Option<Volume>>>,
     pub downloads: MemoryDownloads,
     listens: Rc<RefCell<Vec<Listen>>>,
@@ -246,6 +247,7 @@ impl PlaylistLibrary for MemoryLibrary {
                     tracks.iter().filter_map(|track| track.cover.clone()),
                 );
                 Playlist {
+                    shuffled: self.shuffled.borrow().contains(&id),
                     id,
                     name,
                     size: tracks.len(),
@@ -277,6 +279,48 @@ impl PlaylistLibrary for MemoryLibrary {
         self.playlists.borrow_mut().retain(|(id, _)| id != playlist);
         self.saved.borrow_mut().retain(|(id, _)| id != playlist);
         self.pictures.borrow_mut().retain(|(id, _)| id != playlist);
+        Ok(())
+    }
+
+    fn rename_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        name: &PlaylistName,
+    ) -> Result<(), LibraryError> {
+        for (id, kept) in self.playlists.borrow_mut().iter_mut() {
+            if id == playlist {
+                *kept = Some(name.clone());
+            }
+        }
+        Ok(())
+    }
+
+    fn set_playlist_shuffle(
+        &mut self,
+        playlist: &PlaylistId,
+        shuffled: bool,
+    ) -> Result<(), LibraryError> {
+        let mut kept = self.shuffled.borrow_mut();
+        kept.retain(|id| id != playlist);
+        kept.extend(shuffled.then(|| playlist.clone()));
+        Ok(())
+    }
+
+    fn move_in_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track: &TrackId,
+        to: usize,
+    ) -> Result<(), LibraryError> {
+        let mut saved = self.saved.borrow_mut();
+        let (mut held, others): (Vec<_>, Vec<_>) =
+            saved.drain(..).partition(|(id, _)| id == playlist);
+        if let Some(from) = held.iter().position(|(_, kept)| kept.id == *track) {
+            let moved = held.remove(from);
+            held.insert(to.min(held.len()), moved);
+        }
+        saved.extend(others);
+        saved.extend(held);
         Ok(())
     }
 

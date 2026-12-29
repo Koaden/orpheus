@@ -42,6 +42,19 @@ impl Queue {
         Ok(())
     }
 
+    /// Loads a list to be heard from its beginning: a shuffled one starts anywhere.
+    pub fn load_whole(
+        &mut self,
+        tracks: Vec<Track>,
+        randomness: &mut impl Randomness,
+    ) -> Result<(), QueueError> {
+        let start = match tracks.len() {
+            count @ 1.. if self.shuffled => randomness.below(count),
+            _ => 0,
+        };
+        self.load(tracks, start, randomness)
+    }
+
     /// Plays after the tracks already added by hand, or at once when nothing is queued.
     pub fn add(&mut self, track: Track) {
         if self.order.is_empty() {
@@ -143,6 +156,49 @@ impl Queue {
             && self.position + 1 == self.order.len()
     }
 
+    /// Takes out a track still to come, at its place among `tracks`.
+    pub fn remove(&mut self, position: usize) -> Result<(), QueueError> {
+        let place = self.coming_place(position)?;
+        if place < self.added.len() {
+            self.added.remove(place);
+        } else {
+            self.take(position - self.added.len());
+        }
+        Ok(())
+    }
+
+    /// Moves a track still to come to another place among those. Dropped among the
+    /// tracks added by hand, it becomes one of them.
+    pub fn move_track(&mut self, from: usize, to: usize) -> Result<(), QueueError> {
+        let (source, target) = (self.coming_place(from)?, self.coming_place(to)?);
+        let waiting = self.added.len();
+        let was_added = source < waiting;
+        let stays_added = if was_added {
+            target < waiting
+        } else {
+            target < waiting && waiting > 0
+        };
+        match (was_added, stays_added) {
+            (false, false) if self.shuffled => {
+                let index = self.order.remove(from - waiting);
+                self.order.insert(to - waiting, index);
+            }
+            _ => {
+                let track = match self.added.remove(source) {
+                    Some(track) => track,
+                    None => self.take(from - waiting),
+                };
+                let waiting = self.added.len();
+                if stays_added {
+                    self.added.insert(target, track);
+                } else {
+                    self.insert(self.position + 1 + target - waiting, track);
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn set_shuffle(&mut self, shuffled: bool, randomness: &mut impl Randomness) {
         self.shuffled = shuffled;
         let Some(&current) = self.order.get(self.position) else {
@@ -171,15 +227,44 @@ impl Queue {
 
     /// Makes a track current, leaving it after the previous one once shuffle is off.
     fn insert_next(&mut self, track: Track) {
-        let index = self.order[self.position] + 1;
+        self.insert(self.position + 1, track);
+        self.position += 1;
+    }
+
+    /// Puts a track at a place of the playing order. Shuffled, it goes after the current
+    /// one in the list the shuffle can be undone to.
+    fn insert(&mut self, place: usize, track: Track) {
+        let index = if self.shuffled {
+            self.order[self.position] + 1
+        } else {
+            place
+        };
         self.tracks.insert(index, track);
         for queued in &mut self.order {
             if *queued >= index {
                 *queued += 1;
             }
         }
-        self.position += 1;
-        self.order.insert(self.position, index);
+        self.order.insert(place, index);
+    }
+
+    fn take(&mut self, place: usize) -> Track {
+        let index = self.order.remove(place);
+        for queued in &mut self.order {
+            if *queued > index {
+                *queued -= 1;
+            }
+        }
+        self.tracks.remove(index)
+    }
+
+    /// Where a position stands among the tracks still to come.
+    fn coming_place(&self, position: usize) -> Result<usize, QueueError> {
+        let waiting = self.order.len() + self.added.len();
+        match position.checked_sub(self.position + 1) {
+            Some(place) if position < waiting => Ok(place),
+            _ => Err(QueueError::UnknownPosition),
+        }
     }
 
     fn at(&self, position: usize) -> Option<&Track> {

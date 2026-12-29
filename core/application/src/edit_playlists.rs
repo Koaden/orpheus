@@ -39,6 +39,31 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
         Ok(self.library.delete_playlist(playlist)?)
     }
 
+    pub fn rename(&mut self, playlist: &PlaylistId, name: &str) -> Result<(), EditPlaylistsError> {
+        if playlist.is_liked() {
+            return Err(PlaylistError::LikedSongsKeepTheirName.into());
+        }
+        let name = PlaylistName::new(name)?;
+        Ok(self.library.rename_playlist(playlist, &name)?)
+    }
+
+    pub fn set_shuffle(
+        &mut self,
+        playlist: &PlaylistId,
+        shuffled: bool,
+    ) -> Result<(), LibraryError> {
+        self.library.set_playlist_shuffle(playlist, shuffled)
+    }
+
+    pub fn move_track(
+        &mut self,
+        playlist: &PlaylistId,
+        track: &TrackId,
+        to: usize,
+    ) -> Result<(), LibraryError> {
+        self.library.move_in_playlist(playlist, track, to)
+    }
+
     /// Without a picture, the covers of the tracks show again.
     pub fn set_picture(
         &mut self,

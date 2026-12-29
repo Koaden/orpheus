@@ -21,8 +21,11 @@ mod error;
 pub enum Origin {
     /// The query of the results.
     Search(String),
-    /// None for the liked songs.
-    Playlist(Option<PlaylistName>),
+    /// Without a name for the liked songs.
+    Playlist {
+        id: PlaylistId,
+        name: Option<PlaylistName>,
+    },
     Downloads,
     /// The popular tracks of an artist, by name.
     Artist(String),
@@ -47,6 +50,8 @@ pub struct Session<C, R, P, N, L> {
     /// What the results answer.
     query: String,
     source: Option<Origin>,
+    /// The shuffle chosen on the player, for what has no choice of its own.
+    shuffle: bool,
     /// The tracks of the list last opened, which can be picked from too.
     opened: Vec<Track>,
     found_artists: Vec<Artist>,
@@ -77,6 +82,7 @@ where
             results: Vec::new(),
             query: String::new(),
             source: None,
+            shuffle: false,
             opened: Vec::new(),
             found_artists: Vec::new(),
             found_albums: Vec::new(),
@@ -119,7 +125,8 @@ where
     /// Plays one result, which the radio follows.
     pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
         let track = self.result(index)?;
-        self.play_queue.play(vec![track], 0, &mut self.play_track)?;
+        self.play_queue
+            .play(vec![track], Some(0), self.shuffle, &mut self.play_track)?;
         self.source = Some(self.searched());
         Ok(())
     }
@@ -130,7 +137,8 @@ where
             return Err(SessionError::UnknownResult);
         }
         let results = self.results.clone();
-        self.play_queue.play(results, index, &mut self.play_track)?;
+        self.play_queue
+            .play(results, Some(index), self.shuffle, &mut self.play_track)?;
         self.source = Some(self.searched());
         Ok(())
     }
@@ -157,19 +165,70 @@ where
         Ok(&self.opened)
     }
 
+    /// Plays a playlist, shuffled or not as it asks. Without a track chosen, it is
+    /// heard from its beginning.
     pub fn play_playlist(
         &mut self,
         playlist: &PlaylistId,
-        index: usize,
+        index: Option<usize>,
     ) -> Result<(), SessionError> {
         let tracks = self.playlists.tracks(playlist)?;
-        let name = self
+        let listed = self
             .playlists
             .all()?
             .into_iter()
-            .find(|listed| listed.id == *playlist)
-            .and_then(|listed| listed.name);
-        self.play_list(tracks, index, Origin::Playlist(name))
+            .find(|listed| listed.id == *playlist);
+        let shuffled = listed.as_ref().is_some_and(|listed| listed.shuffled);
+        let source = Origin::Playlist {
+            id: playlist.clone(),
+            name: listed.and_then(|listed| listed.name),
+        };
+        self.play_list(tracks, index, shuffled, source)
+    }
+
+    /// Applies at once when it is the playlist being heard.
+    pub fn set_playlist_shuffle(
+        &mut self,
+        playlist: &PlaylistId,
+        shuffled: bool,
+    ) -> Result<(), SessionError> {
+        self.playlists.set_shuffle(playlist, shuffled)?;
+        if matches!(&self.source, Some(Origin::Playlist { id, .. }) if id == playlist) {
+            self.play_queue.set_shuffle(shuffled, &self.play_track);
+        }
+        Ok(())
+    }
+
+    pub fn rename_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        name: &str,
+    ) -> Result<(), SessionError> {
+        self.playlists.rename(playlist, name)?;
+        if let Some(Origin::Playlist { id, name: heard }) = &mut self.source
+            && id == playlist
+        {
+            *heard = PlaylistName::new(name).ok();
+        }
+        Ok(())
+    }
+
+    pub fn move_in_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        track_id: &str,
+        to: usize,
+    ) -> Result<(), SessionError> {
+        let track = self.shown_track(track_id)?;
+        Ok(self.playlists.move_track(playlist, &track.id, to)?)
+    }
+
+    pub fn remove_from_queue(&mut self, position: usize) -> Result<(), PlayQueueError> {
+        self.play_queue.remove(position, &self.play_track)
+    }
+
+    pub fn move_in_queue(&mut self, from: usize, to: usize) -> Result<(), PlayQueueError> {
+        self.play_queue.move_track(from, to, &self.play_track)
     }
 
     pub fn open_artist(&mut self, id: &ArtistId) -> Result<&ArtistPage, CatalogError> {
@@ -191,13 +250,13 @@ where
     pub fn play_artist(&mut self, id: &ArtistId, index: usize) -> Result<(), SessionError> {
         let page = self.open_artist(id).map_err(PlayQueueError::from)?;
         let (tracks, name) = (page.tracks.clone(), page.artist.name.clone());
-        self.play_list(tracks, index, Origin::Artist(name))
+        self.play_list(tracks, Some(index), self.shuffle, Origin::Artist(name))
     }
 
     pub fn play_album(&mut self, id: &AlbumId, index: usize) -> Result<(), SessionError> {
         let page = self.open_album(id).map_err(PlayQueueError::from)?;
         let (tracks, title) = (page.tracks.clone(), page.album.title.clone());
-        self.play_list(tracks, index, Origin::Album(title))
+        self.play_list(tracks, Some(index), self.shuffle, Origin::Album(title))
     }
 
     pub fn follow_artist(&mut self, id: &ArtistId) -> Result<(), SessionError> {
@@ -219,7 +278,7 @@ where
 
     pub fn play_downloads(&mut self, index: usize) -> Result<(), SessionError> {
         let tracks = self.library.downloads()?;
-        self.play_list(tracks, index, Origin::Downloads)
+        self.play_list(tracks, Some(index), self.shuffle, Origin::Downloads)
     }
 
     /// To call once a track was downloaded or removed: it is played from elsewhere.
@@ -293,6 +352,7 @@ where
     }
 
     pub fn set_shuffle(&mut self, shuffled: bool) {
+        self.shuffle = shuffled;
         self.play_queue.set_shuffle(shuffled, &self.play_track);
     }
 
@@ -327,7 +387,8 @@ where
             .into_iter()
             .find(|track| track.id.to_string() == track_id)
             .ok_or(SessionError::UnknownTrack)?;
-        self.play_queue.play(vec![track], 0, &mut self.play_track)?;
+        self.play_queue
+            .play(vec![track], Some(0), self.shuffle, &mut self.play_track)?;
         self.source = None;
         Ok(())
     }
@@ -335,13 +396,15 @@ where
     fn play_list(
         &mut self,
         tracks: Vec<Track>,
-        index: usize,
+        index: Option<usize>,
+        shuffled: bool,
         source: Origin,
     ) -> Result<(), SessionError> {
-        if index >= tracks.len() {
+        if index.unwrap_or(0) >= tracks.len() {
             return Err(SessionError::UnknownTrack);
         }
-        self.play_queue.play(tracks, index, &mut self.play_track)?;
+        self.play_queue
+            .play(tracks, index, shuffled, &mut self.play_track)?;
         self.source = Some(source);
         Ok(())
     }

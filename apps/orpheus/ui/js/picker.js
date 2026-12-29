@@ -1,4 +1,4 @@
-/** The sheet that says which playlists hold a track, and makes new ones. */
+/** The sheet that says which playlists hold a track, and makes or renames them. */
 import { element } from "./dom.js";
 import { icon } from "./icons.js";
 import { artOf, change, nameOf, sizeOf } from "./playlists.js";
@@ -7,8 +7,10 @@ import { text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
 
-/** Null when the sheet only makes a playlist. */
+/** Null when the sheet only names a playlist. */
 let track = null;
+/** The playlist being renamed. */
+let renamed = null;
 
 function row(playlist) {
   const item = document.createElement("li");
@@ -49,20 +51,39 @@ function showForm(shown) {
   if (shown) element("new-playlist-name").focus();
 }
 
-/** Without a track, asks for the name of a new playlist. */
-export async function openPicker(chosen = null) {
-  track = chosen;
-  element("picker-title").textContent = text(track ? "playlist.addTo" : "playlist.new");
+function open(title, submit) {
+  element("picker-title").textContent = text(title);
+  element("new-playlist-submit").textContent = text(submit);
   element("picker-list").replaceChildren();
   element("picker").showModal();
   showForm(!track);
+}
+
+/** Without a track, asks for the name of a new playlist. */
+export async function openPicker(chosen = null) {
+  track = chosen;
+  renamed = null;
+  open(track ? "playlist.addTo" : "playlist.new", "playlist.create");
   await fill();
+}
+
+export function openRenaming(playlist) {
+  track = null;
+  renamed = playlist;
+  open("playlist.rename", "playlist.save");
+  element("new-playlist-name").value = playlist.name;
+  element("new-playlist-name").select();
 }
 
 async function create(event) {
   event.preventDefault();
   const name = element("new-playlist-name").value;
   if (!name.trim()) return;
+  if (renamed) {
+    const { failed } = await change("rename_playlist", { id: renamed.id, name });
+    if (!failed) element("picker").close();
+    return;
+  }
   const { answer: id, failed } = await change("create_playlist", { name });
   if (failed) return;
   if (!track) return element("picker").close();
