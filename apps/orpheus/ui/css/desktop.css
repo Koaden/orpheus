@@ -341,9 +341,25 @@
     background: var(--color-surface-raised);
   }
 
+  /* The background reaches past the row: as far from the cover on its side as above it. */
+  #queue li {
+    margin-inline: calc(var(--space-2) * -1);
+    padding: 0 var(--space-2);
+  }
+
+  #queue .track {
+    height: calc(var(--space-6) + var(--space-5));
+    row-gap: calc(var(--space-1) / 2);
+  }
+
+  #queue .cover {
+    width: calc(var(--space-6) + var(--space-2));
+    height: calc(var(--space-6) + var(--space-2));
+  }
+
   #queue .row-remove {
     position: absolute;
-    inset: 0 var(--space-6) 0 auto;
+    inset: 0 calc(var(--space-6) + var(--space-2)) 0 auto;
     width: calc(var(--space-6) * 2);
     padding-left: var(--space-5);
     border-radius: var(--radius-md);
