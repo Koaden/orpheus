@@ -19,6 +19,7 @@ export function coverImage(url) {
 function prepare(picture) {
   picture.crossOrigin = "anonymous";
   picture.referrerPolicy = "no-referrer";
+  picture.onerror = () => picture.removeAttribute("src");
 }
 
 export function showCover(picture, url) {
@@ -32,7 +33,8 @@ export function showLargeCover(picture, url) {
   picture.dataset.cover = url ?? "";
   prepare(picture);
   const fallBack = () => {
-    picture.onload = picture.onerror = null;
+    picture.onload = null;
+    picture.onerror = () => picture.removeAttribute("src");
     showCover(picture, url);
   };
   picture.onerror = fallBack;

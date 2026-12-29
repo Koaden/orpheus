@@ -4,7 +4,7 @@ use orpheus_domain::{
     AudioPlayer, CatalogError, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog,
 };
 
-use crate::play_track::{PlayTrack, Progress};
+use crate::play_track::{PlayTrack, PlayTrackError, Progress};
 use radio_loader::RadioLoader;
 
 pub use error::PlayQueueError;
@@ -85,6 +85,9 @@ where
         let (Some(from), Some(current)) = (track.cued_at(), self.queue.current()) else {
             return Ok(track.toggle_pause()?);
         };
+        if !track.can_play(current) {
+            return Err(PlayTrackError::Offline.into());
+        }
         track.start_from(current, from)?;
         self.prepare_next(track);
         Ok(())
@@ -117,7 +120,7 @@ where
         R: StreamResolver + Send + Sync + 'static,
         P: AudioPlayer,
     {
-        if self.queue.needs_radio() {
+        if self.needs_radio(track) {
             self.request_radio();
             self.receive_radio()?;
         }
@@ -137,7 +140,12 @@ where
         R: StreamResolver + Send + Sync + 'static,
         P: AudioPlayer,
     {
-        self.queue.previous();
+        while self
+            .queue
+            .previous()
+            .is_some_and(|back| !track.can_play(back))
+            && self.queue.position() > 0
+        {}
         track.forgive_failures();
         self.start_current(track)
     }
@@ -238,7 +246,7 @@ where
         P: AudioPlayer,
     {
         track.silence();
-        if self.queue.needs_radio() {
+        if self.needs_radio(track) {
             self.request_radio();
             self.receive_radio().inspect_err(|_| track.halt())?;
         }
@@ -255,13 +263,46 @@ where
         R: StreamResolver + Send + Sync + 'static,
         P: AudioPlayer,
     {
+        self.skip_unplayable(track);
         let Some(current) = self.queue.current() else {
             track.silence();
             return Ok(());
         };
+        // Kept in sight, to be played once back online.
+        if !track.can_play(current) {
+            track.cue(current, Duration::ZERO);
+            return Err(PlayTrackError::Offline.into());
+        }
         track.start(current)?;
         self.prepare_next(track);
         Ok(())
+    }
+
+    /// Moves on to the first track that can be heard. Stays put when none can.
+    fn skip_unplayable<R, P>(&mut self, track: &PlayTrack<R, P>)
+    where
+        R: StreamResolver + Send + Sync + 'static,
+        P: AudioPlayer,
+    {
+        let position = self.queue.position();
+        let wraps = self.queue.repeat() == Repeat::All;
+        let reachable = self
+            .queue
+            .tracks()
+            .enumerate()
+            .any(|(at, queued)| (wraps || at >= position) && track.can_play(queued));
+        while reachable && self.queue.current().is_some_and(|at| !track.can_play(at)) {
+            self.queue.skip();
+        }
+    }
+
+    /// There is none to be had offline.
+    fn needs_radio<R, P>(&self, track: &PlayTrack<R, P>) -> bool
+    where
+        R: StreamResolver + Send + Sync + 'static,
+        P: AudioPlayer,
+    {
+        !track.offline() && self.queue.needs_radio()
     }
 
     /// Slow work started ahead of time: the radio and the next stream.
@@ -270,7 +311,7 @@ where
         R: StreamResolver + Send + Sync + 'static,
         P: AudioPlayer,
     {
-        if self.queue.needs_radio() {
+        if self.needs_radio(track) {
             self.request_radio();
         }
         self.preload_upcoming(track);
@@ -281,7 +322,8 @@ where
         R: StreamResolver + Send + Sync + 'static,
         P: AudioPlayer,
     {
-        if let Some(upcoming) = self.queue.upcoming() {
+        let upcoming = self.queue.upcoming();
+        if let Some(upcoming) = upcoming.filter(|next| track.can_play(next)) {
             track.preload_one(upcoming);
         }
     }

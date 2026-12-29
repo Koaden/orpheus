@@ -1,8 +1,11 @@
+use std::collections::HashSet;
+
 use orpheus_domain::{
     Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, AudioPlayer, CatalogError,
     CollectionLibrary, Discography, DownloadLibrary, HistoryError, LibraryError, ListeningHistory,
     PlaylistId, PlaylistLibrary, PlaylistName, Queue, Randomness, Repeat, ResumeMemory,
     StreamResolver, Track, TrackCatalog, TrackId, Volume, VolumeControl, VolumeMemory,
+    is_on_device,
 };
 
 use crate::edit_collection::EditCollection;
@@ -59,6 +62,8 @@ pub struct Session<C, R, P, N, L> {
     shuffle: bool,
     /// The tracks of the list last opened, which can be picked from too.
     opened: Vec<Track>,
+    /// Asked to be downloaded and not there yet.
+    arriving: HashSet<TrackId>,
     found_artists: Vec<Artist>,
     found_albums: Vec<Album>,
     /// The pages last opened, kept so that playing from one does not load it again.
@@ -95,6 +100,7 @@ where
             source: None,
             shuffle: false,
             opened: Vec::new(),
+            arriving: HashSet::new(),
             found_artists: Vec::new(),
             found_albums: Vec::new(),
             artist_page: None,
@@ -299,18 +305,46 @@ where
         self.play_list(tracks, Some(index), self.shuffle, Origin::Downloads)
     }
 
-    /// To call once a track was downloaded or removed: it is played from elsewhere.
-    pub fn forget_stream(&self, track: &TrackId) {
-        self.play_track.forget_stream(track);
+    /// To call when the network comes or goes: offline, only what is on the device plays.
+    pub fn set_online(&mut self, online: bool) -> Result<(), LibraryError> {
+        let on_device = if online {
+            None
+        } else {
+            let kept = self.library.downloads()?;
+            Some(kept.into_iter().map(|track| track.id).collect())
+        };
+        self.play_track.limit_to(on_device);
+        Ok(())
     }
 
+    /// To call once a track was downloaded or removed: it is played from elsewhere.
+    pub fn download_moved(&mut self, track: &TrackId) {
+        self.arriving.remove(track);
+        self.play_track.forget_stream(track);
+        if self.play_track.offline() {
+            // A library that cannot be read leaves what was known.
+            let _ = self.set_online(false);
+        }
+    }
+
+    /// Returns the track to download, for a playlist on the device to stay so.
     pub fn add_to_playlist(
         &mut self,
         playlist: &PlaylistId,
         track_id: &str,
-    ) -> Result<(), SessionError> {
+    ) -> Result<Option<Track>, SessionError> {
         let track = self.shown_track(track_id)?;
-        Ok(self.playlists.add(playlist, &track)?)
+        let downloads = self.library.downloads()?;
+        let downloaded: HashSet<&TrackId> = downloads.iter().map(|kept| &kept.id).collect();
+        let stays = is_on_device(&self.playlists.tracks(playlist)?, |id| {
+            downloaded.contains(id) || self.arriving.contains(id)
+        });
+        self.playlists.add(playlist, &track)?;
+        if !stays || downloaded.contains(&track.id) {
+            return Ok(None);
+        }
+        self.arriving.insert(track.id.clone());
+        Ok(Some(track))
     }
 
     pub fn remove_from_playlist(
@@ -323,7 +357,7 @@ where
     }
 
     /// What the quick add button does.
-    pub fn like(&mut self, track_id: &str) -> Result<(), SessionError> {
+    pub fn like(&mut self, track_id: &str) -> Result<Option<Track>, SessionError> {
         self.add_to_playlist(&PlaylistId::liked(), track_id)
     }
 

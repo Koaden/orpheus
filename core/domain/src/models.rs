@@ -14,7 +14,9 @@ pub use album::{Album, AlbumId, AlbumPage};
 pub use artist::{Artist, ArtistId, ArtistPage};
 pub use failure_streak::{AfterFailure, FailureStreak};
 pub use listen::Listen;
-pub use playlist::{Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture};
+pub use playlist::{
+    Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
+};
 pub use queue::{Queue, Repeat};
 pub use resume_point::ResumePoint;
 pub use search_results::SearchResults;

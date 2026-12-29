@@ -11,7 +11,7 @@ pub use errors::{
 pub use models::{
     AfterFailure, Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, Credit, FailureStreak,
     Listen, Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, Queue, Repeat,
-    ResumePoint, SearchResults, Source, StreamUrl, Track, TrackId, Volume,
+    ResumePoint, SearchResults, Source, StreamUrl, Track, TrackId, Volume, is_on_device,
 };
 pub use ports::{
     AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, PlayerStatus,

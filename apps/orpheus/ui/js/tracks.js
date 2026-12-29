@@ -125,6 +125,8 @@ export function recentCard(track) {
   title.textContent = track.title;
   artist.append(...artistNames(track));
   names.append(title, artist);
+  play.dataset.kept = track.id;
+  play.classList.toggle("kept", isKept(track.id));
   play.append(coverImage(track.cover), names);
   play.addEventListener("click", () => start("play_recent", { track: track.id }, track));
   row.append(play);

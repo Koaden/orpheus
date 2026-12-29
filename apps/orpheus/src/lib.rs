@@ -22,6 +22,7 @@ pub fn run() {
             commands::seek,
             #[cfg(not(target_os = "android"))]
             commands::set_volume,
+            commands::set_online,
             commands::set_shuffle,
             commands::set_repeat,
             commands::playlists,
