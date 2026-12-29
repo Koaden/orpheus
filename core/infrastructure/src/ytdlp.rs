@@ -148,6 +148,14 @@ impl<B: YtDlpBridge> TrackFiles for DownloadFolder<B> {
         }
     }
 
+    fn size(&self, file: &Path) -> Result<u64, DownloadError> {
+        match fs::metadata(file) {
+            Ok(metadata) => Ok(metadata.len()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(0),
+            Err(error) => Err(DownloadError(error.to_string())),
+        }
+    }
+
     fn delete(&self, file: &Path) -> Result<(), DownloadError> {
         match fs::remove_file(file) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => {

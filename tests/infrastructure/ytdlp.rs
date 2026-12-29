@@ -1,9 +1,10 @@
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use orpheus_domain::{
-    CatalogError, Credit, Discography, LyricsError, LyricsSource, ResolveError, Source, StreamNeed,
-    StreamResolver, SyncedLyrics, Track,
+    CatalogError, Credit, Discography, DownloadError, LyricsError, LyricsSource, ResolveError,
+    Source, StreamNeed, StreamResolver, SyncedLyrics, Track, TrackFiles,
 };
 use orpheus_infrastructure::{
     LrclibLyricsSource, YouTubeLyricsSource, YtDlp, YtDlpBridge, parse_album, parse_search,
@@ -31,6 +32,15 @@ impl YtDlpBridge for &FixedBridge {
         self.asked.borrow_mut().push(request.clone());
         self.answer.clone()
     }
+}
+
+#[test]
+fn a_file_already_gone_weighs_nothing() -> Result<(), DownloadError> {
+    let bridge = FixedBridge::answering(Ok(json!({})));
+    let folder = YtDlp::with_bridge(&bridge).downloading_into(PathBuf::from("nowhere"));
+
+    assert_eq!(0, folder.size(Path::new("nowhere/gone.webm"))?);
+    Ok(())
 }
 
 #[test]

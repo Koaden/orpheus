@@ -578,15 +578,9 @@ fn keep<R: Runtime>(
     mut downloads: Downloads,
     tracks: &[Track],
 ) -> Result<(), Failure> {
-    for track in tracks {
-        downloads.download(track).map_err(Failure::of)?;
-        show_moved(app, track);
-    }
-    // After all of them, so that none waits for the lyrics of another.
-    for track in tracks {
-        downloads.keep_lyrics(track);
-    }
-    Ok(())
+    downloads
+        .download(tracks, |track| show_moved(app, track))
+        .map_err(Failure::of)
 }
 
 /// Adding to a playlist does not wait for the download it brings.
