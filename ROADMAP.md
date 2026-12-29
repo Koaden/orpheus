@@ -9,7 +9,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 | M3 | Front-end foundations | done |
 | M4 | Library | done |
 | M5 | Lyrics | done |
-| M6 | Languages | planned |
+| M6 | Settings | planned |
 | M7 | Sync between devices | later |
 | M8 | Statistics | later |
 | M9 | Playlist import | later |
@@ -70,10 +70,13 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 - [x] Lyrics of the current track
 - [x] Synchronised lyrics when available
 
-## M6: Languages
+## M6: Settings
 
-- [ ] Language choice: English and French
-- [ ] French translation
+- [x] Settings page
+- [x] Language choice: English and French
+- [x] French translation
+- [x] Storage: space used by downloads, remove them all
+- [x] About: version, license, source code
 
 ## M7: Sync between devices
 
