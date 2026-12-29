@@ -2,6 +2,7 @@ mod album;
 mod errors;
 mod failure_streak;
 mod listen;
+mod lyrics;
 mod playlist;
 mod queue;
 mod resume_point;

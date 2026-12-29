@@ -1,6 +1,6 @@
 use orpheus_domain::{
-    CatalogError, DownloadError, HistoryError, LibraryError, PlayerError, PlaylistError,
-    QueueError, ResolveError,
+    CatalogError, DownloadError, HistoryError, LibraryError, LyricsError, PlayerError,
+    PlaylistError, QueueError, ResolveError,
 };
 
 #[test]
@@ -24,6 +24,10 @@ fn says_which_part_failed() {
         DownloadError(cause()).to_string()
     );
     assert_eq!("library failed: offline", LibraryError(cause()).to_string());
+    assert_eq!(
+        "lyrics lookup failed: offline",
+        LyricsError(cause()).to_string()
+    );
     assert_eq!(
         "listening history failed: offline",
         HistoryError(cause()).to_string()
