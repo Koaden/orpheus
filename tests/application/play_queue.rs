@@ -5,7 +5,7 @@ use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{CatalogError, Repeat, Track, TrackCatalog};
 use orpheus_tests::{AlwaysFirst, track};
 
-use crate::fakes::{MemoryHistory, RecordingPlayer, UrlFromId, searched, with_radio};
+use crate::fakes::{MemoryLibrary, RecordingPlayer, UrlFromId, searched, with_radio};
 
 #[test]
 fn chains_the_radio_after_a_single_track() -> Result<(), SessionError> {
@@ -164,7 +164,7 @@ fn reports_a_radio_that_cannot_be_loaded_and_asks_for_it_again() -> Result<(), S
         UrlFromId,
         player.clone(),
         AlwaysFirst,
-        MemoryHistory::default(),
+        MemoryLibrary::default(),
     );
     session.search("query").map_err(PlayQueueError::from)?;
     session.play(0)?;

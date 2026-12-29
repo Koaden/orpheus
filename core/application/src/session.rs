@@ -1,6 +1,6 @@
 use orpheus_domain::{
     AudioPlayer, CatalogError, HistoryError, ListeningHistory, Queue, Randomness, Repeat,
-    StreamResolver, Track, TrackCatalog,
+    StreamResolver, Track, TrackCatalog, Volume, VolumeControl, VolumeMemory,
 };
 
 use crate::log_listens::LogListens;
@@ -14,11 +14,13 @@ mod error;
 
 /// What a listener does in any interface: it keeps the results of the last search and
 /// ties the use cases together.
-pub struct Session<C, R, P, N, H> {
+pub struct Session<C, R, P, N, L> {
     pub play_track: PlayTrack<R, P>,
     play_queue: PlayQueue<C, N>,
     search_tracks: SearchTracks<C>,
-    log_listens: LogListens<H>,
+    log_listens: LogListens<L>,
+    /// What is kept between launches.
+    library: L,
     /// The last search, which results are picked from by position.
     results: Vec<Track>,
     /// What the results answer.
@@ -27,20 +29,21 @@ pub struct Session<C, R, P, N, H> {
     source: Option<String>,
 }
 
-impl<C, R, P, N, H> Session<C, R, P, N, H>
+impl<C, R, P, N, L> Session<C, R, P, N, L>
 where
     C: TrackCatalog + Clone + Send + 'static,
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
     N: Randomness,
-    H: ListeningHistory,
+    L: ListeningHistory + Clone,
 {
-    pub fn new(catalog: C, resolver: R, player: P, randomness: N, history: H) -> Self {
+    pub fn new(catalog: C, resolver: R, player: P, randomness: N, library: L) -> Self {
         Self {
             play_track: PlayTrack::new(resolver, player),
             play_queue: PlayQueue::new(catalog.clone(), randomness),
             search_tracks: SearchTracks::new(catalog),
-            log_listens: LogListens::new(history),
+            log_listens: LogListens::new(library.clone()),
+            library,
             results: Vec::new(),
             query: String::new(),
             source: None,
@@ -155,5 +158,25 @@ where
             .get(index)
             .cloned()
             .ok_or(SessionError::UnknownResult)
+    }
+}
+
+/// Where the player has a volume of its own.
+impl<C, R, P: VolumeControl, N, L: VolumeMemory> Session<C, R, P, N, L>
+where
+    R: StreamResolver + Send + Sync + 'static,
+    P: AudioPlayer,
+{
+    /// To call once at launch.
+    pub fn restore_volume(&mut self) -> Result<(), SessionError> {
+        if let Some(volume) = self.library.remembered_volume()? {
+            self.play_track.set_volume(volume)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_volume(&mut self, volume: Volume) -> Result<(), SessionError> {
+        self.play_track.set_volume(volume)?;
+        Ok(self.library.remember_volume(volume)?)
     }
 }

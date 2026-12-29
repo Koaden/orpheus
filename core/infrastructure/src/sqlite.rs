@@ -2,10 +2,13 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use orpheus_domain::{HistoryError, Listen, ListeningHistory, Source, Track};
-use rusqlite::Connection;
+use orpheus_domain::{
+    HistoryError, LibraryError, Listen, ListeningHistory, Source, Track, Volume, VolumeMemory,
+};
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::ytdlp::video_cover;
@@ -29,6 +32,7 @@ const SCHEMA: &str = "
         at INTEGER NOT NULL,
         payload TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
     PRAGMA user_version = 1;
     COMMIT;
 ";
@@ -88,11 +92,13 @@ impl From<Listened> for Track {
     }
 }
 
-pub struct SqliteListeningHistory {
-    database: Connection,
+/// Everything kept between launches. Clones share the one connection.
+#[derive(Clone)]
+pub struct SqliteLibrary {
+    database: Arc<Mutex<Connection>>,
 }
 
-impl SqliteListeningHistory {
+impl SqliteLibrary {
     /// Opens or creates the database, and records the listen a killed app left behind.
     pub fn open(path: &Path) -> Result<Self, HistoryError> {
         if let Some(folder) = path.parent() {
@@ -100,15 +106,23 @@ impl SqliteListeningHistory {
         }
         let database = Connection::open(path).map_err(failed)?;
         database.execute_batch(SCHEMA).map_err(failed)?;
-        let mut history = Self { database };
-        history.append_held(None)?;
-        Ok(history)
+        let mut library = Self {
+            database: Arc::new(Mutex::new(database)),
+        };
+        library.append_held(None)?;
+        Ok(library)
+    }
+
+    /// A panic elsewhere leaves no transaction half done, so the connection stays usable.
+    fn database(&self) -> MutexGuard<'_, Connection> {
+        self.database.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Moves the held listen to the log, after replacing it if told to.
     fn append_held(&mut self, listen: Option<&Listen>) -> Result<(), HistoryError> {
         let payload = listen.map(payload).transpose()?;
-        let transaction = self.database.transaction().map_err(failed)?;
+        let mut database = self.database();
+        let transaction = database.transaction().map_err(failed)?;
         if let Some(payload) = payload {
             transaction.execute(HOLD, [payload]).map_err(failed)?;
         }
@@ -120,20 +134,21 @@ impl SqliteListeningHistory {
     }
 }
 
-impl ListeningHistory for SqliteListeningHistory {
+impl ListeningHistory for SqliteLibrary {
     fn record(&mut self, listen: &Listen) -> Result<(), HistoryError> {
         self.append_held(Some(listen))
     }
 
     fn hold(&mut self, listen: &Listen) -> Result<(), HistoryError> {
-        self.database
+        self.database()
             .execute(HOLD, [payload(listen)?])
             .map_err(failed)?;
         Ok(())
     }
 
     fn recent_tracks(&self, limit: usize) -> Result<Vec<Track>, HistoryError> {
-        let mut statement = self.database.prepare(RECENT).map_err(failed)?;
+        let database = self.database();
+        let mut statement = database.prepare(RECENT).map_err(failed)?;
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let payloads = statement
             .query_map([limit], |row| row.get::<_, String>(0))
@@ -148,10 +163,39 @@ impl ListeningHistory for SqliteListeningHistory {
     }
 }
 
+impl VolumeMemory for SqliteLibrary {
+    fn remembered_volume(&self) -> Result<Option<Volume>, LibraryError> {
+        let percent = self
+            .database()
+            .query_row(
+                "SELECT value FROM settings WHERE name = 'volume'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(unkept)?;
+        Ok(percent.and_then(|value| value.parse().ok().map(Volume::new)))
+    }
+
+    fn remember_volume(&mut self, volume: Volume) -> Result<(), LibraryError> {
+        self.database()
+            .execute(
+                "INSERT OR REPLACE INTO settings VALUES ('volume', ?1)",
+                [volume.percent().to_string()],
+            )
+            .map_err(unkept)?;
+        Ok(())
+    }
+}
+
 fn payload(listen: &Listen) -> Result<String, HistoryError> {
     serde_json::to_string(&Listened::from(listen)).map_err(failed)
 }
 
 fn failed(error: impl std::fmt::Display) -> HistoryError {
     HistoryError(error.to_string())
+}
+
+fn unkept(error: impl std::fmt::Display) -> LibraryError {
+    LibraryError(error.to_string())
 }

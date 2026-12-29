@@ -4,10 +4,10 @@ use orpheus_application::LogListens;
 use orpheus_domain::{HistoryError, Track};
 use orpheus_tests::track;
 
-use crate::fakes::MemoryHistory;
+use crate::fakes::MemoryLibrary;
 
 fn observe(
-    log: &mut LogListens<MemoryHistory>,
+    log: &mut LogListens<MemoryLibrary>,
     play: u64,
     track: &Track,
     second: u64,
@@ -17,7 +17,7 @@ fn observe(
 
 #[test]
 fn records_a_listen_once_the_next_play_starts() -> Result<(), HistoryError> {
-    let history = MemoryHistory::default();
+    let history = MemoryLibrary::default();
     let mut log = LogListens::new(history.clone());
 
     observe(&mut log, 1, &track("a"), 3)?;
@@ -30,7 +30,7 @@ fn records_a_listen_once_the_next_play_starts() -> Result<(), HistoryError> {
 
 #[test]
 fn records_a_replayed_track_twice() -> Result<(), HistoryError> {
-    let history = MemoryHistory::default();
+    let history = MemoryLibrary::default();
     let mut log = LogListens::new(history.clone());
 
     observe(&mut log, 1, &track("a"), 3)?;
@@ -43,7 +43,7 @@ fn records_a_replayed_track_twice() -> Result<(), HistoryError> {
 
 #[test]
 fn records_nothing_for_a_track_never_heard() -> Result<(), HistoryError> {
-    let history = MemoryHistory::default();
+    let history = MemoryLibrary::default();
     let mut log = LogListens::new(history.clone());
 
     observe(&mut log, 1, &track("a"), 0)?;
@@ -55,7 +55,7 @@ fn records_nothing_for_a_track_never_heard() -> Result<(), HistoryError> {
 
 #[test]
 fn holds_the_listen_under_way_as_soon_as_it_pauses() -> Result<(), HistoryError> {
-    let history = MemoryHistory::default();
+    let history = MemoryLibrary::default();
     let mut log = LogListens::new(history.clone());
 
     observe(&mut log, 1, &track("a"), 3)?;
@@ -68,7 +68,7 @@ fn holds_the_listen_under_way_as_soon_as_it_pauses() -> Result<(), HistoryError>
 
 #[test]
 fn holds_the_listen_under_way_every_ten_seconds() -> Result<(), HistoryError> {
-    let history = MemoryHistory::default();
+    let history = MemoryLibrary::default();
     let mut log = LogListens::new(history.clone());
 
     for second in 1..=12 {
@@ -81,7 +81,7 @@ fn holds_the_listen_under_way_every_ten_seconds() -> Result<(), HistoryError> {
 
 #[test]
 fn counts_the_track_under_way_among_the_recent_ones() -> Result<(), HistoryError> {
-    let mut log = LogListens::new(MemoryHistory::default());
+    let mut log = LogListens::new(MemoryLibrary::default());
     observe(&mut log, 1, &track("a"), 3)?;
     observe(&mut log, 2, &track("b"), 0)?;
 

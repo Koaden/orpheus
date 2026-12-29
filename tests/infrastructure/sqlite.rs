@@ -2,8 +2,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 use std::{env, fs, process};
 
-use orpheus_domain::{HistoryError, Listen, ListeningHistory};
-use orpheus_infrastructure::SqliteListeningHistory;
+use orpheus_domain::{HistoryError, LibraryError, Listen, ListeningHistory, Volume, VolumeMemory};
+use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::track;
 
 fn database(name: &str) -> PathBuf {
@@ -21,13 +21,13 @@ fn listen(video_id: &str) -> Listen {
 #[test]
 fn keeps_the_recent_tracks_once_each_between_launches() -> Result<(), HistoryError> {
     let path = database("recent");
-    let mut history = SqliteListeningHistory::open(&path)?;
+    let mut history = SqliteLibrary::open(&path)?;
     for video_id in ["a", "b", "c", "a"] {
         history.record(&listen(video_id))?;
     }
     drop(history);
 
-    let history = SqliteListeningHistory::open(&path)?;
+    let history = SqliteLibrary::open(&path)?;
 
     assert_eq!(vec![track("a"), track("c")], history.recent_tracks(2)?);
     Ok(())
@@ -36,13 +36,25 @@ fn keeps_the_recent_tracks_once_each_between_launches() -> Result<(), HistoryErr
 #[test]
 fn records_on_opening_the_listen_a_killed_app_held() -> Result<(), HistoryError> {
     let path = database("held");
-    let mut history = SqliteListeningHistory::open(&path)?;
+    let mut history = SqliteLibrary::open(&path)?;
     history.hold(&listen("a"))?;
     assert!(history.recent_tracks(5)?.is_empty());
     drop(history);
 
-    let history = SqliteListeningHistory::open(&path)?;
+    let history = SqliteLibrary::open(&path)?;
 
     assert_eq!(vec![track("a")], history.recent_tracks(5)?);
+    Ok(())
+}
+
+#[test]
+fn keeps_the_chosen_volume_between_launches() -> Result<(), LibraryError> {
+    let path = database("volume");
+    let open = || SqliteLibrary::open(&path).map_err(|error| LibraryError(error.0));
+    assert_eq!(None, open()?.remembered_volume()?);
+
+    open()?.remember_volume(Volume::new(40))?;
+
+    assert_eq!(Some(Volume::new(40)), open()?.remembered_volume()?);
     Ok(())
 }

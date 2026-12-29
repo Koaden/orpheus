@@ -6,9 +6,7 @@ use std::time::Duration;
 
 use orpheus_application::Session as ApplicationSession;
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
-use orpheus_infrastructure::{
-    SqliteListeningHistory, SystemRandomness, YtDlp, YtDlpBridge, read_answer,
-};
+use orpheus_infrastructure::{SqliteLibrary, SystemRandomness, YtDlp, YtDlpBridge, read_answer};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -24,7 +22,7 @@ pub type Session = ApplicationSession<
     YtDlp<Native>,
     ExoAudioPlayer,
     SystemRandomness,
-    SqliteListeningHistory,
+    SqliteLibrary,
 >;
 
 /// The buttons of the phone set the volume: the app has none of its own.

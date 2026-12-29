@@ -1,7 +1,8 @@
-use orpheus_domain::HistoryError;
+use orpheus_domain::{HistoryError, LibraryError};
 use thiserror::Error;
 
 use crate::play_queue::PlayQueueError;
+use crate::play_track::PlayTrackError;
 
 #[derive(Debug, Error)]
 pub enum SessionError {
@@ -11,6 +12,10 @@ pub enum SessionError {
     UnknownTrack,
     #[error(transparent)]
     History(#[from] HistoryError),
+    #[error(transparent)]
+    Library(#[from] LibraryError),
+    #[error(transparent)]
+    PlayTrack(#[from] PlayTrackError),
     #[error(transparent)]
     PlayQueue(#[from] PlayQueueError),
 }

@@ -19,6 +19,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `VolumeControl` | volume of a player that has its own | mpv (on Android the phone sets it) |
 | `Randomness` | shuffle | fastrand |
 | `ListeningHistory` | keep what was listened to | SQLite |
+| `VolumeMemory` | keep the chosen volume | SQLite |
 
 Later milestones add their own ports (library storage, downloads, sync transport) when they start.
 

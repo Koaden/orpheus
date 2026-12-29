@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
-    AudioPlayer, CatalogError, HistoryError, Listen, ListeningHistory, PlayerError, PlayerStatus,
-    ResolveError, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, Volume,
-    VolumeControl,
+    AudioPlayer, CatalogError, HistoryError, LibraryError, Listen, ListeningHistory, PlayerError,
+    PlayerStatus, ResolveError, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, Volume,
+    VolumeControl, VolumeMemory,
 };
 use orpheus_tests::AlwaysFirst;
 
@@ -26,7 +26,7 @@ impl TrackCatalog for FixedCatalog {
     }
 }
 
-pub type Listener = Session<FixedCatalog, UrlFromId, RecordingPlayer, AlwaysFirst, MemoryHistory>;
+pub type Listener = Session<FixedCatalog, UrlFromId, RecordingPlayer, AlwaysFirst, MemoryLibrary>;
 
 /// A session whose search has found these tracks, with an empty radio.
 pub fn searched(found: Vec<Track>, player: &RecordingPlayer) -> Result<Listener, SessionError> {
@@ -39,7 +39,7 @@ pub fn with_radio(
     player: &RecordingPlayer,
 ) -> Result<Listener, SessionError> {
     let catalog = FixedCatalog { found, radio };
-    let history = MemoryHistory::default();
+    let history = MemoryLibrary::default();
     let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, history);
     session.search("query").map_err(PlayQueueError::from)?;
     Ok(session)
@@ -140,12 +140,13 @@ impl VolumeControl for RecordingPlayer {
 }
 
 #[derive(Clone, Default)]
-pub struct MemoryHistory {
+pub struct MemoryLibrary {
+    pub volume: Rc<RefCell<Option<Volume>>>,
     listens: Rc<RefCell<Vec<Listen>>>,
     held: Rc<RefCell<Option<Listen>>>,
 }
 
-impl MemoryHistory {
+impl MemoryLibrary {
     /// The track and the seconds heard of each listen, oldest first.
     pub fn recorded(&self) -> Vec<(String, u64)> {
         let listens = self.listens.borrow();
@@ -162,7 +163,7 @@ impl MemoryHistory {
     }
 }
 
-impl ListeningHistory for MemoryHistory {
+impl ListeningHistory for MemoryLibrary {
     fn record(&mut self, listen: &Listen) -> Result<(), HistoryError> {
         self.held.take();
         self.listens.borrow_mut().push(listen.clone());
@@ -183,5 +184,16 @@ impl ListeningHistory for MemoryHistory {
         }
         recent.truncate(limit);
         Ok(recent)
+    }
+}
+
+impl VolumeMemory for MemoryLibrary {
+    fn remembered_volume(&self) -> Result<Option<Volume>, LibraryError> {
+        Ok(*self.volume.borrow())
+    }
+
+    fn remember_volume(&mut self, volume: Volume) -> Result<(), LibraryError> {
+        self.volume.replace(Some(volume));
+        Ok(())
     }
 }
