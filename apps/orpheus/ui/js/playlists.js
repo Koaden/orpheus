@@ -2,7 +2,7 @@
 import { coverImage } from "./cover.js";
 import { icon } from "./icons.js";
 import { run, sayError } from "./session.js";
-import { text } from "./texts.js";
+import { language, text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
 
@@ -35,7 +35,8 @@ export function nameOf(playlist) {
 }
 
 export function sizeOf(count) {
-  return text(count === 1 ? "playlist.song" : "playlist.songs", { count });
+  const one = new Intl.PluralRules(language).select(count) === "one";
+  return text(one ? "playlist.song" : "playlist.songs", { count });
 }
 
 export function lengthOf(seconds) {

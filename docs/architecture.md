@@ -113,7 +113,7 @@ flowchart TD
 The app tells the session when the network goes and comes back. Offline, only the downloaded tracks start, and the queue skips the others (`PlayTrack`).
 
 ## Errors
-Each layer says what failed with its own type. Whoever shows it never reads the message: `Problem` sorts every error into the few things a listener can be told, the app sends its code with the message (`failure.rs`), and the page has its own words for each code (`ui/js/texts.js`). A test checks that none is missing.
+Each layer says what failed with its own type. Whoever shows it never reads the message: `Problem` sorts every error into the few things a listener can be told, the app sends its code with the message (`failure.rs`), and the page has its own words for each code, in one catalog per language (`ui/js/texts-en.js`, `texts-fr.js`). Tests check that none is missing and that the catalogs match.
 
 ## Local-first sync
 The log is there since M4, the exchange between devices is M7 of the [roadmap](../ROADMAP.md).
