@@ -12,7 +12,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::platform::Session;
-use crate::view::{RepeatMode, View};
+use crate::view::{RepeatMode, TrackView, View};
 
 const TICK: Duration = Duration::from_millis(500);
 
@@ -45,6 +45,20 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, session: Session) {
 
 fn tick<R: Runtime>(app: &AppHandle<R>) {
     drive(app, Session::advance_if_finished);
+    log_listen(app);
+}
+
+fn log_listen<R: Runtime>(app: &AppHandle<R>) {
+    let logged = app.state::<Shared>().lock().log_listen();
+    match logged {
+        Ok(true) => {
+            let _ = app.emit("history", ());
+        }
+        Ok(false) => {}
+        Err(error) => {
+            let _ = app.emit("problem", error.to_string());
+        }
+    }
 }
 
 /// Runs an action the page did not ask for, then tells it what changed.
@@ -88,6 +102,19 @@ pub fn search(shared: State<'_, Shared>, query: String) -> Result<View, String> 
 #[tauri::command(async)]
 pub fn play(shared: State<'_, Shared>, index: usize) -> Result<View, String> {
     act(&shared, |session| session.play(index))
+}
+
+/// The tracks listened to, most recent first.
+#[tauri::command(async)]
+pub fn history(shared: State<'_, Shared>) -> Result<Vec<TrackView>, String> {
+    let tracks = shared.lock().recent_tracks();
+    let tracks = tracks.map_err(|error| error.to_string())?;
+    Ok(tracks.iter().map(TrackView::from).collect())
+}
+
+#[tauri::command(async)]
+pub fn play_recent(shared: State<'_, Shared>, track: String) -> Result<View, String> {
+    act(&shared, |session| session.play_recent(&track))
 }
 
 #[tauri::command(async)]

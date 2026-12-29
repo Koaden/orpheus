@@ -52,6 +52,19 @@ export function resultRow(track, index) {
   return row;
 }
 
+/** A track of the history, which tapping plays again. */
+export function recentRow(track) {
+  const row = document.createElement("li");
+  const play = description(track, "button");
+  const body = document.createElement("div");
+  play.type = "button";
+  play.addEventListener("click", () => start("play_recent", { track: track.id }, track));
+  body.className = "row-body";
+  body.append(play);
+  row.append(body);
+  return row;
+}
+
 export function queueRow(track, isCurrent = false) {
   const row = document.createElement("li");
   if (isCurrent) row.className = "current";

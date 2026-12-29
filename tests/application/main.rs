@@ -1,4 +1,5 @@
 mod fakes;
+mod log_listens;
 mod play_queue;
 mod play_track;
 mod session;

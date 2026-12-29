@@ -131,3 +131,38 @@ fn plays_nothing_once_the_queue_is_over() -> Result<(), SessionError> {
     assert_eq!(None, session.play_track.current());
     Ok(())
 }
+
+#[test]
+fn replays_a_track_from_the_history() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+    session.play(0)?;
+    *player.position.borrow_mut() = Some(Duration::from_secs(3));
+    session.log_listen()?;
+    session.play(1)?;
+    assert!(session.log_listen()?);
+
+    session.play_recent("youtube:a")?;
+
+    assert_eq!(Some(&track("a")), session.play_track.current());
+    assert_eq!(None, session.source());
+    assert!(matches!(
+        session.play_recent("youtube:never"),
+        Err(SessionError::UnknownTrack)
+    ));
+    Ok(())
+}
+
+#[test]
+fn records_what_was_being_heard_when_closed() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+    session.play(0)?;
+    *player.position.borrow_mut() = Some(Duration::from_secs(3));
+
+    session.close()?;
+
+    assert_eq!(vec![track("a")], session.recent_tracks()?);
+    assert_eq!(None, session.play_track.current());
+    Ok(())
+}

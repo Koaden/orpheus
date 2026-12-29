@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
-    AudioPlayer, CatalogError, PlayerError, PlayerStatus, ResolveError, StreamNeed, StreamResolver,
-    StreamUrl, Track, TrackCatalog, Volume, VolumeControl,
+    AudioPlayer, CatalogError, HistoryError, Listen, ListeningHistory, PlayerError, PlayerStatus,
+    ResolveError, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, Volume,
+    VolumeControl,
 };
 use orpheus_tests::AlwaysFirst;
 
@@ -25,7 +26,7 @@ impl TrackCatalog for FixedCatalog {
     }
 }
 
-pub type Listener = Session<FixedCatalog, UrlFromId, RecordingPlayer, AlwaysFirst>;
+pub type Listener = Session<FixedCatalog, UrlFromId, RecordingPlayer, AlwaysFirst, MemoryHistory>;
 
 /// A session whose search has found these tracks, with an empty radio.
 pub fn searched(found: Vec<Track>, player: &RecordingPlayer) -> Result<Listener, SessionError> {
@@ -38,7 +39,8 @@ pub fn with_radio(
     player: &RecordingPlayer,
 ) -> Result<Listener, SessionError> {
     let catalog = FixedCatalog { found, radio };
-    let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst);
+    let history = MemoryHistory::default();
+    let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, history);
     session.search("query").map_err(PlayQueueError::from)?;
     Ok(session)
 }
@@ -134,5 +136,52 @@ impl VolumeControl for RecordingPlayer {
     fn set_volume(&mut self, volume: Volume) -> Result<(), PlayerError> {
         *self.volume.borrow_mut() = volume;
         Ok(())
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct MemoryHistory {
+    listens: Rc<RefCell<Vec<Listen>>>,
+    held: Rc<RefCell<Option<Listen>>>,
+}
+
+impl MemoryHistory {
+    /// The track and the seconds heard of each listen, oldest first.
+    pub fn recorded(&self) -> Vec<(String, u64)> {
+        let listens = self.listens.borrow();
+        listens
+            .iter()
+            .map(|listen| (listen.track.id.to_string(), listen.listened.as_secs()))
+            .collect()
+    }
+
+    /// The seconds of the listen held.
+    pub fn held(&self) -> Option<u64> {
+        let held = self.held.borrow();
+        held.as_ref().map(|listen| listen.listened.as_secs())
+    }
+}
+
+impl ListeningHistory for MemoryHistory {
+    fn record(&mut self, listen: &Listen) -> Result<(), HistoryError> {
+        self.held.take();
+        self.listens.borrow_mut().push(listen.clone());
+        Ok(())
+    }
+
+    fn hold(&mut self, listen: &Listen) -> Result<(), HistoryError> {
+        self.held.replace(Some(listen.clone()));
+        Ok(())
+    }
+
+    fn recent_tracks(&self, limit: usize) -> Result<Vec<Track>, HistoryError> {
+        let mut recent: Vec<Track> = Vec::new();
+        for listen in self.listens.borrow().iter().rev() {
+            if !recent.contains(&listen.track) {
+                recent.push(listen.track.clone());
+            }
+        }
+        recent.truncate(limit);
+        Ok(recent)
     }
 }
