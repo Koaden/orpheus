@@ -106,7 +106,7 @@ struct StoredCredit {
 
 impl From<&Track> for StoredTrack {
     fn from(track: &Track) -> Self {
-        let Source::YouTube { video_id } = &track.source;
+        let Source::YouTube { video_id } = track.source();
         Self {
             video_id: video_id.clone(),
             title: track.title.clone(),
@@ -135,16 +135,16 @@ impl From<StoredTrack> for Track {
         let duration = stored.seconds.map(Duration::from_secs);
         let cover = stored.cover.unwrap_or_else(|| video_cover(&source));
         let mut track = Self::new(stored.title, stored.artist, duration, source).with_cover(cover);
-        track.artist_id = stored.artist_id.map(ArtistId::new);
+        track.artist_id = stored.artist_id.and_then(ArtistId::new);
         track.credits = stored
             .credits
             .into_iter()
             .map(|credit| Credit {
                 name: credit.name,
-                artist_id: credit.artist_id.map(ArtistId::new),
+                artist_id: credit.artist_id.and_then(ArtistId::new),
             })
             .collect();
-        track.album = stored.album.map(AlbumId::new);
+        track.album = stored.album.and_then(AlbumId::new);
         track
     }
 }
@@ -291,8 +291,8 @@ impl ResumeMemory for SqliteLibrary {
 
     fn remember_resume_point(&mut self, point: &ResumePoint) -> Result<(), LibraryError> {
         let resumed = Resumed {
-            track: (&point.track).into(),
-            position_ms: u64::try_from(point.position.as_millis()).unwrap_or(u64::MAX),
+            track: point.track().into(),
+            position_ms: u64::try_from(point.position().as_millis()).unwrap_or(u64::MAX),
         };
         let value = serde_json::to_string(&resumed).map_err(unkept)?;
         self.database()

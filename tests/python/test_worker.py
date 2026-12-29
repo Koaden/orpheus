@@ -217,8 +217,7 @@ class ArtistLinkTest(unittest.TestCase):
             def get_artist(self, artist_id):
                 raise KeyError("musicImmersiveHeaderRenderer")
 
-        with self.assertRaisesRegex(LookupError, "no artist page"):
-            worker.artist("channel", catalog=Channel())
+        self.assertEqual({"found": False}, worker.artist("channel", catalog=Channel()))
 
     def test_tells_whether_a_channel_has_an_artist_page(self):
         class Channel:

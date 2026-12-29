@@ -13,7 +13,7 @@ use orpheus_domain::{
     SearchResults, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, TrackFiles, TrackId,
     Volume, VolumeControl, VolumeMemory,
 };
-use orpheus_tests::AlwaysFirst;
+use orpheus_tests::{AlwaysFirst, playlist_id};
 
 #[derive(Clone, Default)]
 pub struct FixedCatalog {
@@ -39,7 +39,7 @@ impl TrackCatalog for FixedCatalog {
 impl Discography for FixedCatalog {
     fn artist(&self, _id: &ArtistId) -> Result<ArtistPage, CatalogError> {
         let page = self.artist.clone();
-        page.ok_or_else(|| CatalogError("no such artist".into()))
+        page.ok_or_else(|| CatalogError::Unavailable("no such artist".into()))
     }
 
     fn has_artist_page(&self, _id: &ArtistId) -> Result<bool, CatalogError> {
@@ -48,7 +48,7 @@ impl Discography for FixedCatalog {
 
     fn album(&self, _id: &AlbumId) -> Result<AlbumPage, CatalogError> {
         let page = self.album.clone();
-        page.ok_or_else(|| CatalogError("no such album".into()))
+        page.ok_or_else(|| CatalogError::Unavailable("no such album".into()))
     }
 }
 
@@ -79,12 +79,12 @@ pub struct UrlFromId;
 
 impl StreamResolver for UrlFromId {
     fn resolve(&self, track: &Track, need: StreamNeed) -> Result<StreamUrl, ResolveError> {
-        if track.id.to_string() == "youtube:broken" {
+        if track.id().to_string() == "youtube:broken" {
             return Err(ResolveError("private video".into()));
         }
         Ok(match need {
-            StreamNeed::Fast => StreamUrl(track.id.to_string()),
-            StreamNeed::Reliable => StreamUrl(format!("reliable {}", track.id)),
+            StreamNeed::Fast => StreamUrl(track.id().to_string()),
+            StreamNeed::Reliable => StreamUrl(format!("reliable {}", track.id())),
         })
     }
 }
@@ -195,7 +195,7 @@ impl MemoryLibrary {
         let listens = self.listens.borrow();
         listens
             .iter()
-            .map(|listen| (listen.track.id.to_string(), listen.listened.as_secs()))
+            .map(|listen| (listen.track.id().to_string(), listen.listened.as_secs()))
             .collect()
     }
 
@@ -287,7 +287,7 @@ impl PlaylistLibrary for MemoryLibrary {
     }
 
     fn create_playlist(&mut self, name: &PlaylistName) -> Result<PlaylistId, LibraryError> {
-        let id = PlaylistId::new(format!("playlist-{}", self.playlists.borrow().len()));
+        let id = playlist_id(format!("playlist-{}", self.playlists.borrow().len()));
         self.playlists
             .borrow_mut()
             .push((id.clone(), Some(name.clone())));
@@ -334,7 +334,7 @@ impl PlaylistLibrary for MemoryLibrary {
         let mut saved = self.saved.borrow_mut();
         let (mut held, others): (Vec<_>, Vec<_>) =
             saved.drain(..).partition(|(id, _)| id == playlist);
-        if let Some(from) = held.iter().position(|(_, kept)| kept.id == *track) {
+        if let Some(from) = held.iter().position(|(_, kept)| kept.id() == track) {
             let moved = held.remove(from);
             held.insert(to.min(held.len()), moved);
         }
@@ -360,7 +360,7 @@ impl PlaylistLibrary for MemoryLibrary {
         track: &Track,
     ) -> Result<(), LibraryError> {
         let held = self.playlist_tracks(playlist)?;
-        if !held.iter().any(|kept| kept.id == track.id) {
+        if !held.iter().any(|kept| kept.id() == track.id()) {
             self.saved
                 .borrow_mut()
                 .push((playlist.clone(), track.clone()));
@@ -375,7 +375,7 @@ impl PlaylistLibrary for MemoryLibrary {
     ) -> Result<(), LibraryError> {
         self.saved
             .borrow_mut()
-            .retain(|(id, kept)| id != playlist || kept.id != *track);
+            .retain(|(id, kept)| id != playlist || kept.id() != track);
         Ok(())
     }
 }
@@ -452,7 +452,7 @@ impl DownloadLibrary for MemoryDownloads {
 
     fn downloaded_file(&self, track: &TrackId) -> Result<Option<PathBuf>, LibraryError> {
         let kept = self.kept();
-        let found = kept.iter().find(|(kept, _)| kept.id == *track);
+        let found = kept.iter().find(|(kept, _)| kept.id() == track);
         Ok(found.map(|(_, file)| file.clone()))
     }
 
@@ -462,7 +462,7 @@ impl DownloadLibrary for MemoryDownloads {
     }
 
     fn forget_download(&mut self, track: &TrackId) -> Result<(), LibraryError> {
-        self.kept().retain(|(kept, _)| kept.id != *track);
+        self.kept().retain(|(kept, _)| kept.id() != track);
         Ok(())
     }
 }
@@ -476,10 +476,10 @@ pub struct RecordingFiles {
 
 impl TrackFiles for RecordingFiles {
     fn fetch(&self, track: &Track) -> Result<PathBuf, DownloadError> {
-        if track.id.to_string() == "youtube:broken" {
+        if track.id().to_string() == "youtube:broken" {
             return Err(DownloadError("private video".into()));
         }
-        self.fetched.borrow_mut().push(track.id.to_string());
+        self.fetched.borrow_mut().push(track.id().to_string());
         Ok(PathBuf::from(format!("{}.webm", track.title)))
     }
 

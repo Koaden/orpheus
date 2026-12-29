@@ -77,7 +77,7 @@ impl<H: ListeningHistory> LogListens<H> {
         if let Some(current) = &self.current
             && !current.listen.listened.is_zero()
         {
-            recent.retain(|track| track.id != current.listen.track.id);
+            recent.retain(|track| track.id() != current.listen.track.id());
             recent.insert(0, current.listen.track.clone());
             recent.truncate(RECENT_TRACKS);
         }

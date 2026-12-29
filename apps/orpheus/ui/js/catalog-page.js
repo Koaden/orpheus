@@ -19,7 +19,7 @@ export function catalogPage(name, draw) {
       content = await invoke(name, { id });
     } catch (error) {
       sayError(error);
-      if (String(error).includes("no artist page")) rememberArtistPage(id, false);
+      if (error.code === "noArtist") rememberArtistPage(id, false);
       if (isShown(name, id) && drawn?.id !== id) back();
       return;
     }

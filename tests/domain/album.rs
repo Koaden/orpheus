@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use orpheus_domain::{Album, AlbumId, AlbumPage, Track};
-use orpheus_tests::track;
+use orpheus_domain::{Album, AlbumPage, Track};
+use orpheus_tests::{album_id, track};
 
 fn page(tracks: Vec<Track>) -> AlbumPage {
     let album = Album {
-        id: AlbumId::new("album"),
+        id: album_id("album"),
         title: "Moments".into(),
         artist: "Hollow Coves".into(),
         kind: "Album".into(),
@@ -20,10 +20,9 @@ fn page(tracks: Vec<Track>) -> AlbumPage {
 }
 
 fn lasting(seconds: u64) -> Track {
-    Track {
-        duration: Some(Duration::from_secs(seconds)),
-        ..track("a")
-    }
+    let mut track = track("a");
+    track.duration = Some(Duration::from_secs(seconds));
+    track
 }
 
 #[test]

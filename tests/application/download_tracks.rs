@@ -39,7 +39,7 @@ fn deletes_the_file_of_a_removed_download() -> Result<(), DownloadTracksError> {
     let mut downloads = DownloadTracks::new(files.clone(), library.clone());
     downloads.download(&track("a"))?;
 
-    downloads.remove(&track("a").id)?;
+    downloads.remove(track("a").id())?;
 
     assert_eq!(vec![PathBuf::from("a.webm")], *files.deleted.borrow());
     assert!(library.downloads()?.is_empty());

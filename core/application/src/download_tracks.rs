@@ -18,7 +18,7 @@ impl<F: TrackFiles, L: DownloadLibrary> DownloadTracks<F, L> {
 
     /// A track already downloaded is left as it is.
     pub fn download(&mut self, track: &Track) -> Result<(), DownloadTracksError> {
-        if self.library.downloaded_file(&track.id)?.is_none() {
+        if self.library.downloaded_file(track.id())?.is_none() {
             let file = self.files.fetch(track)?;
             self.library.keep_download(track, &file)?;
         }

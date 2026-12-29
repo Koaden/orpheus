@@ -71,10 +71,12 @@ impl CollectionLibrary for SqliteLibrary {
         let artists = self.kept::<StoredArtist>(ARTIST)?;
         Ok(artists
             .into_iter()
-            .map(|stored| Artist {
-                id: ArtistId::new(stored.id),
-                name: stored.name,
-                cover: stored.cover,
+            .filter_map(|stored| {
+                Some(Artist {
+                    id: ArtistId::new(stored.id)?,
+                    name: stored.name,
+                    cover: stored.cover,
+                })
             })
             .collect())
     }
@@ -96,13 +98,15 @@ impl CollectionLibrary for SqliteLibrary {
         let albums = self.kept::<StoredAlbum>(ALBUM)?;
         Ok(albums
             .into_iter()
-            .map(|stored| Album {
-                id: AlbumId::new(stored.id),
-                title: stored.title,
-                artist: stored.artist,
-                kind: stored.kind,
-                year: stored.year,
-                cover: stored.cover,
+            .filter_map(|stored| {
+                Some(Album {
+                    id: AlbumId::new(stored.id)?,
+                    title: stored.title,
+                    artist: stored.artist,
+                    kind: stored.kind,
+                    year: stored.year,
+                    cover: stored.cover,
+                })
             })
             .collect())
     }

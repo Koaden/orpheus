@@ -6,5 +6,6 @@ mod local_first;
 mod log_listens;
 mod play_queue;
 mod play_track;
+mod problem;
 mod session;
 mod stream_cache;

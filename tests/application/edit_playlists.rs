@@ -14,8 +14,8 @@ fn counts_a_track_as_saved_while_a_playlist_holds_it() -> Result<(), EditPlaylis
     let evening = playlists.create("Evening")?;
     playlists.add(&evening, &track("a"))?;
 
-    assert!(playlists.saved()?.contains(&track("a").id));
-    playlists.remove(&evening, &track("a").id)?;
+    assert!(playlists.saved()?.contains(track("a").id()));
+    playlists.remove(&evening, track("a").id())?;
     assert!(playlists.saved()?.is_empty());
     Ok(())
 }

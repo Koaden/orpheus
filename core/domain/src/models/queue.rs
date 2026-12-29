@@ -68,7 +68,7 @@ impl Queue {
     pub fn extend_unique(&mut self, tracks: Vec<Track>) {
         for track in tracks {
             let mut queued = self.tracks.iter().chain(&self.added);
-            if !queued.any(|queued| queued.id == track.id) {
+            if !queued.any(|queued| queued.id() == track.id()) {
                 self.append(track);
             }
         }

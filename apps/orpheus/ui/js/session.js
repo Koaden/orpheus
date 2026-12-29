@@ -43,25 +43,11 @@ export function say(message, isError = false) {
   dismissal = setTimeout(() => toast.hidePopover(), isError ? ERROR_MS : NOTICE_MS);
 }
 
-/** What a failure says, and the words shown instead. The first that matches. */
-const FAILURES = [
-  ["not on this device", "error.offline"],
-  ["no artist page", "error.noArtist"],
-  ["catalog unavailable", "error.catalog"],
-  ["cannot get an audio stream", "error.stream"],
-  ["download failed", "error.download"],
-  ["audio player failed", "error.player"],
-  ["a playlist needs a name", "error.blankName"],
-  ["this image cannot be used", "error.picture"],
-  ["is not there anymore", "error.gone"],
-  ["there is no such result", "error.gone"],
-];
-
 /** A failure told in plain words, its cause kept for whoever opens the console. */
 export function sayError(error) {
-  console.error(error);
-  const [, key] = FAILURES.find(([cause]) => String(error).includes(cause)) ?? [];
-  say(text(key ?? "error.other"), true);
+  console.error(error?.detail ?? error);
+  // What Tauri itself refuses comes without a code.
+  say(text(`error.${error?.code ?? "other"}`), true);
 }
 
 /** Runs a command, then shows where things stand, even after a failure. */

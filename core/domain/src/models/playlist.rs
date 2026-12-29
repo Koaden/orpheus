@@ -9,17 +9,38 @@ pub struct PlaylistId(String);
 const LIKED: &str = "liked";
 
 impl PlaylistId {
-    pub fn new(id: impl Into<String>) -> Self {
-        Self(id.into())
+    /// None for a blank one, which names nothing.
+    pub fn new(id: impl Into<String>) -> Option<Self> {
+        let id = id.into();
+        (!id.trim().is_empty()).then_some(Self(id))
     }
 
     /// The playlist the quick add button fills. It is always there.
     pub fn liked() -> Self {
-        Self::new(LIKED)
+        Self(LIKED.to_owned())
     }
 
     pub fn is_liked(&self) -> bool {
         self.0 == LIKED
+    }
+
+    pub fn ensure_deletable(&self) -> Result<(), PlaylistError> {
+        self.refuse_for_liked(PlaylistError::LikedSongsStay)
+    }
+
+    pub fn ensure_renamable(&self) -> Result<(), PlaylistError> {
+        self.refuse_for_liked(PlaylistError::LikedSongsKeepTheirName)
+    }
+
+    pub fn ensure_picturable(&self) -> Result<(), PlaylistError> {
+        self.refuse_for_liked(PlaylistError::LikedSongsKeepTheirHeart)
+    }
+
+    fn refuse_for_liked(&self, refusal: PlaylistError) -> Result<(), PlaylistError> {
+        if self.is_liked() {
+            return Err(refusal);
+        }
+        Ok(())
     }
 }
 
@@ -118,5 +139,5 @@ pub struct Playlist {
 
 /// A list is on the device when every one of its tracks is. An empty one is not.
 pub fn is_on_device(tracks: &[Track], kept: impl Fn(&TrackId) -> bool) -> bool {
-    !tracks.is_empty() && tracks.iter().all(|track| kept(&track.id))
+    !tracks.is_empty() && tracks.iter().all(|track| kept(track.id()))
 }

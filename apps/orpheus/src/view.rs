@@ -1,21 +1,27 @@
 use std::collections::BTreeSet;
 
-use orpheus_application::Origin;
-use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage, Repeat, Track};
+use orpheus_application::{ListedPlaylist, Origin};
+use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage, PlaylistArt, Repeat, Track};
 use serde::{Deserialize, Serialize};
 
 use crate::platform::{self, Session};
 
 /// What the page shows.
-#[derive(Clone, PartialEq, Serialize)]
+#[derive(Clone, Serialize)]
 pub struct View {
+    #[serde(flatten)]
+    stage: Stage,
+    #[serde(flatten)]
+    marks: Marks,
+}
+
+/// What is heard and found. It is all in memory.
+#[derive(Clone, PartialEq, Serialize)]
+pub struct Stage {
     results: Vec<TrackView>,
     /// What the search found besides tracks.
     artists: Vec<ArtistView>,
     albums: Vec<AlbumView>,
-    /// The identifiers of the artists followed and of the albums saved.
-    followed: BTreeSet<String>,
-    kept_albums: BTreeSet<String>,
     queue: Vec<TrackView>,
     /// Position of the current track in the queue.
     position: usize,
@@ -29,11 +35,18 @@ pub struct View {
     repeat: RepeatMode,
     /// The search the queue was started from.
     source: Option<OriginView>,
-    /// The tracks kept in a playlist, sorted so that equal views compare equal.
-    saved: BTreeSet<String>,
-    downloaded: BTreeSet<String>,
     /// None where the device sets the volume.
     volume: Option<u8>,
+}
+
+/// What the library says of what is shown: identifiers of what is kept.
+#[derive(Clone, Serialize)]
+pub struct Marks {
+    followed: BTreeSet<String>,
+    kept_albums: BTreeSet<String>,
+    /// The tracks in a playlist.
+    saved: BTreeSet<String>,
+    downloaded: BTreeSet<String>,
 }
 
 /// The domain's `Repeat`, as the page says it.
@@ -86,13 +99,45 @@ pub struct CreditView {
 impl From<&Session> for View {
     fn from(session: &Session) -> Self {
         Self {
-            results: session.results().iter().map(TrackView::from).collect(),
-            artists: session
+            stage: session.into(),
+            marks: session.into(),
+        }
+    }
+}
+
+impl From<&Session> for Stage {
+    fn from(session: &Session) -> Self {
+        let browsing = &session.browsing;
+        Self {
+            results: browsing.results().iter().map(TrackView::from).collect(),
+            artists: browsing
                 .found_artists()
                 .iter()
                 .map(ArtistView::from)
                 .collect(),
-            albums: session.found_albums().iter().map(AlbumView::from).collect(),
+            albums: browsing
+                .found_albums()
+                .iter()
+                .map(AlbumView::from)
+                .collect(),
+            queue: session.queue().tracks().map(TrackView::from).collect(),
+            position: session.queue().position(),
+            added: session.queue().added_count(),
+            now: session.play_track.current().map(TrackView::from),
+            following: session.queue().following().map(TrackView::from),
+            can_skip: session.queue().can_skip(),
+            shuffle: session.queue().is_shuffled(),
+            repeat: session.queue().repeat().into(),
+            source: session.source().map(OriginView::from),
+            volume: platform::volume(session),
+        }
+    }
+}
+
+impl From<&Session> for Marks {
+    /// Nothing marked is better than no view at all.
+    fn from(session: &Session) -> Self {
+        Self {
             followed: session
                 .collection
                 .artists()
@@ -107,16 +152,6 @@ impl From<&Session> for View {
                 .iter()
                 .map(|album| album.id.to_string())
                 .collect(),
-            queue: session.queue().tracks().map(TrackView::from).collect(),
-            position: session.queue().position(),
-            added: session.queue().added_count(),
-            now: session.play_track.current().map(TrackView::from),
-            following: session.queue().following().map(TrackView::from),
-            can_skip: session.queue().can_skip(),
-            shuffle: session.queue().is_shuffled(),
-            repeat: session.queue().repeat().into(),
-            source: session.source().map(OriginView::from),
-            // Nothing marked as saved is better than no view at all.
             saved: session
                 .playlists
                 .saved()
@@ -125,12 +160,12 @@ impl From<&Session> for View {
                 .map(ToString::to_string)
                 .collect(),
             downloaded: session
-                .downloads()
+                .on_device
+                .ids()
                 .unwrap_or_default()
                 .iter()
-                .map(|track| track.id.to_string())
+                .map(ToString::to_string)
                 .collect(),
-            volume: platform::volume(session),
         }
     }
 }
@@ -138,7 +173,7 @@ impl From<&Session> for View {
 impl From<&Track> for TrackView {
     fn from(track: &Track) -> Self {
         Self {
-            id: track.id.to_string(),
+            id: track.id().to_string(),
             title: track.title.clone(),
             artist: track.artist.clone(),
             seconds: track.duration.map(|duration| duration.as_secs()),
@@ -185,6 +220,7 @@ impl From<&Origin> for OriginView {
 #[derive(Serialize)]
 pub struct PlaylistView {
     pub id: String,
+    pub liked: bool,
     /// None for the liked songs.
     pub name: Option<String>,
     pub size: usize,
@@ -198,6 +234,31 @@ pub struct PlaylistView {
     pub holds: bool,
     /// Whether every track of it is on the device.
     pub downloaded: bool,
+}
+
+impl From<ListedPlaylist> for PlaylistView {
+    fn from(listed: ListedPlaylist) -> Self {
+        let playlist = listed.playlist;
+        let liked = playlist.id.is_liked();
+        let pictured = matches!(playlist.art, PlaylistArt::Picture(_));
+        let art = match playlist.art {
+            PlaylistArt::Picture(picture) => vec![picture.as_str().to_owned()],
+            PlaylistArt::Mosaic(covers) => covers.into(),
+            PlaylistArt::Cover(cover) => vec![cover],
+            PlaylistArt::Blank => Vec::new(),
+        };
+        Self {
+            id: playlist.id.to_string(),
+            liked,
+            name: playlist.name.map(|name| name.as_str().to_owned()),
+            size: playlist.size,
+            art,
+            pictured,
+            shuffle: playlist.shuffled,
+            holds: listed.holds,
+            downloaded: listed.downloaded,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Serialize)]

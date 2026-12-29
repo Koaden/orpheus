@@ -35,7 +35,7 @@ impl<C: TrackCatalog + Clone + Send + 'static> RadioLoader<C> {
         };
         pending
             .join()
-            .map_err(|_| CatalogError("the radio could not be loaded".into()))?
+            .map_err(|_| CatalogError::Unavailable("the radio could not be loaded".into()))?
     }
 
     pub(super) fn cancel(&mut self) {

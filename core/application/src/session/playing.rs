@@ -1,0 +1,209 @@
+//! What the session puts in the queue, and how it moves through it.
+
+use orpheus_domain::{
+    AlbumId, ArtistId, AudioPlayer, CollectionLibrary, Discography, DownloadLibrary,
+    ListeningHistory, PlaylistId, PlaylistLibrary, PlaylistName, Randomness, Repeat, ResumeMemory,
+    StreamResolver, Track, TrackCatalog, TrackId,
+};
+
+use super::{Session, SessionError};
+use crate::play_queue::PlayQueueError;
+
+/// What the queue was started from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Origin {
+    /// The query of the results.
+    Search(String),
+    /// Without a name for the liked songs.
+    Playlist {
+        id: PlaylistId,
+        name: Option<PlaylistName>,
+    },
+    Downloads,
+    /// The popular tracks of an artist, by name.
+    Artist(String),
+    /// The title of an album.
+    Album(String),
+}
+
+impl<C, R, P, N, L> Session<C, R, P, N, L>
+where
+    C: TrackCatalog + Discography + Clone + Send + 'static,
+    R: StreamResolver + Send + Sync + 'static,
+    P: AudioPlayer,
+    N: Randomness,
+    L: ListeningHistory
+        + PlaylistLibrary
+        + DownloadLibrary
+        + CollectionLibrary
+        + ResumeMemory
+        + Clone,
+{
+    /// Plays one result, which the radio follows.
+    pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
+        let track = self.result(index)?;
+        self.play_queue
+            .play(vec![track], Some(0), self.shuffle, &mut self.play_track)?;
+        self.source = Some(self.searched());
+        Ok(())
+    }
+
+    /// Plays the results as a playlist.
+    pub fn play_from(&mut self, index: usize) -> Result<(), SessionError> {
+        let results = self.browsing.results().to_vec();
+        if index >= results.len() {
+            return Err(SessionError::UnknownResult);
+        }
+        self.play_queue
+            .play(results, Some(index), self.shuffle, &mut self.play_track)?;
+        self.source = Some(self.searched());
+        Ok(())
+    }
+
+    /// Returns whether the track started, which happens when nothing was queued.
+    pub fn add(&mut self, index: usize) -> Result<bool, SessionError> {
+        let track = self.result(index)?;
+        let started = self.play_queue.add(track, &mut self.play_track)?;
+        if started {
+            self.source = Some(self.searched());
+        }
+        Ok(started)
+    }
+
+    /// Queues a track that is shown somewhere. Returns whether it started.
+    pub fn add_track(&mut self, track: &TrackId) -> Result<bool, SessionError> {
+        let track = self.shown_track(track)?;
+        Ok(self.play_queue.add(track, &mut self.play_track)?)
+    }
+
+    /// Plays a track of the history again, which the radio follows.
+    pub fn play_recent(&mut self, id: &TrackId) -> Result<(), SessionError> {
+        let recent = self.recent_tracks()?;
+        let track = recent
+            .into_iter()
+            .find(|track| track.id() == id)
+            .ok_or(SessionError::UnknownTrack)?;
+        self.play_queue
+            .play(vec![track], Some(0), self.shuffle, &mut self.play_track)?;
+        self.source = None;
+        Ok(())
+    }
+
+    /// Plays a playlist, shuffled or not as it asks. Without a track chosen, it is
+    /// heard from its beginning.
+    pub fn play_playlist(
+        &mut self,
+        playlist: &PlaylistId,
+        index: Option<usize>,
+    ) -> Result<(), SessionError> {
+        let tracks = self.playlists.tracks(playlist)?;
+        let listed = self
+            .playlists
+            .all()?
+            .into_iter()
+            .find(|listed| listed.id == *playlist);
+        let shuffled = listed.as_ref().is_some_and(|listed| listed.shuffled);
+        let source = Origin::Playlist {
+            id: playlist.clone(),
+            name: listed.and_then(|listed| listed.name),
+        };
+        self.play_list(tracks, index, shuffled, source)
+    }
+
+    /// Applies at once when it is the playlist being heard.
+    pub fn set_playlist_shuffle(
+        &mut self,
+        playlist: &PlaylistId,
+        shuffled: bool,
+    ) -> Result<(), SessionError> {
+        self.playlists.set_shuffle(playlist, shuffled)?;
+        if matches!(&self.source, Some(Origin::Playlist { id, .. }) if id == playlist) {
+            self.play_queue.set_shuffle(shuffled, &self.play_track);
+        }
+        Ok(())
+    }
+
+    pub fn play_artist(&mut self, id: &ArtistId, index: usize) -> Result<(), SessionError> {
+        let page = self.open_artist(id).map_err(PlayQueueError::from)?;
+        let (tracks, name) = (page.tracks.clone(), page.artist.name.clone());
+        self.play_list(tracks, Some(index), self.shuffle, Origin::Artist(name))
+    }
+
+    pub fn play_album(&mut self, id: &AlbumId, index: usize) -> Result<(), SessionError> {
+        let page = self.open_album(id).map_err(PlayQueueError::from)?;
+        let (tracks, title) = (page.tracks.clone(), page.album.title.clone());
+        self.play_list(tracks, Some(index), self.shuffle, Origin::Album(title))
+    }
+
+    pub fn play_downloads(&mut self, index: usize) -> Result<(), SessionError> {
+        let tracks = self.on_device.tracks()?;
+        self.play_list(tracks, Some(index), self.shuffle, Origin::Downloads)
+    }
+
+    pub fn skip_to_in_queue(&mut self, position: usize) -> Result<(), PlayQueueError> {
+        self.play_queue.skip_to(position, &mut self.play_track)
+    }
+
+    pub fn remove_from_queue(&mut self, position: usize) -> Result<(), PlayQueueError> {
+        self.play_queue.remove(position, &self.play_track)
+    }
+
+    pub fn move_in_queue(&mut self, from: usize, to: usize) -> Result<(), PlayQueueError> {
+        self.play_queue.move_track(from, to, &self.play_track)
+    }
+
+    pub fn toggle_pause(&mut self) -> Result<(), PlayQueueError> {
+        self.play_queue.toggle_pause(&mut self.play_track)
+    }
+
+    /// Returns whether another track started.
+    pub fn play_next(&mut self) -> Result<bool, PlayQueueError> {
+        self.play_queue.next(&mut self.play_track)
+    }
+
+    pub fn previous(&mut self) -> Result<(), PlayQueueError> {
+        self.play_queue.previous(&mut self.play_track)
+    }
+
+    /// To call regularly. Returns whether another track started.
+    pub fn advance_if_finished(&mut self) -> Result<bool, PlayQueueError> {
+        self.play_queue.advance_if_finished(&mut self.play_track)
+    }
+
+    pub fn set_shuffle(&mut self, shuffled: bool) {
+        self.shuffle = shuffled;
+        self.play_queue.set_shuffle(shuffled, &self.play_track);
+    }
+
+    pub fn set_repeat(&mut self, repeat: Repeat) {
+        self.play_queue.set_repeat(repeat, &self.play_track);
+    }
+
+    fn play_list(
+        &mut self,
+        tracks: Vec<Track>,
+        index: Option<usize>,
+        shuffled: bool,
+        source: Origin,
+    ) -> Result<(), SessionError> {
+        if index.unwrap_or(0) >= tracks.len() {
+            return Err(SessionError::UnknownTrack);
+        }
+        self.play_queue
+            .play(tracks, index, shuffled, &mut self.play_track)?;
+        self.source = Some(source);
+        Ok(())
+    }
+
+    fn searched(&self) -> Origin {
+        Origin::Search(self.browsing.query().to_owned())
+    }
+
+    fn result(&self, index: usize) -> Result<Track, SessionError> {
+        self.browsing
+            .results()
+            .get(index)
+            .cloned()
+            .ok_or(SessionError::UnknownResult)
+    }
+}

@@ -10,7 +10,7 @@ use super::{SqliteLibrary, StoredTrack, unkept};
 /// The liked songs have no row of their own, being always there.
 const LIST: &str = "
     WITH listed (id, name, rank) AS (
-        SELECT 'liked', NULL, 0
+        SELECT ?1, NULL, 0
         UNION ALL SELECT id, name, rowid FROM playlists
     )
     SELECT id, name,
@@ -59,7 +59,7 @@ impl PlaylistLibrary for SqliteLibrary {
         let mut statement = database.prepare(LIST).map_err(unkept)?;
         let mut covers = database.prepare(COVERS).map_err(unkept)?;
         let rows = statement
-            .query_map([], |row| {
+            .query_map([PlaylistId::liked().to_string()], |row| {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, Option<String>>(1)?,
@@ -78,7 +78,7 @@ impl PlaylistLibrary for SqliteLibrary {
                 .map_err(unkept)?;
             let name = name.and_then(|name| PlaylistName::new(&name).ok());
             Ok(Playlist {
-                id: PlaylistId::new(id),
+                id: playlist_id(id)?,
                 name,
                 size: size as usize,
                 art: PlaylistArt::of(picture, covers),
@@ -117,7 +117,7 @@ impl PlaylistLibrary for SqliteLibrary {
                 [&id, name.as_str()],
             )
         })?;
-        Ok(PlaylistId::new(id))
+        playlist_id(id)
     }
 
     fn delete_playlist(&mut self, playlist: &PlaylistId) -> Result<(), LibraryError> {
@@ -155,12 +155,17 @@ impl PlaylistLibrary for SqliteLibrary {
         let payload = json!({"playlist": id, "shuffled": shuffled});
         let statement = if shuffled {
             "INSERT OR IGNORE INTO playlist_shuffles
-                SELECT ?1 WHERE ?1 = 'liked' OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)"
+                SELECT ?1 WHERE ?1 = ?2 OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)"
         } else {
             "DELETE FROM playlist_shuffles WHERE playlist = ?1"
         };
+        let liked = PlaylistId::liked().to_string();
         self.change("playlist_shuffle_set", &payload, |transaction| {
-            transaction.execute(statement, [&id])
+            if shuffled {
+                transaction.execute(statement, [&id, &liked])
+            } else {
+                transaction.execute(statement, [&id])
+            }
         })
     }
 
@@ -216,8 +221,13 @@ impl PlaylistLibrary for SqliteLibrary {
             transaction.execute(
                 "INSERT OR IGNORE INTO playlist_tracks
                     SELECT ?1, ?2, ?3
-                    WHERE ?1 = 'liked' OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
-                params![id, track.id.to_string(), kept],
+                    WHERE ?1 = ?4 OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
+                params![
+                    id,
+                    track.id().to_string(),
+                    kept,
+                    PlaylistId::liked().to_string()
+                ],
             )
         })
     }
@@ -236,6 +246,10 @@ impl PlaylistLibrary for SqliteLibrary {
             )
         })
     }
+}
+
+fn playlist_id(id: String) -> Result<PlaylistId, LibraryError> {
+    PlaylistId::new(id).ok_or_else(|| unkept("a playlist has a blank identifier"))
 }
 
 /// The tracks are kept in the order of their rows, which are written again.

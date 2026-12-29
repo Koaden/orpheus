@@ -1,4 +1,7 @@
-use orpheus_domain::{PlaylistArt, PlaylistError, PlaylistPicture};
+use orpheus_domain::{
+    AlbumId, ArtistId, PlaylistArt, PlaylistError, PlaylistId, PlaylistPicture, is_on_device,
+};
+use orpheus_tests::{playlist_id, track};
 
 fn covers(names: &[&str]) -> Vec<String> {
     names.iter().map(|&name| name.to_owned()).collect()
@@ -41,4 +44,44 @@ fn refuses_a_picture_that_is_not_an_image_or_is_too_large() {
 
     assert_eq!(Err(PlaylistError::PictureRefused), elsewhere);
     assert_eq!(Err(PlaylistError::PictureRefused), huge);
+}
+
+#[test]
+fn takes_no_blank_identifier() {
+    assert_eq!(None, PlaylistId::new(" "));
+    assert_eq!(None, ArtistId::new(""));
+    assert_eq!(None, AlbumId::new(""));
+}
+
+#[test]
+fn lets_the_liked_songs_be_neither_deleted_renamed_nor_pictured() {
+    let liked = PlaylistId::liked();
+
+    assert_eq!(Err(PlaylistError::LikedSongsStay), liked.ensure_deletable());
+    assert_eq!(
+        Err(PlaylistError::LikedSongsKeepTheirName),
+        liked.ensure_renamable()
+    );
+    assert_eq!(
+        Err(PlaylistError::LikedSongsKeepTheirHeart),
+        liked.ensure_picturable()
+    );
+}
+
+#[test]
+fn lets_any_other_playlist_be_deleted_renamed_and_pictured() {
+    let evening = playlist_id("evening");
+
+    assert_eq!(Ok(()), evening.ensure_deletable());
+    assert_eq!(Ok(()), evening.ensure_renamable());
+    assert_eq!(Ok(()), evening.ensure_picturable());
+}
+
+#[test]
+fn counts_a_list_as_on_the_device_once_all_of_it_is() {
+    let tracks = [track("a"), track("b")];
+
+    assert!(is_on_device(&tracks, |_| true));
+    assert!(!is_on_device(&tracks, |id| id == track("a").id()));
+    assert!(!is_on_device(&[], |_| true));
 }

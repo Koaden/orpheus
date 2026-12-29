@@ -157,21 +157,21 @@ impl TrackCatalog for FlakyRadio {
         if self.failed.swap(true, Ordering::SeqCst) {
             return Ok(vec![track("b")]);
         }
-        Err(CatalogError("offline".into()))
+        Err(CatalogError::Unavailable("offline".into()))
     }
 }
 
 impl Discography for FlakyRadio {
     fn artist(&self, _id: &ArtistId) -> Result<ArtistPage, CatalogError> {
-        Err(CatalogError("offline".into()))
+        Err(CatalogError::Unavailable("offline".into()))
     }
 
     fn has_artist_page(&self, _id: &ArtistId) -> Result<bool, CatalogError> {
-        Err(CatalogError("offline".into()))
+        Err(CatalogError::Unavailable("offline".into()))
     }
 
     fn album(&self, _id: &AlbumId) -> Result<AlbumPage, CatalogError> {
-        Err(CatalogError("offline".into()))
+        Err(CatalogError::Unavailable("offline".into()))
     }
 }
 

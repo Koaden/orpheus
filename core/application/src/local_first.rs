@@ -15,7 +15,7 @@ impl<R, L> LocalFirst<R, L> {
 impl<R: StreamResolver, L: DownloadLibrary> StreamResolver for LocalFirst<R, L> {
     fn resolve(&self, track: &Track, need: StreamNeed) -> Result<StreamUrl, ResolveError> {
         // A library that cannot be read is no reason not to stream.
-        match self.downloads.downloaded_file(&track.id) {
+        match self.downloads.downloaded_file(track.id()) {
             Ok(Some(file)) => Ok(StreamUrl(file.to_string_lossy().into_owned())),
             _ => self.remote.resolve(track, need),
         }

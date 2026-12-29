@@ -68,44 +68,44 @@ struct AlbumHead {
     cover: Option<String>,
 }
 
-impl From<ArtistEntry> for Artist {
-    fn from(entry: ArtistEntry) -> Self {
-        Self {
-            id: ArtistId::new(entry.id),
-            name: entry.name,
-            cover: entry.cover,
-        }
-    }
+/// An entry without an identifier could not be opened, and is left out.
+fn to_artist(entry: ArtistEntry) -> Option<Artist> {
+    Some(Artist {
+        id: ArtistId::new(entry.id)?,
+        name: entry.name,
+        cover: entry.cover,
+    })
 }
 
-impl From<AlbumEntry> for Album {
-    fn from(entry: AlbumEntry) -> Self {
-        Self {
-            id: AlbumId::new(entry.id),
-            title: entry.title,
-            artist: entry.artist,
-            kind: entry.kind,
-            year: entry.year,
-            cover: entry.cover,
-        }
-    }
+fn to_album(entry: AlbumEntry) -> Option<Album> {
+    Some(Album {
+        id: AlbumId::new(entry.id)?,
+        title: entry.title,
+        artist: entry.artist,
+        kind: entry.kind,
+        year: entry.year,
+        cover: entry.cover,
+    })
 }
 
 fn parse<T: DeserializeOwned>(answer: Value) -> Result<T, CatalogError> {
     serde_json::from_value(answer)
-        .map_err(|error| CatalogError(format!("unexpected yt-dlp answer: {error}")))
+        .map_err(|error| CatalogError::Unavailable(format!("unexpected yt-dlp answer: {error}")))
 }
 
 pub fn parse_search(answer: Value) -> Result<SearchResults, CatalogError> {
     let search: Search = parse(answer)?;
     Ok(SearchResults {
         tracks: search.entries.into_iter().filter_map(to_track).collect(),
-        artists: search.artists.into_iter().map(Artist::from).collect(),
-        albums: search.albums.into_iter().map(Album::from).collect(),
+        artists: search.artists.into_iter().filter_map(to_artist).collect(),
+        albums: search.albums.into_iter().filter_map(to_album).collect(),
     })
 }
 
 pub fn parse_artist(id: &ArtistId, answer: Value) -> Result<ArtistPage, CatalogError> {
+    if answer["found"] == false {
+        return Err(CatalogError::NoArtistPage);
+    }
     let page: ArtistAnswer = parse(answer)?;
     Ok(ArtistPage {
         artist: Artist {
@@ -115,7 +115,7 @@ pub fn parse_artist(id: &ArtistId, answer: Value) -> Result<ArtistPage, CatalogE
         },
         album_count: page.album_count,
         tracks: page.entries.into_iter().filter_map(to_track).collect(),
-        albums: page.albums.into_iter().map(Album::from).collect(),
+        albums: page.albums.into_iter().filter_map(to_album).collect(),
     })
 }
 
@@ -131,7 +131,7 @@ pub fn parse_album(id: &AlbumId, answer: Value) -> Result<AlbumPage, CatalogErro
             year: head.year,
             cover: head.cover,
         },
-        artist_id: page.artist_id.map(ArtistId::new),
+        artist_id: page.artist_id.and_then(ArtistId::new),
         tracks: page.entries.into_iter().filter_map(to_track).collect(),
     })
 }

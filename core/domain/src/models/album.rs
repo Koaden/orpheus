@@ -8,8 +8,10 @@ use super::{ArtistId, Track};
 pub struct AlbumId(String);
 
 impl AlbumId {
-    pub fn new(id: impl Into<String>) -> Self {
-        Self(id.into())
+    /// None for a blank one, which names nothing.
+    pub fn new(id: impl Into<String>) -> Option<Self> {
+        let id = id.into();
+        (!id.trim().is_empty()).then_some(Self(id))
     }
 }
 
