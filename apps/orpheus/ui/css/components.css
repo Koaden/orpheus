@@ -476,23 +476,23 @@ label {
 }
 
 /* The bar is thin, the input around it stays tall enough for a finger. */
-#seek,
+[data-seek],
 #volume {
   appearance: none;
 }
 
-#seek {
+[data-seek] {
   /* Where the thumb is, so that the fill ends under it. */
   --filled: calc(5px + (100% - 10px) * var(--played, 0));
 }
 
-#seek::-webkit-slider-runnable-track,
+[data-seek]::-webkit-slider-runnable-track,
 #volume::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: var(--radius-full);
 }
 
-#seek::-webkit-slider-runnable-track {
+[data-seek]::-webkit-slider-runnable-track {
   background: linear-gradient(
     to right,
     var(--color-accent) var(--filled),
@@ -509,7 +509,7 @@ label {
   );
 }
 
-#seek::-webkit-slider-thumb,
+[data-seek]::-webkit-slider-thumb,
 #volume::-webkit-slider-thumb {
   appearance: none;
   width: 10px;
@@ -519,7 +519,7 @@ label {
   background: var(--color-text);
 }
 
-#seek:disabled::-webkit-slider-thumb {
+[data-seek]:disabled::-webkit-slider-thumb {
   visibility: hidden;
 }
 
@@ -854,4 +854,22 @@ label {
 /* A picture without an address shows its background, not the mark of a broken one. */
 img.cover:not([src]) {
   content: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+}
+
+/* A thin line, with a mouse only: a finger scrolls under a bar that already hides itself. */
+@media (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: var(--radius-full);
+    background: rgb(255 255 255 / 24%) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(255 255 255 / 40%);
+  }
 }

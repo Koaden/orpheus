@@ -8,7 +8,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 | M2 | Desktop and Android apps | done, experimental |
 | M3 | Front-end foundations | done |
 | M4 | Library | done |
-| M5 | Lyrics | planned |
+| M5 | Lyrics | done |
 | M6 | Languages | planned |
 | M7 | Sync between devices | later |
 | M8 | Statistics | later |
@@ -67,8 +67,8 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 
 ## M5: Lyrics
 
-- [ ] Lyrics of the current track
-- [ ] Synchronised lyrics when available
+- [x] Lyrics of the current track
+- [x] Synchronised lyrics when available
 
 ## M6: Languages
 

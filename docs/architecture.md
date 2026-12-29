@@ -26,6 +26,8 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `CollectionLibrary` | keep the artists followed and the albums saved | SQLite |
 | `TrackFiles` | fetch and delete the audio of a track | yt-dlp |
 | `DownloadLibrary` | keep which tracks are on the device | SQLite |
+| `LyricsSource` | find the lyrics of a track | LRCLIB, then YouTube Music when it has nothing, both asked by the Python workers |
+| `LyricsLibrary` | keep the lyrics of the downloaded tracks | SQLite |
 
 Later milestones add their own ports (sync transport) when they start.
 
@@ -84,6 +86,12 @@ flowchart TD
     KeepResumePoint --> ResumeMemory
     DownloadTracks --> TrackFiles
     DownloadTracks --> DownloadLibrary
+    DownloadTracks --> LyricsSource
+    DownloadTracks --> LyricsLibrary
+    App --> ReadLyrics
+    ReadLyrics --> LyricsSource
+    ReadLyrics --> LyricsLibrary
+    ReadLyrics --> DownloadLibrary
 ```
 
 | Use case | Does |
@@ -94,6 +102,7 @@ flowchart TD
 | `EditCollection` | follows artists and saves albums |
 | `OnDevice` | tells what is downloaded or on its way, and what to download for a list to stay on the device |
 | `DownloadTracks` | keeps tracks on the device, and removes them. Run outside the session, which stays free while one downloads |
+| `ReadLyrics` | gives the lyrics of a track, those kept first. Keeps them for a downloaded track. Run outside the session |
 | `LocalFirst` | a `StreamResolver` that answers with the downloaded file when there is one (decorator) |
 | `LogListens` | looks at the player regularly and puts what was heard into the history |
 | `KeepResumePoint` | keeps where the listening is, to resume at the next launch |

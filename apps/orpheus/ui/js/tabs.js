@@ -6,8 +6,15 @@ const TAB_OF = { playlist: "library", artist: "library", album: "library" };
 let current = { name: START };
 /** The pages to come back to, the latest last. */
 let trail = [];
+const listeners = [];
+
+/** Told each time a page is shown. */
+export function onPage(listener) {
+  listeners.push(listener);
+}
 
 function paint({ name }) {
+  listeners.forEach((listener) => listener());
   for (const part of document.querySelectorAll("[data-page]")) {
     part.hidden = part.dataset.page !== name;
   }

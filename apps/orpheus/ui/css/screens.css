@@ -113,9 +113,17 @@
   gap: var(--space-4);
 }
 
-/* Centred in the room the controls leave, and still scrolls from its top on a short screen. */
-.player-body > :first-child {
-  margin-block: auto;
+/* The height of the screen, but for the top of the lyrics, which shows there is more below. */
+.player-main {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: calc(100% - var(--touch-target));
+}
+
+.player-body:has(> .lyrics-card[hidden]) > .player-main {
+  min-height: 100%;
 }
 
 #player {
@@ -127,10 +135,12 @@
 
 /* As large as the screen allows, the controls staying below. */
 #now-cover {
-  width: min(100% - 2 * var(--space-2), max(160px, 100dvh - 440px));
+  width: min(100% - 2 * var(--space-2), max(160px, 100dvh - 488px));
   height: auto;
   aspect-ratio: 1;
   align-self: center;
+  /* Centred in the room the controls leave, and still scrolls from its top on a short screen. */
+  margin-block: auto;
   border-radius: var(--radius-md);
 }
 
@@ -161,7 +171,7 @@
   padding-block: 2px;
 }
 
-#seek {
+[data-seek] {
   width: 100%;
   min-height: var(--space-6);
 }
@@ -195,6 +205,162 @@
 #volume {
   margin-left: var(--space-2);
   vertical-align: middle;
+}
+
+.lyrics-card {
+  flex: none;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-tint, var(--color-surface));
+}
+
+.lyrics-card[hidden] {
+  display: none;
+}
+
+.lyrics-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-target);
+}
+
+.screen-body .lyrics-card-header h2 {
+  padding: 0;
+}
+
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-top {
+  to {
+    --fade-top: var(--space-6);
+  }
+}
+
+@keyframes fade-bottom {
+  from {
+    --fade-bottom: var(--space-6);
+  }
+}
+
+/* Its lines are placed from it, to scroll to one. They fade out on the sides there is more. */
+.lyrics {
+  position: relative;
+  mask-image: linear-gradient(
+    transparent,
+    black var(--fade-top),
+    black calc(100% - var(--fade-bottom)),
+    transparent
+  );
+  animation:
+    fade-top linear both,
+    fade-bottom linear both;
+  animation-timeline: scroll(self);
+  animation-range:
+    0 var(--space-6),
+    calc(100% - var(--space-6)) 100%;
+}
+
+/* A few lines, moved by the song only. */
+.lyrics-card .lyrics {
+  max-height: 15rem;
+  overflow: hidden;
+}
+
+.lyric-line,
+.lyrics-stanza {
+  font-size: var(--font-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.lyric-line,
+.lyrics-stanza span {
+  display: block;
+  padding: var(--space-2) 0;
+}
+
+.lyric-line {
+  width: 100%;
+  background: none;
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.lyric-line[aria-current] {
+  color: var(--color-text);
+}
+
+.lyrics-notice {
+  padding-bottom: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.lyrics-stanza {
+  padding-bottom: var(--space-4);
+}
+
+.lyrics-message {
+  color: var(--color-text-muted);
+}
+
+.lyrics-skeleton {
+  width: 80%;
+  height: var(--space-4);
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-track);
+}
+
+.lyrics-skeleton:nth-child(2) {
+  width: 60%;
+}
+
+.lyrics-skeleton:nth-child(3) {
+  width: 70%;
+}
+
+#lyrics {
+  background: var(--color-tint, var(--color-background));
+}
+
+.header-balance {
+  width: var(--touch-target);
+}
+
+#lyrics-follow {
+  align-self: center;
+  margin: var(--space-2);
+  background: var(--color-surface-raised);
+}
+
+#lyrics-follow[hidden] {
+  display: none;
+}
+
+.lyrics-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.lyrics-controls :is(.progress, .transport) {
+  width: 100%;
 }
 
 .sheet {
