@@ -15,6 +15,7 @@ const texts = {
   "queue.back": "Back to the player",
   "queue.close": "Close the queue",
   "queue.nowPlaying": "Now playing",
+  "queue.byHand": "Added to queue",
   "queue.coming": "Next",
   "queue.nextUp": "Next up",
   "queue.empty": "The queue is empty.",
@@ -30,7 +31,9 @@ const texts = {
   "player.pause": "Pause",
   "player.next": "Next track",
   "player.shuffle": "Shuffle",
-  "player.repeatOne": "Repeat the track",
+  "player.repeat.off": "Repeat: off",
+  "player.repeat.all": "Repeat: all",
+  "player.repeat.one": "Repeat: one",
   "player.volume": "Volume",
 };
 

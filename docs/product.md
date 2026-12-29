@@ -18,7 +18,7 @@ The target, not what exists today: see the [roadmap](../ROADMAP.md).
 - Playlist import from Spotify and Deezer exports.
 
 ## Platforms
-Windows and Android first. iOS last, with no commitment.
+Windows and Android first, then Linux. iOS last, with no commitment.
 
 ## Out of scope
 - Hosting, relaying or sharing audio.

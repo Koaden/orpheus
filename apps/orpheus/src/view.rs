@@ -1,5 +1,5 @@
-use orpheus_domain::Track;
-use serde::Serialize;
+use orpheus_domain::{Repeat, Track};
+use serde::{Deserialize, Serialize};
 
 use crate::platform::{self, Session};
 
@@ -10,16 +10,47 @@ pub struct View {
     queue: Vec<TrackView>,
     /// Position of the current track in the queue.
     position: usize,
+    /// How many of the tracks after it were added by hand.
+    added: usize,
     now: Option<TrackView>,
     /// The track the next button leads to, unknown until the radio has answered.
     following: Option<TrackView>,
     can_skip: bool,
     shuffle: bool,
-    repeat_one: bool,
+    repeat: RepeatMode,
     /// The search the queue was started from.
     source: Option<String>,
     /// None where the device sets the volume.
     volume: Option<u8>,
+}
+
+/// The domain's `Repeat`, as the page says it.
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RepeatMode {
+    Off,
+    All,
+    One,
+}
+
+impl From<Repeat> for RepeatMode {
+    fn from(repeat: Repeat) -> Self {
+        match repeat {
+            Repeat::Off => Self::Off,
+            Repeat::All => Self::All,
+            Repeat::One => Self::One,
+        }
+    }
+}
+
+impl From<RepeatMode> for Repeat {
+    fn from(mode: RepeatMode) -> Self {
+        match mode {
+            RepeatMode::Off => Self::Off,
+            RepeatMode::All => Self::All,
+            RepeatMode::One => Self::One,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Serialize)]
@@ -36,11 +67,12 @@ impl From<&Session> for View {
             results: session.results().iter().map(TrackView::from).collect(),
             queue: session.queue().tracks().map(TrackView::from).collect(),
             position: session.queue().position(),
+            added: session.queue().added_count(),
             now: session.play_track.current().map(TrackView::from),
             following: session.queue().following().map(TrackView::from),
             can_skip: session.queue().can_skip(),
             shuffle: session.queue().is_shuffled(),
-            repeat_one: session.queue().is_repeating_one(),
+            repeat: session.queue().repeat().into(),
             source: session.source().map(str::to_owned),
             volume: platform::volume(session),
         }

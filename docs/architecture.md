@@ -27,7 +27,7 @@ Later milestones add their own ports (library storage, downloads, sync transport
 - Ports are traits, used through generics. `dyn` only when the implementation is chosen at run time.
 - Synchronous code, threads for what runs aside. `async`, if sync needs it, stays inside its adapter.
 - A track has its own id, derived from its first source, so the source can be replaced later.
-- Queue rules live in `Queue`: start position, shuffle, repeat one, end of queue (radio by default, stop, repeat).
+- Queue rules live in `Queue`: start position, tracks added by hand (played before the rest, left out of the shuffle), shuffle, repeat (off, all, one). With repeat off, the radio follows the last track.
 
 ## Naming
 The same word in every layer.

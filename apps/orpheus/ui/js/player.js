@@ -6,6 +6,8 @@ import { text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
 
+const REPEAT_AFTER = { off: "all", all: "one", one: "off" };
+
 /** Whether the listener is dragging the position, which then must not move by itself. */
 let seeking = false;
 /** The track the position is being chosen along, which may end meanwhile. */
@@ -56,7 +58,7 @@ function showLength(now) {
   else showPosition(0);
 }
 
-function show({ now, queue, following, can_skip, shuffle, repeat_one, source, volume }) {
+function show({ now, queue, following, can_skip, shuffle, repeat, source, volume }) {
   // Kept in place while empty, so the header does not change height.
   element("source").style.visibility = source === null ? "hidden" : "";
   element("source-query").textContent = source ?? "";
@@ -75,7 +77,8 @@ function show({ now, queue, following, can_skip, shuffle, repeat_one, source, vo
     showPosition(0);
   }
   shownTrack = now?.id;
-  showToggles({ shuffle, repeat_one });
+  showShuffle(shuffle);
+  showRepeat(repeat);
   element("next-up").hidden = !following;
   element("next-title").textContent = following?.title ?? "";
   offer("pause", Boolean(now));
@@ -95,13 +98,17 @@ function offer(action, available) {
   }
 }
 
-function showToggles(pressed) {
-  for (const toggle of document.querySelectorAll("[data-toggle]")) {
-    const on = pressed[toggle.dataset.toggle];
+function showShuffle(on) {
+  for (const toggle of document.querySelectorAll('[data-toggle="shuffle"]')) {
     toggle.setAttribute("aria-pressed", String(on));
-    if (toggle.dataset.toggle === "repeat_one") {
-      toggle.replaceChildren(icon(on ? "repeat-one" : "repeat"));
-    }
+  }
+}
+
+function showRepeat(mode) {
+  for (const toggle of document.querySelectorAll('[data-toggle="repeat"]')) {
+    toggle.setAttribute("aria-pressed", String(mode !== "off"));
+    toggle.setAttribute("aria-label", text(`player.repeat.${mode}`));
+    toggle.replaceChildren(icon(mode === "one" ? "repeat-one" : "repeat"));
   }
 }
 
@@ -179,11 +186,11 @@ function listenToButtons() {
   for (const button of document.querySelectorAll("[data-action]")) {
     button.addEventListener("click", actions[button.dataset.action]);
   }
-  for (const toggle of document.querySelectorAll("[data-toggle]")) {
-    toggle.addEventListener("click", () => {
-      const on = toggle.getAttribute("aria-pressed") !== "true";
-      run(`set_${toggle.dataset.toggle}`, { on });
-    });
+  for (const toggle of document.querySelectorAll('[data-toggle="shuffle"]')) {
+    toggle.addEventListener("click", () => run("set_shuffle", { on: !view.shuffle }));
+  }
+  for (const toggle of document.querySelectorAll('[data-toggle="repeat"]')) {
+    toggle.addEventListener("click", () => run("set_repeat", { mode: REPEAT_AFTER[view.repeat] }));
   }
 }
 
