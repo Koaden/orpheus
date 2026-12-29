@@ -1,5 +1,6 @@
 """Long-lived yt-dlp process: one JSON request per line on stdin, one JSON answer per line."""
 
+import contextlib
 import json
 import os
 import re
@@ -23,6 +24,10 @@ FAST_ATTEMPTS = 3
 RELIABLE_STREAM = stream_options("tv_simply")
 ENTRY_FIELDS = ("id", "title", "channel", "uploader", "duration")
 PLAYABLE_RESULTS = ("song", "video")
+SEARCHED_KINDS = ("songs", "videos", "artists", "albums")
+FOUND_ARTISTS = 3
+FOUND_ALBUMS = 4
+POPULAR_TRACKS = 5
 # The size asked for is written in the address of YouTube Music's pictures.
 PICTURE_SIZE = re.compile(r"=w\d+-h\d+")
 COVER_SIZE = "=w544-h544"
@@ -99,30 +104,106 @@ def cover_url(thumbnails):
     return None
 
 
+def artist_names(result):
+    return ", ".join(artist["name"] for artist in result.get("artists") or [])
+
+
+def first_artist_id(result):
+    return next((a["id"] for a in result.get("artists") or [] if a.get("id")), None)
+
+
+def track_entry(result, cover=None, album=None):
+    listed = result.get("album")
+    return {
+        "id": result["videoId"],
+        "title": result["title"],
+        "channel": artist_names(result),
+        "artist_id": first_artist_id(result),
+        "album": album or (listed.get("id") if isinstance(listed, dict) else None),
+        "duration": result.get("duration_seconds"),
+        "cover": cover or cover_url(result.get("thumbnails")),
+    }
+
+
+def album_entry(result, artist, kind):
+    return {
+        "id": result["browseId"],
+        "title": result["title"],
+        "artist": artist,
+        "kind": result.get("type") or kind,
+        "year": result.get("year"),
+        "cover": cover_url(result.get("thumbnails")),
+    }
+
+
 def search(query, limit, find=_music.search):
-    """The results in YouTube Music's own order, albums and artists left out."""
-    # The unfiltered results mostly come without their duration, the filtered ones have it.
+    """The results in YouTube Music's own order, the playlists left out."""
+    # The unfiltered results mostly come without their details, the filtered ones have them.
     with ThreadPoolExecutor() as pool:
-        timed = [pool.submit(find, query, filter=kind) for kind in ("songs", "videos")]
+        lookups = {kind: pool.submit(find, query, filter=kind) for kind in SEARCHED_KINDS}
         ranked = find(query, filter=None)
-    durations = {
-        result.get("videoId"): result["duration_seconds"]
-        for results in (ranked, *map(results_or_none, timed))
-        for result in results
-        if result.get("duration_seconds")
+    filtered = {kind: results_or_none(lookup) for kind, lookup in lookups.items()}
+    details = {}
+    for result in (*filtered["songs"], *filtered["videos"]):
+        details.setdefault(result.get("videoId"), result)
+    entries = {}
+    for result in ranked:
+        video_id = result.get("videoId")
+        if result["resultType"] in PLAYABLE_RESULTS and video_id:
+            known = {key: value for key, value in result.items() if value}
+            entries[video_id] = track_entry({**details.get(video_id, {}), **known})
+    artists = [
+        {"id": r["browseId"], "name": r["artist"], "cover": cover_url(r.get("thumbnails"))}
+        for r in filtered["artists"]
+        if r.get("browseId")
+    ]
+    albums = [
+        album_entry(r, artist_names(r), "Album") for r in filtered["albums"] if r.get("browseId")
+    ]
+    return {
+        "entries": list(entries.values())[:limit],
+        "artists": artists[:FOUND_ARTISTS],
+        "albums": albums[:FOUND_ALBUMS],
     }
-    entries = {
-        result["videoId"]: {
-            "id": result["videoId"],
-            "title": result["title"],
-            "channel": ", ".join(artist["name"] for artist in result.get("artists") or []),
-            "duration": durations.get(result["videoId"]),
-            "cover": cover_url(result.get("thumbnails")),
-        }
-        for result in ranked
-        if result["resultType"] in PLAYABLE_RESULTS and result.get("videoId")
+
+
+def artist(artist_id, catalog=_music):
+    page = catalog.get_artist(artist_id)
+    songs = page.get("songs") or {}
+    popular = songs.get("results") or []
+    if songs.get("browseId"):
+        # Their playlist tells the durations, which the artist page does not.
+        with contextlib.suppress(Exception):
+            popular = catalog.get_playlist(songs["browseId"], limit=POPULAR_TRACKS)["tracks"]
+    return {
+        "name": page["name"],
+        "cover": cover_url(page.get("thumbnails")),
+        "subscribers": page.get("subscribers"),
+        "entries": [track_entry(t) for t in popular if t.get("videoId")][:POPULAR_TRACKS],
+        "albums": [
+            album_entry(result, page["name"], kind)
+            for section, kind in (("albums", "Album"), ("singles", "Single"))
+            for result in (page.get(section) or {}).get("results") or []
+        ],
     }
-    return {"entries": list(entries.values())[:limit]}
+
+
+def album(album_id, catalog=_music):
+    page = catalog.get_album(album_id)
+    cover = cover_url(page.get("thumbnails"))
+    return {
+        "title": page["title"],
+        "artist": artist_names(page),
+        "artist_id": first_artist_id(page),
+        "kind": page.get("type") or "Album",
+        "year": page.get("year"),
+        "cover": cover,
+        "entries": [
+            track_entry(t, cover=cover, album=album_id)
+            for t in page.get("tracks") or []
+            if t.get("videoId") and t.get("isAvailable", True)
+        ],
+    }
 
 
 def resolve(
@@ -178,6 +259,10 @@ def answer(request):
         case "radio":
             video_id = request["video_id"]
             return listing(f"{watch_url(video_id)}&list=RD{video_id}", request["limit"])
+        case "artist":
+            return artist(request["artist_id"])
+        case "album":
+            return album(request["album_id"])
         case "resolve":
             return resolve(request["video_id"], request["reliable"])
         case "download":

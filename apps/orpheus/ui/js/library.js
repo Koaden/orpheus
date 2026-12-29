@@ -1,6 +1,7 @@
 /** The playlists wherever they are listed: library, first page and sidebar. */
 import { markKept } from "./downloads.js";
 import { element } from "./dom.js";
+import { albumEntry, artistEntry } from "./entries.js";
 import { openPicker } from "./picker.js";
 import { openPlaylist } from "./playlist.js";
 import { artOf, nameOf, onPlaylists, playlists, sizeOf } from "./playlists.js";
@@ -17,6 +18,8 @@ let filter = null;
 let downloads = [];
 /** Which tracks the list of downloads was last read for. */
 let readFor = "";
+let kept = { artists: [], albums: [] };
+let keptFor = "";
 
 function entry(playlist, className, detail) {
   const item = document.createElement("li");
@@ -58,12 +61,21 @@ function showDownloads() {
   element("downloads-empty").hidden = filter !== "downloads" || downloads.length > 0;
 }
 
+/** No chip pressed shows everything but the downloads, which are tracks. */
+const shows = (kind) => filter === null || filter === kind;
+
 function showLibrary() {
-  const listed = filter === "downloads" ? [] : playlists.filter((one) => matches(nameOf(one)));
+  const listed = shows("playlists") ? playlists.filter((one) => matches(nameOf(one))) : [];
+  const artists = shows("artists") ? kept.artists.filter(({ name }) => matches(name)) : [];
+  const albums = shows("albums")
+    ? kept.albums.filter(({ title, artist }) => matches(`${title} ${artist}`))
+    : [];
   element("library").replaceChildren(
     ...listed.map((playlist) =>
       entry(playlist, "track", text("playlist.kind", { size: sizeOf(playlist.size) })),
     ),
+    ...artists.map(artistEntry),
+    ...albums.map(albumEntry),
   );
   element("downloads").hidden = filter !== "downloads";
   showDownloads();
@@ -79,10 +91,25 @@ async function loadDownloads() {
   showDownloads();
 }
 
+async function loadCollection() {
+  try {
+    kept = await invoke("collection");
+  } catch (error) {
+    say(String(error), true);
+    return;
+  }
+  showLibrary();
+}
+
 function followView() {
-  const kept = String(view.downloaded ?? []);
-  if (kept !== readFor) {
-    readFor = kept;
+  const collected = String([view.followed, view.kept_albums]);
+  if (collected !== keptFor) {
+    keptFor = collected;
+    loadCollection();
+  }
+  const downloaded = String(view.downloaded ?? []);
+  if (downloaded !== readFor) {
+    readFor = downloaded;
     loadDownloads();
     return;
   }

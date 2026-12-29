@@ -1,13 +1,17 @@
 /** The page of one playlist. */
 import { tintOf } from "./cover.js";
 import { element } from "./dom.js";
+import { listDownload } from "./downloads.js";
 import {
-  downloadPlaylist,
-  isBusy,
-  isKept,
-  removePlaylistDownload,
-} from "./downloads.js";
-import { artOf, change, LIKED, nameOf, onPlaylists, playlists, sizeOf } from "./playlists.js";
+  artOf,
+  change,
+  lengthOf,
+  LIKED,
+  nameOf,
+  onPlaylists,
+  playlists,
+  sizeOf,
+} from "./playlists.js";
 import { onRender, say, start, view } from "./session.js";
 import { back, showPage } from "./tabs.js";
 import { text } from "./texts.js";
@@ -17,12 +21,7 @@ const { invoke } = window.__TAURI__.core;
 
 let opened = null;
 let tracks = [];
-
-function total(seconds) {
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return text("playlist.minutes", { minutes });
-  return text("playlist.hours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
-}
+let showDownload;
 
 /** The page takes the colour of the cover, the liked songs that of their heart. */
 function showArt(playlist) {
@@ -34,33 +33,6 @@ function showArt(playlist) {
   element("playlist-art").replaceChildren(art);
 }
 
-const allKept = () => tracks.length > 0 && tracks.every(({ id }) => isKept(id));
-
-function showDownload() {
-  const button = element("playlist-download");
-  const kept = allKept();
-  button.hidden = tracks.length === 0;
-  button.classList.toggle("busy", isBusy(opened));
-  button.setAttribute("aria-pressed", String(kept));
-  button.setAttribute("aria-label", text(kept ? "download.remove" : "download.add"));
-}
-
-/** Removing asks for a second press: getting the tracks again takes the network. */
-async function pressDownload() {
-  const button = element("playlist-download");
-  if (isBusy(opened)) return;
-  if (allKept() && button.dataset.sure !== opened) {
-    button.dataset.sure = opened;
-    say(text("download.removeSure"));
-    return;
-  }
-  delete button.dataset.sure;
-  const done = allKept() ? removePlaylistDownload(opened) : downloadPlaylist(opened);
-  showDownload();
-  await done;
-  showDownload();
-}
-
 function showRows() {
   const rows = tracks.map((track, index) => {
     const row = playlistRow(track, () => start("play_playlist", { id: opened, index }, track));
@@ -68,7 +40,7 @@ function showRows() {
     return row;
   });
   element("playlist-tracks").replaceChildren(...rows);
-  showDownload();
+  showDownload(opened, tracks);
 }
 
 /** Reads the playlist again, and leaves the page of one that is gone. */
@@ -84,7 +56,7 @@ async function load() {
   element("playlist-name").textContent = nameOf(playlist);
   element("playlist-size").textContent = text("playlist.kind", { size: sizeOf(tracks.length) });
   const seconds = tracks.reduce((sum, track) => sum + (track.seconds ?? 0), 0);
-  element("playlist-length").textContent = seconds ? total(seconds) : "";
+  element("playlist-length").textContent = seconds ? lengthOf(seconds) : "";
   element("playlist-play").hidden = tracks.length === 0;
   element("playlist-empty").hidden = tracks.length > 0;
   element("playlist-more").hidden = opened === LIKED;
@@ -95,10 +67,9 @@ async function load() {
 export function openPlaylist(id) {
   opened = id;
   tracks = [];
-  delete element("playlist-download").dataset.sure;
   element("playlist-tracks").replaceChildren();
-  showDownload();
-  showPage("playlist");
+  showDownload(id, tracks);
+  showPage("playlist", id, () => openPlaylist(id));
   load();
 }
 
@@ -128,7 +99,10 @@ export function openPlaylistPage() {
     showPage("search");
     element("query").focus();
   });
-  element("playlist-download").addEventListener("click", pressDownload);
+  showDownload = listDownload(element("playlist-download"), {
+    download: "download_playlist",
+    remove: "remove_playlist_download",
+  });
   element("playlist-play").addEventListener("click", () =>
     start("play_playlist", { id: opened, index: 0 }),
   );

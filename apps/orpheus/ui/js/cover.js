@@ -37,6 +37,19 @@ export function showLargeCover(picture, url) {
   showCover(picture, url?.replace("/mqdefault.jpg", "/maxresdefault.jpg"));
 }
 
+/** Gives the top of a page the colour of a picture it does not have to show. */
+export function tintFrom(hero, url) {
+  hero.style.removeProperty("--hero");
+  hero.dataset.tint = url ?? "";
+  if (!url) return;
+  const picture = new Image();
+  prepare(picture);
+  picture.onload = () => {
+    if (hero.dataset.tint === url) hero.style.setProperty("--hero", tintOf(picture));
+  };
+  picture.src = url;
+}
+
 /** The average colour of the middle square, the vivid pixels counting more, then darkened. */
 export function tintOf(picture) {
   const canvas = document.createElement("canvas");

@@ -170,10 +170,7 @@ fn records_what_was_being_heard_when_closed() -> Result<(), SessionError> {
 }
 
 fn session_with(player: &RecordingPlayer, library: MemoryLibrary) -> Listener {
-    let catalog = FixedCatalog {
-        found: Vec::new(),
-        radio: Vec::new(),
-    };
+    let catalog = FixedCatalog::default();
     Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library)
 }
 

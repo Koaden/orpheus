@@ -24,13 +24,49 @@ export function toggleDownload({ id }) {
   return perform(id, "download", { track: id }, "download.done");
 }
 
-export function downloadPlaylist(id) {
-  say(text("download.busy"));
-  return perform(id, "download_playlist", { id }, "download.done");
-}
+/**
+ * The button that keeps a whole list on the device, or removes it, through the
+ * two commands given. Returns what tells it which list it is about.
+ */
+export function listDownload(button, { download, remove }) {
+  let id = null;
+  let tracks = [];
+  const allKept = () => tracks.length > 0 && tracks.every((track) => isKept(track.id));
 
-export function removePlaylistDownload(id) {
-  return perform(id, "remove_playlist_download", { id }, "download.removed");
+  function paint() {
+    const kept = allKept();
+    button.hidden = tracks.length === 0;
+    button.classList.toggle("busy", isBusy(id));
+    button.setAttribute("aria-pressed", String(kept));
+    button.setAttribute("aria-label", text(kept ? "download.remove" : "download.add"));
+  }
+
+  // Removing asks for a second press: getting the tracks again takes the network.
+  async function press() {
+    if (isBusy(id)) return;
+    const kept = allKept();
+    if (kept && button.dataset.sure !== id) {
+      button.dataset.sure = id;
+      say(text("download.removeSure"));
+      return;
+    }
+    delete button.dataset.sure;
+    if (!kept) say(text("download.busy"));
+    const done = kept
+      ? perform(id, remove, { id }, "download.removed")
+      : perform(id, download, { id }, "download.done");
+    paint();
+    await done;
+    paint();
+  }
+
+  button.addEventListener("click", press);
+  return (nextId, nextTracks) => {
+    if (nextId !== id) delete button.dataset.sure;
+    id = nextId;
+    tracks = nextTracks;
+    paint();
+  };
 }
 
 /** A line that starts with a mark when what it describes is on the device. */

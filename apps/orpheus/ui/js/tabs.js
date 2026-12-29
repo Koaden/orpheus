@@ -1,14 +1,13 @@
 /** The pages the tab bar leads to, and those reached from them. */
 const START = "home";
-/** A page without a tab of its own lights the one it belongs to. */
-const TAB_OF = { playlist: "library" };
+/** A page without a tab of its own lights the one it belongs to, and can be left. */
+const TAB_OF = { playlist: "library", artist: "library", album: "library" };
 
-let shown = START;
-let before = START;
+let current = { name: START };
+/** The pages to come back to, the latest last. */
+let trail = [];
 
-export function showPage(name) {
-  if (name !== shown) before = shown;
-  shown = name;
+function paint({ name }) {
   for (const part of document.querySelectorAll("[data-page]")) {
     part.hidden = part.dataset.page !== name;
   }
@@ -18,10 +17,22 @@ export function showPage(name) {
   }
 }
 
+export const isShown = (name, id) => current.name === name && current.id === id;
+
+/** `restore` fills the page again when it is come back to. */
+export function showPage(name, id, restore) {
+  if (!(name in TAB_OF)) trail = [];
+  else if (!isShown(name, id)) trail.push(current);
+  current = { name, id, restore };
+  paint(current);
+}
+
 /** Goes back one step, and says whether there was anywhere to go back from. */
 export function back() {
-  if (shown === START) return false;
-  showPage(shown in TAB_OF ? before : START);
+  if (current.name === START) return false;
+  current = trail.pop() ?? { name: START };
+  paint(current);
+  current.restore?.();
   return true;
 }
 

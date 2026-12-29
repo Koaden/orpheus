@@ -1,3 +1,4 @@
+mod discography;
 mod download_tracks;
 mod edit_playlists;
 mod fakes;

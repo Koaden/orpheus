@@ -8,12 +8,15 @@ use std::time::Duration;
 use orpheus_application::PlayQueueError;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
-use orpheus_domain::{PlaylistId, Track};
+use orpheus_domain::{AlbumId, ArtistId, PlaylistId, Track};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::platform::{Downloads, Session};
-use crate::view::{PlaylistView, RepeatMode, TrackView, View};
+use crate::view::{
+    AlbumPageView, AlbumView, ArtistPageView, ArtistView, CollectionView, PlaylistView, RepeatMode,
+    TrackView, View,
+};
 
 const TICK: Duration = Duration::from_millis(500);
 
@@ -337,6 +340,96 @@ pub fn remove_playlist_download<R: Runtime>(
 ) -> Result<(), String> {
     let tracks = tracks_of(&app, id)?;
     discard(&app, downloads.inner().clone(), &tracks)
+}
+
+#[tauri::command(async)]
+pub fn artist(shared: State<'_, Shared>, id: String) -> Result<ArtistPageView, String> {
+    let mut session = shared.lock();
+    let page = session.open_artist(&ArtistId::new(id));
+    page.map(ArtistPageView::from).map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn album(shared: State<'_, Shared>, id: String) -> Result<AlbumPageView, String> {
+    let mut session = shared.lock();
+    let page = session.open_album(&AlbumId::new(id));
+    page.map(AlbumPageView::from).map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn play_artist(shared: State<'_, Shared>, id: String, index: usize) -> Result<(), String> {
+    shared
+        .lock()
+        .play_artist(&ArtistId::new(id), index)
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn play_album(shared: State<'_, Shared>, id: String, index: usize) -> Result<(), String> {
+    shared
+        .lock()
+        .play_album(&AlbumId::new(id), index)
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn set_following(shared: State<'_, Shared>, id: String, following: bool) -> Result<(), String> {
+    let mut session = shared.lock();
+    let id = ArtistId::new(id);
+    if following {
+        session.follow_artist(&id).map_err(to_message)
+    } else {
+        session.collection.unfollow(&id).map_err(to_message)
+    }
+}
+
+#[tauri::command(async)]
+pub fn set_album_saved(shared: State<'_, Shared>, id: String, saved: bool) -> Result<(), String> {
+    let mut session = shared.lock();
+    let id = AlbumId::new(id);
+    if saved {
+        session.save_album(&id).map_err(to_message)
+    } else {
+        session.collection.remove(&id).map_err(to_message)
+    }
+}
+
+#[tauri::command(async)]
+pub fn collection(shared: State<'_, Shared>) -> Result<CollectionView, String> {
+    let session = shared.lock();
+    let artists = session.collection.artists().map_err(to_message)?;
+    let albums = session.collection.albums().map_err(to_message)?;
+    Ok(CollectionView {
+        artists: artists.iter().map(ArtistView::from).collect(),
+        albums: albums.iter().map(AlbumView::from).collect(),
+    })
+}
+
+#[tauri::command(async)]
+pub fn download_album<R: Runtime>(
+    app: AppHandle<R>,
+    downloads: State<'_, Downloads>,
+    id: String,
+) -> Result<(), String> {
+    let tracks = tracks_of_album(&app, id)?;
+    keep(&app, downloads.inner().clone(), &tracks)
+}
+
+#[tauri::command(async)]
+pub fn remove_album_download<R: Runtime>(
+    app: AppHandle<R>,
+    downloads: State<'_, Downloads>,
+    id: String,
+) -> Result<(), String> {
+    let tracks = tracks_of_album(&app, id)?;
+    discard(&app, downloads.inner().clone(), &tracks)
+}
+
+fn tracks_of_album<R: Runtime>(app: &AppHandle<R>, album: String) -> Result<Vec<Track>, String> {
+    let shared = app.state::<Shared>();
+    let mut session = shared.lock();
+    let page = session.open_album(&AlbumId::new(album));
+    page.map(|page| page.tracks.clone()).map_err(to_message)
 }
 
 fn tracks_of<R: Runtime>(app: &AppHandle<R>, playlist: String) -> Result<Vec<Track>, String> {

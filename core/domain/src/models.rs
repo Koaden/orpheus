@@ -1,15 +1,21 @@
+mod album;
+mod artist;
 mod failure_streak;
 mod listen;
 mod playlist;
 mod queue;
+mod search_results;
 mod stream_url;
 mod track;
 mod volume;
 
+pub use album::{Album, AlbumId, AlbumPage};
+pub use artist::{Artist, ArtistId, ArtistPage};
 pub use failure_streak::{AfterFailure, FailureStreak};
 pub use listen::Listen;
 pub use playlist::{Playlist, PlaylistId, PlaylistName};
 pub use queue::{Queue, Repeat};
+pub use search_results::SearchResults;
 pub use stream_url::StreamUrl;
 pub use track::{Source, Track, TrackId};
 pub use volume::Volume;

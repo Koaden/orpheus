@@ -1,6 +1,8 @@
 use std::fmt;
 use std::time::Duration;
 
+use super::{AlbumId, ArtistId};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     YouTube { video_id: String },
@@ -33,6 +35,9 @@ pub struct Track {
     pub source: Source,
     /// The address of the picture that stands for it.
     pub cover: Option<String>,
+    /// Unknown when the source does not tell, as in a radio.
+    pub artist_id: Option<ArtistId>,
+    pub album: Option<AlbumId>,
 }
 
 impl Track {
@@ -49,12 +54,28 @@ impl Track {
             duration,
             source,
             cover: None,
+            artist_id: None,
+            album: None,
         }
     }
 
     pub fn with_cover(self, cover: impl Into<String>) -> Self {
         Self {
             cover: Some(cover.into()),
+            ..self
+        }
+    }
+
+    pub fn with_artist(self, artist_id: ArtistId) -> Self {
+        Self {
+            artist_id: Some(artist_id),
+            ..self
+        }
+    }
+
+    pub fn with_album(self, album: AlbumId) -> Self {
+        Self {
+            album: Some(album),
             ..self
         }
     }

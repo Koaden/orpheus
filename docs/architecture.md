@@ -14,6 +14,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | Port | Purpose | Adapter |
 |---|---|---|
 | `TrackCatalog` | search, radio from a track | ytmusicapi (search), yt-dlp |
+| `Discography` | the page of an artist, of an album | ytmusicapi |
 | `StreamResolver` | turn a track into a playable audio URL | yt-dlp |
 | `AudioPlayer` | play, pause, seek, position, status | mpv (Windows), ExoPlayer (Android) |
 | `VolumeControl` | volume of a player that has its own | mpv (on Android the phone sets it) |
@@ -21,6 +22,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `ListeningHistory` | keep what was listened to | SQLite |
 | `VolumeMemory` | keep the chosen volume | SQLite |
 | `PlaylistLibrary` | keep the playlists and their tracks | SQLite |
+| `CollectionLibrary` | keep the artists followed and the albums saved | SQLite |
 | `TrackFiles` | fetch and delete the audio of a track | yt-dlp |
 | `DownloadLibrary` | keep which tracks are on the device | SQLite |
 
@@ -64,6 +66,9 @@ flowchart TD
     LocalFirst --> DownloadLibrary
     LocalFirst --> StreamResolver
     EditPlaylists --> PlaylistLibrary
+    Session --> EditCollection
+    EditCollection --> CollectionLibrary
+    Session -->|artist and album pages| Discography
     LogListens --> ListeningHistory
     PlayQueue -->|starts a track| PlayTrack
     PlayQueue --> Queue
@@ -77,6 +82,7 @@ flowchart TD
 |---|---|
 | `SearchTracks` | searches the catalog |
 | `EditPlaylists` | creates and deletes playlists, adds and removes their tracks. Liked songs is one that stays |
+| `EditCollection` | follows artists and saves albums |
 | `DownloadTracks` | keeps tracks on the device, and removes them. Run outside the session, which stays free while one downloads |
 | `LocalFirst` | a `StreamResolver` that answers with the downloaded file when there is one (decorator) |
 | `LogListens` | looks at the player regularly and puts what was heard into the history |

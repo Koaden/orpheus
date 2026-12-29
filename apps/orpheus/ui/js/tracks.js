@@ -10,7 +10,7 @@ import { start } from "./session.js";
 import { onSwipeRight } from "./swipe.js";
 import { text } from "./texts.js";
 
-function description(track, tag, detail = track.artist) {
+function description(track, tag, detail = track.artist, lead = coverImage(track.cover)) {
   const created = document.createElement(tag);
   const names = document.createElement("span");
   const title = document.createElement("span");
@@ -24,7 +24,7 @@ function description(track, tag, detail = track.artist) {
   markKept(artist, isKept(track.id));
   length.textContent = duration(track.seconds);
   names.append(title, artist);
-  created.append(coverImage(track.cover), names, length);
+  created.append(lead, names, length);
   return created;
 }
 
@@ -61,15 +61,32 @@ export function resultRow(track, index) {
   return trackRow(track, play, [saveButton(track), moreButton(track)]);
 }
 
-/** In a playlist the length goes with the artist, which leaves room for the title. */
-export function playlistRow(track, action) {
-  const length = duration(track.seconds);
-  const detail = length ? `${track.artist} · ${length}` : track.artist;
-  const play = description(track, "button", detail);
+/** A row whose detail already says all there is, the length not repeated after it. */
+function detailedRow(track, action, detail, lead) {
+  const play = description(track, "button", detail, lead);
   play.type = "button";
   play.classList.add("detailed");
   play.addEventListener("click", action);
   return trackRow(track, play, [saveButton(track), moreButton(track)]);
+}
+
+/** In a playlist the length goes with the artist, which leaves room for the title. */
+export function playlistRow(track, action) {
+  const length = duration(track.seconds);
+  return detailedRow(track, action, length ? `${track.artist} · ${length}` : track.artist);
+}
+
+/** On the artist's page, their name would only repeat itself. */
+export function popularRow(track, action) {
+  return detailedRow(track, action, duration(track.seconds));
+}
+
+/** On the album's page, the place in the album stands for the cover all share. */
+export function numberedRow(track, number, action) {
+  const place = document.createElement("span");
+  place.className = "place";
+  place.textContent = number;
+  return detailedRow(track, action, duration(track.seconds), place);
 }
 
 /** A track of the history, which tapping plays again. */

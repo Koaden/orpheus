@@ -14,11 +14,16 @@ async function press(track) {
   if (!failed) say(text("playlist.likedAdded"));
 }
 
+/** The mark of what is kept in the library, on the button that keeps it. */
+export function paintMark(button, marked, label) {
+  button.classList.toggle("saved", marked);
+  button.replaceChildren(icon(marked ? "circle-check" : "circle-plus"));
+  button.setAttribute("aria-label", label);
+}
+
 export function paintSave(button, track) {
   const saved = Boolean(track) && isSaved(track);
-  button.classList.toggle("saved", saved);
-  button.replaceChildren(icon(saved ? "circle-check" : "circle-plus"));
-  button.setAttribute("aria-label", text(saved ? "playlist.edit" : "playlist.like"));
+  paintMark(button, saved, text(saved ? "playlist.edit" : "playlist.like"));
 }
 
 export function saveButton(track) {

@@ -13,10 +13,16 @@
   </head>
   <body>
     <header data-page="search">
+      <h1 class="page-title mobile-only" data-text="nav.search"></h1>
       <form id="search" class="search-field" role="search">
         <button type="submit" class="icon-button" data-icon="search" data-label="search.submit"></button>
         <input id="query" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="search.label" autocomplete="off" />
       </form>
+      <div id="search-chips" class="chips" hidden>
+        <button type="button" class="chip" data-kind="songs" aria-pressed="false" data-text="search.songs"></button>
+        <button type="button" class="chip" data-kind="artists" aria-pressed="false" data-text="search.artists"></button>
+        <button type="button" class="chip" data-kind="albums" aria-pressed="false" data-text="search.albums"></button>
+      </div>
     </header>
 
     <main>
@@ -37,6 +43,8 @@
         <input id="library-filter" type="search" data-placeholder="library.filter" data-label="library.search" autocomplete="off" hidden />
         <div class="chips">
           <button type="button" class="chip" data-filter="playlists" aria-pressed="false" data-text="library.playlists"></button>
+          <button type="button" class="chip" data-filter="artists" aria-pressed="false" data-text="library.artists"></button>
+          <button type="button" class="chip" data-filter="albums" aria-pressed="false" data-text="library.albums"></button>
           <button type="button" class="chip" data-filter="downloads" aria-pressed="false" data-text="library.downloads"></button>
         </div>
         <ul id="library"></ul>
@@ -71,9 +79,52 @@
         <p id="playlist-empty" class="empty" data-text="playlist.empty" hidden></p>
       </section>
 
+      <section data-page="artist">
+        <div id="artist-hero" class="hero artist-hero">
+          <div class="title-bar">
+            <button type="button" id="artist-back" class="icon-button" data-icon="arrow-left" data-label="playlist.back"></button>
+          </div>
+          <div class="artist-title">
+            <h1 id="artist-name"></h1>
+            <p id="artist-subscribers"></p>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button type="button" id="artist-follow" class="icon-button save"></button>
+          <span class="spacer"></span>
+          <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
+          <button type="button" id="artist-play" class="icon-button play-button" data-icon="play" data-label="artist.play"></button>
+        </div>
+        <h2 id="artist-popular" class="list-heading" data-text="artist.popular"></h2>
+        <ul id="artist-tracks"></ul>
+        <div id="artist-releases">
+          <h2 class="list-heading" data-text="artist.albums"></h2>
+          <ul id="artist-albums" class="shelf"></ul>
+        </div>
+      </section>
+
+      <section data-page="album">
+        <div id="album-hero" class="hero">
+          <div class="title-bar">
+            <button type="button" id="album-back" class="icon-button" data-icon="arrow-left" data-label="playlist.back"></button>
+          </div>
+          <img id="album-art" class="cover" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" />
+          <h1 id="album-title"></h1>
+          <button type="button" id="album-artist"></button>
+          <p id="album-about"></p>
+          <div class="hero-actions">
+            <button type="button" id="album-save" class="icon-button save"></button>
+            <button type="button" id="album-download" class="icon-button toggle" aria-pressed="false" data-icon="download" data-label="download.add"></button>
+            <span class="spacer"></span>
+            <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
+            <button type="button" id="album-play" class="icon-button play-button" data-icon="play" data-label="album.play"></button>
+          </div>
+        </div>
+        <ul id="album-tracks"></ul>
+      </section>
+
       <section data-page="search">
         <p id="empty" class="empty" data-text="search.empty"></p>
-        <h2 id="results-heading" class="list-heading desktop-only" data-text="search.songs" hidden></h2>
         <ul id="results"></ul>
       </section>
     </main>
@@ -119,6 +170,12 @@
         </button>
         <button type="button" id="menu-playlist" class="menu-action" data-icon="circle-plus">
           <span data-text="playlist.addTo"></span>
+        </button>
+        <button type="button" id="menu-artist-page" class="menu-action" data-icon="chevron-right">
+          <span data-text="track.artist"></span>
+        </button>
+        <button type="button" id="menu-album" class="menu-action" data-icon="chevron-right">
+          <span data-text="track.album"></span>
         </button>
         <button type="button" id="menu-download" class="menu-action" data-icon="download">
           <span id="menu-download-label"></span>

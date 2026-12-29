@@ -135,7 +135,8 @@ dialog .toast {
 
 .loading [data-action="pause"]::after,
 .busy::after,
-.searching::after {
+.searching::after,
+.pending::after {
   content: "";
   width: 20px;
   height: 20px;
@@ -155,6 +156,17 @@ dialog .toast {
 .searching::after {
   flex: none;
   margin: 0 var(--space-3);
+}
+
+.pending::after {
+  display: block;
+  margin: var(--space-5) auto;
+}
+
+/* Nothing of the last page stays while the next one is read, only the way back. */
+.pending > :not(.hero),
+.pending .hero > :not(.title-bar) {
+  display: none !important;
 }
 
 @keyframes spin {
@@ -613,4 +625,86 @@ label {
 .card small {
   color: var(--color-text-muted);
   font-size: var(--font-xs);
+}
+
+.round.cover {
+  border-radius: var(--radius-full);
+}
+
+.row-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.artist-hero {
+  display: flex;
+  flex-direction: column;
+  min-height: 176px;
+}
+
+.artist-title {
+  margin-top: auto;
+}
+
+.artist-title h1 {
+  font-size: var(--font-2xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.artist-title p,
+#album-about {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+/* Albums side by side. */
+.shelf {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.shelf .card {
+  width: 112px;
+}
+
+#album-art {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 0 auto var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+#album-title {
+  font-size: var(--font-xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+#album-artist {
+  padding: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+}
+
+#album-artist:disabled {
+  cursor: default;
+}
+
+/* The place of a track in its album, as wide as a cover would be narrow. */
+.place {
+  flex: none;
+  width: var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }

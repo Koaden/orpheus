@@ -71,7 +71,12 @@ function showSource(source) {
   element("source").style.visibility = source ? "" : "hidden";
   if (!source) return;
   const downloads = source.kind === "downloads";
-  const kinds = { search: "player.fromSearch", playlist: "player.fromPlaylist" };
+  const kinds = {
+    search: "player.fromSearch",
+    playlist: "player.fromPlaylist",
+    artist: "player.fromArtist",
+    album: "player.fromAlbum",
+  };
   element("source-kind").textContent = text(kinds[source.kind] ?? "player.from");
   element("source-name").textContent = downloads
     ? text("library.downloads")

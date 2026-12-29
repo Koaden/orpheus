@@ -3,8 +3,8 @@ use std::time::Duration;
 use std::{env, fs, process};
 
 use orpheus_domain::{
-    DownloadLibrary, HistoryError, LibraryError, Listen, ListeningHistory, PlaylistId,
-    PlaylistLibrary, PlaylistName, Volume, VolumeMemory,
+    Artist, ArtistId, CollectionLibrary, DownloadLibrary, HistoryError, LibraryError, Listen,
+    ListeningHistory, PlaylistId, PlaylistLibrary, PlaylistName, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::track;
@@ -99,5 +99,27 @@ fn keeps_downloads_as_long_as_their_file_is_there() -> Result<(), Box<dyn std::e
     library.forget_download(&track("a").id)?;
 
     assert!(library.downloads()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn keeps_the_followed_artists_between_launches() -> Result<(), LibraryError> {
+    let path = database("collection");
+    let open = || SqliteLibrary::open(&path).map_err(|error| LibraryError(error.0));
+    let artist = |id: &str| Artist {
+        id: ArtistId::new(id),
+        name: id.into(),
+        cover: None,
+    };
+    let mut library = open()?;
+    library.follow_artist(&artist("first"))?;
+    library.follow_artist(&artist("second"))?;
+    library.follow_artist(&artist("gone"))?;
+    library.unfollow_artist(&ArtistId::new("gone"))?;
+    drop(library);
+
+    let kept = open()?.followed_artists()?;
+
+    assert_eq!(vec![artist("second"), artist("first")], kept);
     Ok(())
 }

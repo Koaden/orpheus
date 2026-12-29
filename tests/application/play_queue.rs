@@ -2,7 +2,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use orpheus_application::{PlayQueueError, Session, SessionError};
-use orpheus_domain::{CatalogError, Repeat, Track, TrackCatalog};
+use orpheus_domain::{
+    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, Repeat, SearchResults,
+    Track, TrackCatalog,
+};
 use orpheus_tests::{AlwaysFirst, track};
 
 use crate::fakes::{MemoryLibrary, RecordingPlayer, UrlFromId, searched, with_radio};
@@ -143,14 +146,27 @@ struct FlakyRadio {
 }
 
 impl TrackCatalog for FlakyRadio {
-    fn search(&self, _query: &str) -> Result<Vec<Track>, CatalogError> {
-        Ok(vec![track("a")])
+    fn search(&self, _query: &str) -> Result<SearchResults, CatalogError> {
+        Ok(SearchResults {
+            tracks: vec![track("a")],
+            ..SearchResults::default()
+        })
     }
 
     fn radio(&self, _seed: &Track) -> Result<Vec<Track>, CatalogError> {
         if self.failed.swap(true, Ordering::SeqCst) {
             return Ok(vec![track("b")]);
         }
+        Err(CatalogError("offline".into()))
+    }
+}
+
+impl Discography for FlakyRadio {
+    fn artist(&self, _id: &ArtistId) -> Result<ArtistPage, CatalogError> {
+        Err(CatalogError("offline".into()))
+    }
+
+    fn album(&self, _id: &AlbumId) -> Result<AlbumPage, CatalogError> {
         Err(CatalogError("offline".into()))
     }
 }
