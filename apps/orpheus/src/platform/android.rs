@@ -122,7 +122,7 @@ struct Status {
 
 impl AudioPlayer for ExoAudioPlayer {
     fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
-        let shown = json!({"url": url.0, "title": track.title, "artist": track.artist});
+        let shown = json!({"url": url.0, "title": track.title, "artist": track.artist, "cover": track.cover});
         self.send("play", shown)
     }
 

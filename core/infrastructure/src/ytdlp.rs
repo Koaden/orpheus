@@ -88,6 +88,7 @@ struct Entry {
     channel: Option<String>,
     uploader: Option<String>,
     duration: Option<f64>,
+    cover: Option<String>,
 }
 
 pub fn parse_tracks(answer: Value) -> Result<Vec<Track>, CatalogError> {
@@ -103,5 +104,12 @@ fn to_track(entry: Entry) -> Option<Track> {
         .duration
         .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
     let source = Source::YouTube { video_id: entry.id };
-    Some(Track::new(entry.title?, artist, duration, source))
+    let cover = entry.cover.unwrap_or_else(|| video_cover(&source));
+    Some(Track::new(entry.title?, artist, duration, source).with_cover(cover))
+}
+
+/// The frame of the video, whose middle square is the art of a song.
+pub(crate) fn video_cover(source: &Source) -> String {
+    let Source::YouTube { video_id } = source;
+    format!("https://i.ytimg.com/vi/{video_id}/mqdefault.jpg")
 }

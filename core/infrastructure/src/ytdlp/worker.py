@@ -1,6 +1,7 @@
 """Long-lived yt-dlp process: one JSON request per line on stdin, one JSON answer per line."""
 
 import json
+import re
 import sys
 import threading
 import urllib.request
@@ -21,6 +22,9 @@ FAST_ATTEMPTS = 3
 RELIABLE_STREAM = stream_options("tv_simply")
 ENTRY_FIELDS = ("id", "title", "channel", "uploader", "duration")
 PLAYABLE_RESULTS = ("song", "video")
+# The size asked for is written in the address of YouTube Music's pictures.
+PICTURE_SIZE = re.compile(r"=w\d+-h\d+")
+COVER_SIZE = "=w544-h544"
 
 # A YoutubeDL serves one thread at a time: Android calls this module from several.
 _local = threading.local()
@@ -79,6 +83,15 @@ def results_or_none(lookup):
         return []
 
 
+def cover_url(thumbnails):
+    """The square art of a result, or None for a video, which only has a frame."""
+    for thumbnail in reversed(thumbnails or []):
+        url, sized = PICTURE_SIZE.subn(COVER_SIZE, thumbnail["url"])
+        if sized:
+            return url
+    return None
+
+
 def search(query, limit, find=_music.search):
     """The results in YouTube Music's own order, albums and artists left out."""
     # The unfiltered results mostly come without their duration, the filtered ones have it.
@@ -97,6 +110,7 @@ def search(query, limit, find=_music.search):
             "title": result["title"],
             "channel": ", ".join(artist["name"] for artist in result.get("artists") or []),
             "duration": durations.get(result["videoId"]),
+            "cover": cover_url(result.get("thumbnails")),
         }
         for result in ranked
         if result["resultType"] in PLAYABLE_RESULTS and result.get("videoId")

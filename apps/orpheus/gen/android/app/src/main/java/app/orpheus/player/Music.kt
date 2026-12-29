@@ -1,5 +1,6 @@
 package app.orpheus.player
 
+import android.net.Uri
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -50,9 +51,13 @@ class Music private constructor(private val context: Context) {
 
     private var interrupted = false
 
-    fun play(url: String, title: String, artist: String) {
+    fun play(url: String, title: String, artist: String, cover: String?) {
         resume()
-        val shown = MediaMetadata.Builder().setTitle(title).setArtist(artist).build()
+        val shown = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setArtworkUri(cover?.let(Uri::parse))
+            .build()
         player.setMediaItem(MediaItem.Builder().setUri(url).setMediaMetadata(shown).build())
         player.prepare()
         player.play()

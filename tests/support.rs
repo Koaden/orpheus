@@ -6,6 +6,7 @@ pub fn track(video_id: &str) -> Track {
         video_id: video_id.into(),
     };
     Track::new(video_id, "Artist", None, source)
+        .with_cover(format!("https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"))
 }
 
 pub struct AlwaysFirst;

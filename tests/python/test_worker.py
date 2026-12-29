@@ -100,6 +100,20 @@ class SearchTest(unittest.TestCase):
 
         self.assertEqual(187, entries[0]["duration"])
 
+    def test_asks_for_a_large_square_art(self):
+        thumbnails = [
+            {"url": "https://host/art=w60-h60-l90-rj"},
+            {"url": "https://host/art=w120-h120-l90-rj"},
+        ]
+        ranked = [result("song", "a", thumbnails=thumbnails)]
+
+        self.assertEqual("https://host/art=w544-h544-l90-rj", self.search(ranked)[0]["cover"])
+
+    def test_has_no_art_for_a_video(self):
+        ranked = [result("video", "a", thumbnails=[{"url": "https://host/a/hqdefault.jpg"}])]
+
+        self.assertIsNone(self.search(ranked)[0]["cover"])
+
 
 if __name__ == "__main__":
     unittest.main()

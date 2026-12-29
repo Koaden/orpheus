@@ -1,5 +1,6 @@
 /** A track as a row of a list. */
 import { iconButton } from "./buttons.js";
+import { coverImage } from "./cover.js";
 import { duration } from "./dom.js";
 import { icon } from "./icons.js";
 import { openMenu } from "./menu.js";
@@ -19,7 +20,7 @@ function description(track, tag) {
   artist.textContent = track.artist;
   length.textContent = duration(track.seconds);
   names.append(title, artist);
-  created.append(names, length);
+  created.append(coverImage(track.cover), names, length);
   return created;
 }
 
@@ -53,15 +54,21 @@ export function resultRow(track, index) {
 }
 
 /** A track of the history, which tapping plays again. */
-export function recentRow(track) {
+export function recentCard(track) {
   const row = document.createElement("li");
-  const play = description(track, "button");
-  const body = document.createElement("div");
+  const play = document.createElement("button");
+  const names = document.createElement("span");
+  const title = document.createElement("span");
+  const artist = document.createElement("small");
   play.type = "button";
+  play.className = "card";
+  names.className = "track-names";
+  title.textContent = track.title;
+  artist.textContent = track.artist;
+  names.append(title, artist);
+  play.append(coverImage(track.cover), names);
   play.addEventListener("click", () => start("play_recent", { track: track.id }, track));
-  body.className = "row-body";
-  body.append(play);
-  row.append(body);
+  row.append(play);
   return row;
 }
 
