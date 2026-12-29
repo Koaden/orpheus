@@ -1,5 +1,6 @@
 use orpheus_domain::{
-    LibraryError, Playlist, PlaylistId, PlaylistLibrary, PlaylistName, Track, TrackId,
+    LibraryError, Playlist, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName,
+    PlaylistPicture, Track, TrackId,
 };
 use rusqlite::{Transaction, params};
 use serde_json::json;
@@ -14,9 +15,13 @@ const LIST: &str = "
     )
     SELECT id, name,
         (SELECT count(*) FROM playlist_tracks WHERE playlist = listed.id),
-        (SELECT payload ->> 'cover' FROM playlist_tracks
-            WHERE playlist = listed.id ORDER BY rowid LIMIT 1)
+        (SELECT picture FROM playlist_pictures WHERE playlist = listed.id)
     FROM listed ORDER BY rank
+";
+
+const COVERS: &str = "
+    SELECT payload ->> 'cover' FROM playlist_tracks
+    WHERE playlist = ?1 AND payload ->> 'cover' IS NOT NULL ORDER BY rowid
 ";
 
 /// Appends an event and applies it to the state tables, or neither.
@@ -51,6 +56,7 @@ impl PlaylistLibrary for SqliteLibrary {
     fn playlists(&self) -> Result<Vec<Playlist>, LibraryError> {
         let database = self.database();
         let mut statement = database.prepare(LIST).map_err(unkept)?;
+        let mut covers = database.prepare(COVERS).map_err(unkept)?;
         let rows = statement
             .query_map([], |row| {
                 Ok((
@@ -62,13 +68,18 @@ impl PlaylistLibrary for SqliteLibrary {
             })
             .map_err(unkept)?;
         rows.map(|row| {
-            let (id, name, size, cover) = row.map_err(unkept)?;
+            let (id, name, size, picture) = row.map_err(unkept)?;
+            let picture = picture.and_then(|url| PlaylistPicture::new(url).ok());
+            let covers = covers
+                .query_map([&id], |row| row.get::<_, String>(0))
+                .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
+                .map_err(unkept)?;
             let name = name.and_then(|name| PlaylistName::new(&name).ok());
             Ok(Playlist {
                 id: PlaylistId::new(id),
                 name,
                 size: size as usize,
-                cover,
+                art: PlaylistArt::of(picture, covers),
             })
         })
         .collect()
@@ -111,8 +122,35 @@ impl PlaylistLibrary for SqliteLibrary {
         let payload = json!({"playlist": id});
         self.change("playlist_deleted", &payload, |transaction| {
             transaction.execute("DELETE FROM playlist_tracks WHERE playlist = ?1", [&id])?;
+            transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])?;
             transaction.execute("DELETE FROM playlists WHERE id = ?1", [&id])
         })
+    }
+
+    fn set_playlist_picture(
+        &mut self,
+        playlist: &PlaylistId,
+        picture: Option<&PlaylistPicture>,
+    ) -> Result<(), LibraryError> {
+        let id = playlist.to_string();
+        match picture.map(PlaylistPicture::as_str) {
+            Some(picture) => {
+                let payload = json!({"playlist": id, "picture": picture});
+                self.change("playlist_picture_set", &payload, |transaction| {
+                    transaction.execute(
+                        "INSERT OR REPLACE INTO playlist_pictures
+                            SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
+                        [&id, picture],
+                    )
+                })
+            }
+            None => {
+                let payload = json!({"playlist": id});
+                self.change("playlist_picture_removed", &payload, |transaction| {
+                    transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])
+                })
+            }
+        }
     }
 
     fn add_to_playlist(

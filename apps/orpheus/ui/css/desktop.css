@@ -258,7 +258,8 @@
     font-size: var(--font-sm);
   }
 
-  .track small {
+  .track small,
+  .length {
     font-size: var(--font-xs);
   }
 
@@ -270,7 +271,7 @@
   /* In the queue, the duration follows the artist. */
   #queue .track {
     display: grid;
-    grid-template-columns: auto fit-content(75%) minmax(0, 1fr);
+    grid-template-columns: auto fit-content(100%) minmax(max-content, 1fr);
     align-content: center;
     column-gap: var(--space-1);
   }
@@ -284,8 +285,14 @@
     margin-right: var(--space-2);
   }
 
+  /* The title takes the width there is, without giving its own to the columns. */
   #queue .track-names span {
     grid-column: 2 / -1;
+    contain: inline-size;
+  }
+
+  #queue .track > small {
+    white-space: nowrap;
   }
 
   #queue .track > small:not(:empty)::before {
@@ -297,18 +304,11 @@
   }
 
   .row-body .track {
-    padding-right: var(--space-2);
+    padding-right: var(--space-3);
   }
 
-  /* Keeps a long title clear of the button shown on the row. */
-  .row-body .track-names {
-    margin-right: var(--touch-target);
-  }
-
-  /* Left of the duration, and only for the row being pointed at. */
+  /* Its place is kept, so nothing moves when the row is pointed at. */
   .row-add {
-    position: absolute;
-    right: 128px;
     opacity: 0;
   }
 
@@ -364,13 +364,6 @@
   /* Beside the names, not at the far end of their column. */
   .now-names {
     flex: 0 1 auto;
-  }
-
-  .now h1,
-  .now p {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .now h1 {

@@ -2,13 +2,17 @@
 import { tintOf } from "./cover.js";
 import { element } from "./dom.js";
 import { listDownload } from "./downloads.js";
+import { showMenu } from "./menu.js";
+import { shrink } from "./picture.js";
 import {
   artOf,
   change,
+  hueOf,
   lengthOf,
   LIKED,
   nameOf,
   onPlaylists,
+  pictureOf,
   playlists,
   sizeOf,
 } from "./playlists.js";
@@ -23,14 +27,23 @@ let opened = null;
 let tracks = [];
 let showDownload;
 
-/** The page takes the colour of the cover, the liked songs that of their heart. */
+/** The page takes the colour of the art: the cover, the heart or the letter's. */
 function showArt(playlist) {
   const hero = element("playlist-hero");
   const art = artOf(playlist);
+  const picture = pictureOf(art);
   hero.style.removeProperty("--hero");
   hero.classList.toggle("liked", playlist.id === LIKED);
-  art.addEventListener("load", () => hero.style.setProperty("--hero", tintOf(art)));
+  if (picture) {
+    // A picture that was replaced while loading must not colour the page.
+    picture.addEventListener("load", () => {
+      if (picture.isConnected) hero.style.setProperty("--hero", tintOf(picture));
+    });
+  } else if (playlist.id !== LIKED) {
+    hero.style.setProperty("--hero", `hsl(${hueOf(playlist)} 45% 18%)`);
+  }
   element("playlist-art").replaceChildren(art);
+  element("playlist-art").disabled = playlist.id === LIKED;
 }
 
 function showRows() {
@@ -60,7 +73,7 @@ async function load() {
   element("playlist-play").hidden = tracks.length === 0;
   element("playlist-empty").hidden = tracks.length > 0;
   element("playlist-more").hidden = opened === LIKED;
-  showArt({ ...playlist, cover: tracks[0]?.cover });
+  showArt(playlist);
   showRows();
 }
 
@@ -73,10 +86,36 @@ export function openPlaylist(id) {
   load();
 }
 
-function openDeletion() {
+function openActions() {
   element("delete-label").textContent = text("playlist.delete");
   delete element("playlist-delete").dataset.sure;
-  element("playlist-menu").showModal();
+  element("playlist-unpicture").hidden = !playlists.find(({ id }) => id === opened)?.pictured;
+  showMenu(element("playlist-menu"), element("playlist-more"));
+}
+
+function choosePicture() {
+  element("playlist-menu").close();
+  element("playlist-file").click();
+}
+
+async function setPicture(picture) {
+  await change("set_playlist_picture", { id: opened, picture });
+}
+
+async function importPicture() {
+  const field = element("playlist-file");
+  const [file] = field.files;
+  // So that choosing the same file again is a change.
+  field.value = "";
+  if (!file) return;
+  let picture;
+  try {
+    picture = await shrink(file);
+  } catch {
+    say(text("playlist.pictureUnreadable"), true);
+    return;
+  }
+  await setPicture(picture);
 }
 
 /** Asks for a second press: nothing brings a playlist back. */
@@ -106,7 +145,14 @@ export function openPlaylistPage() {
   element("playlist-play").addEventListener("click", () =>
     start("play_playlist", { id: opened, index: 0 }),
   );
-  element("playlist-more").addEventListener("click", openDeletion);
+  element("playlist-more").addEventListener("click", openActions);
+  element("playlist-art").addEventListener("click", choosePicture);
+  element("playlist-picture").addEventListener("click", choosePicture);
+  element("playlist-unpicture").addEventListener("click", () => {
+    menu.close();
+    setPicture(null);
+  });
+  element("playlist-file").addEventListener("change", importPicture);
   element("playlist-delete").addEventListener("click", remove);
   menu.addEventListener("click", (event) => {
     if (event.target === menu) menu.close();

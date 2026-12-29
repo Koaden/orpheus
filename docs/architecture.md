@@ -21,7 +21,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `Randomness` | shuffle | fastrand |
 | `ListeningHistory` | keep what was listened to | SQLite |
 | `VolumeMemory` | keep the chosen volume | SQLite |
-| `PlaylistLibrary` | keep the playlists and their tracks | SQLite |
+| `PlaylistLibrary` | keep the playlists, their tracks and their pictures | SQLite |
 | `CollectionLibrary` | keep the artists followed and the albums saved | SQLite |
 | `TrackFiles` | fetch and delete the audio of a track | yt-dlp |
 | `DownloadLibrary` | keep which tracks are on the device | SQLite |
@@ -81,7 +81,7 @@ flowchart TD
 | Use case | Does |
 |---|---|
 | `SearchTracks` | searches the catalog |
-| `EditPlaylists` | creates and deletes playlists, adds and removes their tracks. Liked songs is one that stays |
+| `EditPlaylists` | creates and deletes playlists, adds and removes their tracks, gives them a picture. Liked songs is one that stays |
 | `EditCollection` | follows artists and saves albums |
 | `DownloadTracks` | keeps tracks on the device, and removes them. Run outside the session, which stays free while one downloads |
 | `LocalFirst` | a `StreamResolver` that answers with the downloaded file when there is one (decorator) |

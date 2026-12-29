@@ -10,8 +10,8 @@ pub use errors::{
 };
 pub use models::{
     AfterFailure, Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, FailureStreak, Listen,
-    Playlist, PlaylistId, PlaylistName, Queue, Repeat, SearchResults, Source, StreamUrl, Track,
-    TrackId, Volume,
+    Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, Queue, Repeat, SearchResults,
+    Source, StreamUrl, Track, TrackId, Volume,
 };
 pub use ports::{
     AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, PlayerStatus,

@@ -4,7 +4,8 @@ use std::{env, fs, process};
 
 use orpheus_domain::{
     Artist, ArtistId, CollectionLibrary, DownloadLibrary, HistoryError, LibraryError, Listen,
-    ListeningHistory, PlaylistId, PlaylistLibrary, PlaylistName, Volume, VolumeMemory,
+    ListeningHistory, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture,
+    Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::track;
@@ -81,6 +82,21 @@ fn keeps_playlists_and_their_tracks_between_launches() -> Result<(), LibraryErro
     assert_eq!(2, listed.len());
     assert_eq!((None, 1), (listed[0].name.clone(), listed[0].size));
     assert_eq!((Some(name), 1), (listed[1].name.clone(), listed[1].size));
+    Ok(())
+}
+
+#[test]
+fn keeps_the_picture_of_a_playlist_between_launches() -> Result<(), Box<dyn std::error::Error>> {
+    let path = database("pictures");
+    let open = || SqliteLibrary::open(&path);
+    let evening = open()?.create_playlist(&PlaylistName::new("Evening")?)?;
+    let picture = PlaylistPicture::new("data:image/png;base64,AAAA")?;
+
+    open()?.set_playlist_picture(&evening, Some(&picture))?;
+    assert_eq!(PlaylistArt::Picture(picture), open()?.playlists()?[1].art);
+
+    open()?.set_playlist_picture(&evening, None)?;
+    assert_eq!(PlaylistArt::Blank, open()?.playlists()?[1].art);
     Ok(())
 }
 

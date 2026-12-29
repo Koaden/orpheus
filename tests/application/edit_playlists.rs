@@ -1,5 +1,5 @@
 use orpheus_application::{EditPlaylists, EditPlaylistsError};
-use orpheus_domain::{PlaylistError, PlaylistId};
+use orpheus_domain::{PlaylistArt, PlaylistError, PlaylistId};
 use orpheus_tests::track;
 
 use crate::fakes::MemoryLibrary;
@@ -37,5 +37,34 @@ fn keeps_the_liked_songs() {
     assert!(matches!(
         refused,
         Err(EditPlaylistsError::Playlist(PlaylistError::LikedSongsStay))
+    ));
+}
+
+#[test]
+fn shows_the_chosen_picture_until_it_is_removed() -> Result<(), EditPlaylistsError> {
+    let mut playlists = playlists();
+    let evening = playlists.create("Evening")?;
+    let art = |playlists: &EditPlaylists<MemoryLibrary>| {
+        let listed = playlists.all()?;
+        Ok::<_, EditPlaylistsError>(listed.into_iter().nth(1).map(|playlist| playlist.art))
+    };
+
+    playlists.set_picture(&evening, Some("data:image/png;base64,AAAA"))?;
+    assert!(matches!(art(&playlists)?, Some(PlaylistArt::Picture(_))));
+
+    playlists.set_picture(&evening, None)?;
+    assert_eq!(Some(PlaylistArt::Blank), art(&playlists)?);
+    Ok(())
+}
+
+#[test]
+fn leaves_the_liked_songs_their_heart() {
+    let refused = playlists().set_picture(&PlaylistId::liked(), None);
+
+    assert!(matches!(
+        refused,
+        Err(EditPlaylistsError::Playlist(
+            PlaylistError::LikedSongsKeepTheirHeart
+        ))
     ));
 }

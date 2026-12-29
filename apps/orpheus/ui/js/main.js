@@ -6,6 +6,7 @@ import { openHome } from "./home.js";
 import { followDownloads } from "./downloads.js";
 import { drawIcons } from "./icons.js";
 import { openLibrary } from "./library.js";
+import { turnLongLines } from "./marquee.js";
 import { listenToMenu } from "./menu.js";
 import { listenToPicker } from "./picker.js";
 import { openPlayer } from "./player.js";
@@ -33,6 +34,7 @@ desktop.addEventListener("change", () => {
 
 translate(document);
 drawIcons(document);
+turnLongLines();
 openSidebar();
 openTabs();
 openHome();

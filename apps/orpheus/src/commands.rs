@@ -8,7 +8,7 @@ use std::time::Duration;
 use orpheus_application::PlayQueueError;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
-use orpheus_domain::{AlbumId, ArtistId, PlaylistId, Track};
+use orpheus_domain::{AlbumId, ArtistId, PlaylistArt, PlaylistId, Track};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
@@ -207,11 +207,19 @@ pub fn playlists(
                 && tracks
                     .iter()
                     .all(|held| kept.iter().any(|kept| kept.id == held.id));
+            let pictured = matches!(playlist.art, PlaylistArt::Picture(_));
+            let art = match playlist.art {
+                PlaylistArt::Picture(picture) => vec![picture.as_str().to_owned()],
+                PlaylistArt::Mosaic(covers) => covers.into(),
+                PlaylistArt::Cover(cover) => vec![cover],
+                PlaylistArt::Blank => Vec::new(),
+            };
             Ok(PlaylistView {
                 id: playlist.id.to_string(),
                 name: playlist.name.map(|name| name.as_str().to_owned()),
                 size: playlist.size,
-                cover: playlist.cover,
+                art,
+                pictured,
                 holds,
                 downloaded,
             })
@@ -240,6 +248,19 @@ pub fn delete_playlist(shared: State<'_, Shared>, id: String) -> Result<(), Stri
         .lock()
         .playlists
         .delete(&PlaylistId::new(id))
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn set_playlist_picture(
+    shared: State<'_, Shared>,
+    id: String,
+    picture: Option<String>,
+) -> Result<(), String> {
+    shared
+        .lock()
+        .playlists
+        .set_picture(&PlaylistId::new(id), picture.as_deref())
         .map_err(to_message)
 }
 

@@ -60,7 +60,8 @@
             <button type="button" id="playlist-more" class="icon-button" data-icon="more" data-label="playlist.more"></button>
           </div>
           <div class="hero-head">
-            <div id="playlist-art"></div>
+            <button type="button" id="playlist-art" data-label="playlist.picture"></button>
+            <input type="file" id="playlist-file" accept="image/*" hidden />
             <div>
               <h1 id="playlist-name"></h1>
               <p id="playlist-size"></p>
@@ -183,8 +184,14 @@
       </div>
     </dialog>
 
-    <dialog id="playlist-menu" class="sheet" aria-labelledby="delete-label">
+    <dialog id="playlist-menu" class="sheet" data-label="playlist.more">
       <div class="sheet-body">
+        <button type="button" id="playlist-picture" class="menu-action" data-icon="plus">
+          <span data-text="playlist.picture"></span>
+        </button>
+        <button type="button" id="playlist-unpicture" class="menu-action" data-icon="x">
+          <span data-text="playlist.unpicture"></span>
+        </button>
         <button type="button" id="playlist-delete" class="menu-action" data-icon="x">
           <span id="delete-label"></span>
         </button>

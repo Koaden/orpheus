@@ -58,7 +58,10 @@ export function resultRow(track, index) {
   const play = description(track, "button");
   play.type = "button";
   play.addEventListener("click", () => start("play", { index }, track));
-  return trackRow(track, play, [saveButton(track), moreButton(track)]);
+  // After the button shown on hover, so that no hole is left between it and the others.
+  const length = play.lastElementChild;
+  length.className = "length";
+  return trackRow(track, play, [length, saveButton(track), moreButton(track)]);
 }
 
 /** A row whose detail already says all there is, the length not repeated after it. */

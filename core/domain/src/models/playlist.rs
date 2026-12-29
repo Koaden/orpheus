@@ -46,6 +46,64 @@ impl PlaylistName {
     }
 }
 
+/// An image chosen for a playlist, as a data URL small enough to keep.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaylistPicture(String);
+
+const PICTURE_LIMIT: usize = 1_000_000;
+
+impl PlaylistPicture {
+    pub fn new(url: impl Into<String>) -> Result<Self, PlaylistError> {
+        let url = url.into();
+        if !url.starts_with("data:image/") || url.len() > PICTURE_LIMIT {
+            return Err(PlaylistError::PictureRefused);
+        }
+        Ok(Self(url))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The covers a mosaic is made of.
+const MOSAIC: usize = 4;
+
+/// What stands for a playlist where it is listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlaylistArt {
+    /// The image its listener chose.
+    Picture(PlaylistPicture),
+    /// The first covers of its tracks, all different.
+    Mosaic([String; MOSAIC]),
+    /// The cover of its first track, too few being different for a mosaic.
+    Cover(String),
+    /// Nothing to show yet.
+    Blank,
+}
+
+impl PlaylistArt {
+    /// From the image chosen, and the covers of the tracks in their order.
+    pub fn of(picture: Option<PlaylistPicture>, covers: impl IntoIterator<Item = String>) -> Self {
+        if let Some(picture) = picture {
+            return Self::Picture(picture);
+        }
+        let mut different: Vec<String> = Vec::new();
+        for cover in covers {
+            if !different.contains(&cover) {
+                different.push(cover);
+            }
+            if different.len() == MOSAIC {
+                break;
+            }
+        }
+        match <[String; MOSAIC]>::try_from(different) {
+            Ok(mosaic) => Self::Mosaic(mosaic),
+            Err(few) => few.into_iter().next().map_or(Self::Blank, Self::Cover),
+        }
+    }
+}
+
 /// A playlist as it is listed, without its tracks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Playlist {
@@ -53,6 +111,5 @@ pub struct Playlist {
     /// None for the liked songs, which each interface names.
     pub name: Option<PlaylistName>,
     pub size: usize,
-    /// The cover of its first track.
-    pub cover: Option<String>,
+    pub art: PlaylistArt,
 }

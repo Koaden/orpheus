@@ -1,4 +1,4 @@
-use crate::{LibraryError, Playlist, PlaylistId, PlaylistName, Track, TrackId};
+use crate::{LibraryError, Playlist, PlaylistId, PlaylistName, PlaylistPicture, Track, TrackId};
 
 /// The playlists, kept between launches.
 pub trait PlaylistLibrary {
@@ -8,6 +8,12 @@ pub trait PlaylistLibrary {
     fn playlist_tracks(&self, playlist: &PlaylistId) -> Result<Vec<Track>, LibraryError>;
     fn create_playlist(&mut self, name: &PlaylistName) -> Result<PlaylistId, LibraryError>;
     fn delete_playlist(&mut self, playlist: &PlaylistId) -> Result<(), LibraryError>;
+    /// None goes back to the covers of the tracks. Does nothing for a playlist that is gone.
+    fn set_playlist_picture(
+        &mut self,
+        playlist: &PlaylistId,
+        picture: Option<&PlaylistPicture>,
+    ) -> Result<(), LibraryError>;
     /// Does nothing for a track already there, or a playlist that is gone.
     fn add_to_playlist(&mut self, playlist: &PlaylistId, track: &Track)
     -> Result<(), LibraryError>;

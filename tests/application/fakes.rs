@@ -8,9 +8,10 @@ use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
     Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, AudioPlayer, CatalogError,
     CollectionLibrary, Discography, DownloadError, DownloadLibrary, HistoryError, LibraryError,
-    Listen, ListeningHistory, PlayerError, PlayerStatus, Playlist, PlaylistId, PlaylistLibrary,
-    PlaylistName, ResolveError, SearchResults, StreamNeed, StreamResolver, StreamUrl, Track,
-    TrackCatalog, TrackFiles, TrackId, Volume, VolumeControl, VolumeMemory,
+    Listen, ListeningHistory, PlayerError, PlayerStatus, Playlist, PlaylistArt, PlaylistId,
+    PlaylistLibrary, PlaylistName, PlaylistPicture, ResolveError, SearchResults, StreamNeed,
+    StreamResolver, StreamUrl, Track, TrackCatalog, TrackFiles, TrackId, Volume, VolumeControl,
+    VolumeMemory,
 };
 use orpheus_tests::AlwaysFirst;
 
@@ -170,6 +171,7 @@ type Named = (PlaylistId, Option<PlaylistName>);
 pub struct MemoryLibrary {
     pub playlists: Rc<RefCell<Vec<Named>>>,
     pub saved: Rc<RefCell<Vec<(PlaylistId, Track)>>>,
+    pictures: Rc<RefCell<Vec<(PlaylistId, PlaylistPicture)>>>,
     pub volume: Rc<RefCell<Option<Volume>>>,
     pub downloads: MemoryDownloads,
     listens: Rc<RefCell<Vec<Listen>>>,
@@ -237,11 +239,17 @@ impl PlaylistLibrary for MemoryLibrary {
             .chain(self.playlists.borrow().clone())
             .map(|(id, name)| {
                 let tracks = self.playlist_tracks(&id).unwrap_or_default();
+                let pictures = self.pictures.borrow();
+                let picture = pictures.iter().find(|(pictured, _)| *pictured == id);
+                let art = PlaylistArt::of(
+                    picture.map(|(_, picture)| picture.clone()),
+                    tracks.iter().filter_map(|track| track.cover.clone()),
+                );
                 Playlist {
                     id,
                     name,
                     size: tracks.len(),
-                    cover: tracks.first().and_then(|track| track.cover.clone()),
+                    art,
                 }
             })
             .collect())
@@ -268,6 +276,18 @@ impl PlaylistLibrary for MemoryLibrary {
     fn delete_playlist(&mut self, playlist: &PlaylistId) -> Result<(), LibraryError> {
         self.playlists.borrow_mut().retain(|(id, _)| id != playlist);
         self.saved.borrow_mut().retain(|(id, _)| id != playlist);
+        self.pictures.borrow_mut().retain(|(id, _)| id != playlist);
+        Ok(())
+    }
+
+    fn set_playlist_picture(
+        &mut self,
+        playlist: &PlaylistId,
+        picture: Option<&PlaylistPicture>,
+    ) -> Result<(), LibraryError> {
+        let mut pictures = self.pictures.borrow_mut();
+        pictures.retain(|(id, _)| id != playlist);
+        pictures.extend(picture.map(|picture| (playlist.clone(), picture.clone())));
         Ok(())
     }
 
