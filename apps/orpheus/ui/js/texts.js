@@ -5,6 +5,7 @@ const texts = {
   "error.stream": "This track cannot be played right now",
   "error.download": "The download did not finish",
   "error.player": "The audio player stopped working",
+  "error.lyrics": "The lyrics could not be loaded",
   "error.blankName": "Give the playlist a name",
   "error.picture": "This picture cannot be used, or is too large",
   "error.gone": "This track is not there anymore",
@@ -113,6 +114,15 @@ const texts = {
   "player.repeat.all": "Repeat: all",
   "player.repeat.one": "Repeat: one",
   "player.volume": "Volume",
+  "lyrics.title": "Lyrics",
+  "lyrics.open": "Show the lyrics",
+  "lyrics.expand": "Show the lyrics in full screen",
+  "lyrics.close": "Close the lyrics",
+  "lyrics.follow": "Back to current line",
+  "lyrics.unsynced": "These lyrics aren't synced",
+  "lyrics.none": "No lyrics found for this track",
+  "lyrics.instrumental": "This track is instrumental",
+  "lyrics.offline": "You're offline. Lyrics will show once you're back online.",
 };
 
 export function text(key, values = {}) {

@@ -5,18 +5,18 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{PlayQueueError, Problem};
+use orpheus_application::{FollowedLyrics, PlayQueueError, Problem};
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
-use orpheus_domain::{Discography, Track};
+use orpheus_domain::{Discography, Lyrics, Track};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::failure::{Failure, album_id, artist_id, playlist_id, track_id};
-use crate::platform::{Catalog, Downloads, Session};
+use crate::platform::{Catalog, Downloads, LyricsReader, Session};
 use crate::view::{
-    AlbumPageView, AlbumView, ArtistPageView, ArtistView, CollectionView, PlaylistView, RepeatMode,
-    Stage, TrackView, View,
+    AlbumPageView, AlbumView, ArtistPageView, ArtistView, CollectionView, LyricsView, PlaylistView,
+    RepeatMode, Stage, TrackView, View,
 };
 
 const TICK: Duration = Duration::from_millis(500);
@@ -24,8 +24,20 @@ const TICK: Duration = Duration::from_millis(500);
 /// Each is null while the player cannot tell.
 #[derive(Serialize)]
 pub struct Playback {
-    seconds: Option<u64>,
+    milliseconds: Option<u64>,
     paused: Option<bool>,
+    /// The line being sung, for a track whose synced lyrics were shown.
+    line: Option<usize>,
+}
+
+/// Shared with the ticks, which tell the line being sung.
+#[derive(Default)]
+pub struct ShownLyrics(Mutex<FollowedLyrics>);
+
+impl ShownLyrics {
+    fn lock(&self) -> MutexGuard<'_, FollowedLyrics> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 pub struct Shared(Mutex<Session>);
@@ -41,6 +53,7 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, mut session: Session) {
     // Nothing to resume is no reason not to start.
     let _ = session.restore_resume_point();
     app.manage(Shared(Mutex::new(session)));
+    app.manage(ShownLyrics::default());
     let app = app.clone();
     thread::spawn(move || {
         loop {
@@ -162,24 +175,45 @@ pub fn toggle_pause(shared: State<'_, Shared>) -> Result<View, Failure> {
 
 /// Asked while a track is current: it moves, and pauses, without the page.
 #[tauri::command(async)]
-pub fn playback(shared: State<'_, Shared>) -> Playback {
+pub fn playback(shared: State<'_, Shared>, shown: State<'_, ShownLyrics>) -> Playback {
     let mut session = shared.lock();
+    let position = session.play_track.position();
+    let current = session.play_track.current();
     Playback {
-        seconds: session
-            .play_track
-            .position()
-            .map(|position| position.as_secs()),
+        line: current
+            .zip(position)
+            .and_then(|(track, position)| shown.lock().line(track.id(), position)),
+        milliseconds: position
+            .map(|position| u64::try_from(position.as_millis()).unwrap_or(u64::MAX)),
         paused: session.play_track.paused(),
     }
 }
 
+/// Fetched outside the session, which a slow answer would hold up.
 #[tauri::command(async)]
-pub fn seek(shared: State<'_, Shared>, track: String, seconds: u64) -> Result<View, Failure> {
+pub fn lyrics<R: Runtime>(
+    app: AppHandle<R>,
+    reader: State<'_, LyricsReader>,
+    shown: State<'_, ShownLyrics>,
+    track: String,
+) -> Result<LyricsView, Failure> {
+    let track = app.state::<Shared>().lock().shown_track(&track_id(&track)?);
+    let track = track.map_err(Failure::of)?;
+    shown.lock().ask(track.id());
+    let read = reader.inner().clone().read(&track).map_err(Failure::of)?;
+    if let Some(Lyrics::Synced(synced)) = &read {
+        shown.lock().answer(track.id(), synced);
+    }
+    Ok(LyricsView::from(read.as_ref()))
+}
+
+#[tauri::command(async)]
+pub fn seek(shared: State<'_, Shared>, track: String, milliseconds: u64) -> Result<View, Failure> {
     let track = track_id(&track)?;
     act(&shared, |session| {
         session
             .play_track
-            .seek(&track, Duration::from_secs(seconds))
+            .seek(&track, Duration::from_millis(milliseconds))
     })
 }
 
@@ -547,6 +581,10 @@ fn keep<R: Runtime>(
     for track in tracks {
         downloads.download(track).map_err(Failure::of)?;
         show_moved(app, track);
+    }
+    // After all of them, so that none waits for the lyrics of another.
+    for track in tracks {
+        downloads.keep_lyrics(track);
     }
     Ok(())
 }
