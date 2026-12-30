@@ -1,58 +1,59 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Orpheus</title>
+    <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="style.css" />
-    <script src="app.js" defer></script>
+    <script type="module" src="js/main.js"></script>
   </head>
   <body>
     <header>
       <form id="search" role="search">
-        <input id="query" type="search" enterkeyhint="search" placeholder="Titre, artiste…" aria-label="Rechercher" autocomplete="off" />
-        <button type="submit">Chercher</button>
+        <input id="query" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="search.label" autocomplete="off" />
+        <button type="submit" data-text="search.submit"></button>
       </form>
       <nav>
-        <button type="button" data-tab="results" aria-pressed="true">Résultats</button>
-        <button type="button" data-tab="queue" aria-pressed="false">File d'attente</button>
+        <button type="button" data-tab="results" aria-pressed="true" data-text="tabs.results"></button>
+        <button type="button" data-tab="queue" aria-pressed="false" data-text="tabs.queue"></button>
       </nav>
     </header>
 
     <p id="message" role="status" hidden></p>
 
     <main>
-      <p id="empty">Cherche un titre pour commencer.</p>
+      <p id="empty"></p>
       <ul id="results"></ul>
       <ol id="queue" hidden></ol>
     </main>
 
     <footer>
-      <p id="now">Rien en lecture</p>
+      <p id="now"></p>
       <div class="progress">
         <span id="elapsed">0:00</span>
-        <input type="range" id="seek" min="0" value="0" step="1" aria-label="Position dans le morceau" disabled />
+        <input type="range" id="seek" min="0" value="0" step="1" data-label="player.position" disabled />
         <span id="length">0:00</span>
       </div>
       <div class="transport">
-        <button type="button" id="previous" aria-label="Morceau précédent">⏮</button>
-        <button type="button" id="pause" aria-label="Pause ou reprise">⏯</button>
-        <button type="button" id="next" aria-label="Morceau suivant">⏭</button>
-        <button type="button" id="stop" aria-label="Arrêter">⏹</button>
+        <button type="button" id="previous" data-label="player.previous">⏮</button>
+        <button type="button" id="pause" data-label="player.pause">⏯</button>
+        <button type="button" id="next" data-label="player.next">⏭</button>
+        <button type="button" id="stop" data-label="player.stop">⏹</button>
       </div>
       <div class="settings">
-        <button type="button" id="shuffle" aria-pressed="false">Aléatoire</button>
-        <button type="button" id="repeat" aria-pressed="false">Répéter le titre</button>
+        <button type="button" id="shuffle" aria-pressed="false" data-text="player.shuffle"></button>
+        <button type="button" id="repeat" aria-pressed="false" data-text="player.repeatOne"></button>
         <label id="volume-control" hidden>
-          Volume
+          <span data-text="player.volume"></span>
           <input type="range" id="volume" min="0" max="100" step="1" />
         </label>
         <label>
-          À la fin
+          <span data-text="player.end"></span>
           <select id="end">
-            <option value="radio">Radio</option>
-            <option value="stop">Arrêt</option>
-            <option value="repeat">En boucle</option>
+            <option value="radio" data-text="end.radio"></option>
+            <option value="stop" data-text="end.stop"></option>
+            <option value="repeat" data-text="end.repeat"></option>
           </select>
         </label>
       </div>

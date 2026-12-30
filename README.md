@@ -13,7 +13,7 @@ Early stage, built from source. There are no releases yet.
 | Desktop app (Windows) | experimental: search, play, queue, shuffle, repeat, radio |
 | Android app | experimental, same features, notification and lock screen controls |
 
-The apps' interface is in French only for now. What comes next is in the [roadmap](ROADMAP.md).
+The apps' interface is in English only for now. What comes next is in the [roadmap](ROADMAP.md).
 
 ## Quick start (Windows)
 
