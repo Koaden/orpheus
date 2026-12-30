@@ -4,7 +4,7 @@ Bug reports and pull requests are welcome. For a new feature, open an issue firs
 
 ## Setup
 
-Follow the [quick start](README.md#quick-start-windows), then:
+Follow the [quick start](README.md#quick-start-windows), install Node 24 to check the page, then:
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -46,9 +46,21 @@ python -m unittest discover -s tests/python
 cargo deny check
 ```
 
+The page has no build step. Node lints it and tests what runs without a screen:
+
 ```powershell
-Get-ChildItem apps/orpheus/ui/js/*.js | ForEach-Object { Get-Content -Raw $_ | node --input-type=module --check; if (-not $?) { $_.Name } }
+npm ci
 ```
+
+```powershell
+npm run lint
+```
+
+```powershell
+npm test
+```
+
+`npm run format` fixes what the linter can.
 
 ## Rules
 

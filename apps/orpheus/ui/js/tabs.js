@@ -16,7 +16,7 @@ export function onPage(listener) {
 }
 
 function paint({ name }) {
-  listeners.forEach((listener) => listener());
+  for (const listener of listeners) listener();
   for (const part of document.querySelectorAll("[data-page]")) {
     part.hidden = part.dataset.page !== name;
   }

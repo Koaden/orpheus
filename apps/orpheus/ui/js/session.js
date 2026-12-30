@@ -19,7 +19,7 @@ export function onRender(renderer) {
 
 export function render(next) {
   view = next;
-  renderers.forEach((renderer) => renderer(view));
+  for (const renderer of renderers) renderer(view);
 }
 
 export async function refresh() {

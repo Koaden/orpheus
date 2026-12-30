@@ -1,6 +1,7 @@
 /** The playlists wherever they are listed: library, first page and sidebar. */
-import { markKept } from "./downloads.js";
+
 import { element } from "./dom.js";
+import { markKept } from "./downloads.js";
 import { albumEntry, artistEntry } from "./entries.js";
 import { openPicker } from "./picker.js";
 import { openPlaylist } from "./playlist.js";

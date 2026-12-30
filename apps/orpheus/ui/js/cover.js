@@ -73,7 +73,7 @@ export function tintOf(picture) {
   for (let at = 0; at < data.length; at += 4) {
     const pixel = [data[at], data[at + 1], data[at + 2]];
     const weight = 1 + Math.max(...pixel) - Math.min(...pixel);
-    pixel.forEach((channel, index) => (sum[index] += channel * weight));
+    for (const [index, channel] of pixel.entries()) sum[index] += channel * weight;
     weights += weight;
   }
   return darkened(sum.map((channel) => channel / weights));

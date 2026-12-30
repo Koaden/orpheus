@@ -21,7 +21,9 @@ function comingRow(track) {
   const handle = icon("grip");
   handle.classList.add("row-handle");
   row.append(remove, handle);
-  movable(row, coming(), (from, to) => run("move_in_queue", { from: ahead + from, to: ahead + to }));
+  movable(row, coming(), (from, to) =>
+    run("move_in_queue", { from: ahead + from, to: ahead + to }),
+  );
   return row;
 }
 

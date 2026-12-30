@@ -69,7 +69,9 @@ function run() {
   if (moving.size && frame === null) frame = requestAnimationFrame(step);
 }
 
-const resized = new ResizeObserver((entries) => entries.forEach(({ target }) => fit(target)));
+const resized = new ResizeObserver((entries) => {
+  for (const { target } of entries) fit(target);
+});
 const seen = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
     const line = turning.get(target);
@@ -122,10 +124,9 @@ function changed(node) {
 }
 
 export function turnLongLines() {
-  new MutationObserver((mutations) => mutations.forEach(({ target }) => changed(target))).observe(
-    document.body,
-    { childList: true, characterData: true, subtree: true },
-  );
+  new MutationObserver((mutations) => {
+    for (const { target } of mutations) changed(target);
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
   still.addEventListener("change", () => document.querySelectorAll(LINES).forEach(fit));
   document.querySelectorAll(LINES).forEach(watch);
 }

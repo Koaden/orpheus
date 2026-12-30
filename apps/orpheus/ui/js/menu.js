@@ -29,7 +29,8 @@ function artistEntries(track) {
     const label = document.createElement("span");
     entry.type = "button";
     entry.className = "menu-action";
-    label.textContent = credits.length > 1 ? text("track.artistNamed", { name }) : text("track.artist");
+    label.textContent =
+      credits.length > 1 ? text("track.artistNamed", { name }) : text("track.artist");
     entry.append(icon("user"), label);
     entry.addEventListener("click", () => goToArtist(page));
     return [entry];

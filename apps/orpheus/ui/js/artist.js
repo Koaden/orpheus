@@ -19,7 +19,11 @@ function follow() {
   const shown = page.shown();
   if (!shown) return;
   const followed = isFollowed(shown.id);
-  paintMark(element("artist-follow"), followed, text(followed ? "artist.unfollow" : "artist.follow"));
+  paintMark(
+    element("artist-follow"),
+    followed,
+    text(followed ? "artist.unfollow" : "artist.follow"),
+  );
   [...element("artist-tracks").children].forEach((row, index) => {
     row.classList.toggle("playing", shown.content.tracks[index].id === view.now?.id);
   });

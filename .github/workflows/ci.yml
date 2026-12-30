@@ -27,12 +27,14 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m unittest discover -s tests/python
-      # The page has no build step, so only its syntax is checked.
-      - shell: bash
-        run: |
-          for file in apps/orpheus/ui/js/*.js; do
-            node --input-type=module --check < "$file" || { echo "$file"; exit 1; }
-          done
+      # The page has no build step: Node only lints and tests it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
 
   dependencies:
     runs-on: ubuntu-latest

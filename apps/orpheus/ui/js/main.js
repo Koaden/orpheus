@@ -1,15 +1,15 @@
 import { openAlbumPage } from "./album.js";
 import { openArtistPage } from "./artist.js";
-import { closeOnSwipeDown } from "./drag.js";
 import { desktop, element } from "./dom.js";
-import { openHome } from "./home.js";
 import { followDownloads } from "./downloads.js";
+import { closeOnSwipeDown } from "./drag.js";
+import { openHome } from "./home.js";
 import { drawIcons } from "./icons.js";
 import { openLibrary } from "./library.js";
 import { openLyrics } from "./lyrics.js";
 import { turnLongLines } from "./marquee.js";
-import { followNetwork } from "./network.js";
 import { listenToMenu } from "./menu.js";
+import { followNetwork } from "./network.js";
 import { listenToPicker } from "./picker.js";
 import { openPlayer } from "./player.js";
 import { openPlaylistPage } from "./playlist.js";

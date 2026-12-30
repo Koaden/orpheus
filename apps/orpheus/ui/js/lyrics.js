@@ -27,7 +27,8 @@ const isWanted = () => desktop.matches || element("lyrics").open || element("pla
 async function load() {
   const id = view.now?.id;
   if (!id || id === shown.id || !isWanted()) return;
-  const asked = (shown = { id, lyrics: { kind: "loading" } });
+  const asked = { id, lyrics: { kind: "loading" } };
+  shown = asked;
   draw();
   try {
     asked.lyrics = await invoke("lyrics", { track: id });

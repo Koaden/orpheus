@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["apps/orpheus/ui/js/**", "tests/js/**"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 }
+}

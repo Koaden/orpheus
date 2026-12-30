@@ -157,9 +157,7 @@ export function openPlaylistPage() {
     download: "download_playlist",
     remove: "remove_playlist_download",
   });
-  element("playlist-play").addEventListener("click", () =>
-    start("play_playlist", { id: opened }),
-  );
+  element("playlist-play").addEventListener("click", () => start("play_playlist", { id: opened }));
   element("playlist-shuffle").addEventListener("click", () =>
     change("set_playlist_shuffle", { id: opened, on: !current().shuffle }),
   );
