@@ -12,7 +12,7 @@
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <header>
+    <header data-page="search">
       <form id="search" class="search-field" role="search">
         <button type="submit" class="icon-button" data-icon="search" data-label="search.submit"></button>
         <input id="query" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="search.label" autocomplete="off" />
@@ -20,9 +20,18 @@
     </header>
 
     <main>
-      <p id="empty" class="empty" data-text="search.empty"></p>
-      <h2 id="results-heading" class="desktop-only" data-text="search.songs" hidden></h2>
-      <ul id="results"></ul>
+      <section data-page="home">
+        <h1 class="page-title" data-text="nav.home"></h1>
+        <h2 id="recent-heading" class="list-heading" data-text="home.recent" hidden></h2>
+        <ul id="recent"></ul>
+        <p id="recent-empty" class="empty" data-text="home.empty" hidden></p>
+      </section>
+
+      <section data-page="search">
+        <p id="empty" class="empty" data-text="search.empty"></p>
+        <h2 id="results-heading" class="list-heading desktop-only" data-text="search.songs" hidden></h2>
+        <ul id="results"></ul>
+      </section>
     </main>
 
     <section id="mini-player" class="mini-player" hidden>
@@ -35,7 +44,10 @@
 
     <nav class="tab-bar" data-label="nav.label">
       <button type="button" id="toggle-sidebar" class="icon-button desktop-only"></button>
-      <button type="button" id="tab-search" class="tab" aria-current="page" data-icon="search" data-label="nav.search">
+      <button type="button" class="tab" data-tab="home" data-icon="home" data-label="nav.home">
+        <span data-text="nav.home"></span>
+      </button>
+      <button type="button" id="tab-search" class="tab" data-tab="search" data-icon="search" data-label="nav.search">
         <span data-text="nav.search"></span>
       </button>
     </nav>

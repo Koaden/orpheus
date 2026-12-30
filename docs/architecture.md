@@ -6,7 +6,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 |---|---|---|
 | `core/domain` | `models/` (`Track`, `Queue`, business rules), `ports/`, `errors/` | nothing |
 | `core/application` | use cases | domain |
-| `core/infrastructure` | adapters (yt-dlp, mpv, later SQLite and sync) | domain |
+| `core/infrastructure` | adapters (yt-dlp, mpv, SQLite, later sync) | domain |
 | `apps/orpheus` | Tauri app, Android and desktop: commands, views, page in `ui/`, wiring | all |
 
 ## Ports
@@ -18,6 +18,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `AudioPlayer` | play, pause, seek, position, status | mpv (Windows), ExoPlayer (Android) |
 | `VolumeControl` | volume of a player that has its own | mpv (on Android the phone sets it) |
 | `Randomness` | shuffle | fastrand |
+| `ListeningHistory` | keep what was listened to | SQLite |
 
 Later milestones add their own ports (library storage, downloads, sync transport) when they start.
 
@@ -50,6 +51,8 @@ flowchart TD
     App -->|pause, seek, stop, volume| PlayTrack
     Session --> SearchTracks
     Session --> PlayQueue
+    Session --> LogListens
+    LogListens --> ListeningHistory
     PlayQueue -->|starts a track| PlayTrack
     PlayQueue --> Queue
     PlayQueue --> RadioLoader
@@ -61,16 +64,17 @@ flowchart TD
 | Use case | Does |
 |---|---|
 | `SearchTracks` | searches the catalog |
+| `LogListens` | looks at the player regularly and puts what was heard into the history |
 | `PlayQueue` | chooses which track: play, add, next, previous, end of track, shuffle, repeat, radio |
 | `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |
 
-## Local-first sync (planned)
-Not implemented yet: milestones M4 and M7 of the [roadmap](../ROADMAP.md).
+## Local-first sync
+The log is there since M4, the exchange between devices is M7 of the [roadmap](../ROADMAP.md).
 - Every device holds a full copy. There is no server and no account.
 - Each change is an event in an append-only log: track added to or removed from a playlist, track listened (when, how long). State is rebuilt from the log.
 - Devices are paired once, then exchange the events they miss when both are on the same network.
-- Events carry a unique id and a device id, so merging is idempotent. Ordering must not rely on device clocks alone: to be designed in M4.
-- Listens are logged from the first version of the library, otherwise history is lost.
+- An event is identified by its device and its number there, so merging is idempotent. Ordering must not rely on device clocks alone: listens need no order, it is to be designed with the first events that do (playlists).
+- A listen counts the time actually heard: pauses and jumps are left out. The one under way is held aside, and recorded at the next launch if the app was killed.
 - Downloaded files are not synced.
 - The log is the reference. State tables are updated in the same transaction and can be rebuilt from it.
 

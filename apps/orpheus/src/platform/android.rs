@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use orpheus_application::Session as ApplicationSession;
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
-use orpheus_infrastructure::{SystemRandomness, YtDlp, YtDlpBridge, read_answer};
+use orpheus_infrastructure::{
+    SqliteListeningHistory, SystemRandomness, YtDlp, YtDlpBridge, read_answer,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -15,9 +17,15 @@ use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
 use tauri::{AppHandle, Emitter, Wry};
 
 use crate::commands;
+use crate::platform;
 
-pub type Session =
-    ApplicationSession<YtDlp<Native>, YtDlp<Native>, ExoAudioPlayer, SystemRandomness>;
+pub type Session = ApplicationSession<
+    YtDlp<Native>,
+    YtDlp<Native>,
+    ExoAudioPlayer,
+    SystemRandomness,
+    SqliteListeningHistory,
+>;
 
 /// The buttons of the phone set the volume: the app has none of its own.
 pub fn volume(_session: &Session) -> Option<u8> {
@@ -31,7 +39,8 @@ pub fn plugin() -> TauriPlugin<Wry> {
                 Native(api.register_android_plugin("app.orpheus.player", "OrpheusPlugin")?);
             let youtube = YtDlp::with_bridge(native.clone());
             let player = ExoAudioPlayer(native.clone());
-            let session = Session::new(youtube.clone(), youtube, player, SystemRandomness);
+            let history = platform::history(app)?;
+            let session = Session::new(youtube.clone(), youtube, player, SystemRandomness, history);
             commands::open(app, session);
             let app = app.clone();
             thread::spawn(move || watch_skips(app, &native));

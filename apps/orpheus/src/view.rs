@@ -54,7 +54,7 @@ impl From<RepeatMode> for Repeat {
 }
 
 #[derive(Clone, PartialEq, Serialize)]
-struct TrackView {
+pub struct TrackView {
     id: String,
     title: String,
     artist: String,

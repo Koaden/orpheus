@@ -1,9 +1,12 @@
 /** Every text of the interface, so that another language only has to replace this file. */
 const texts = {
   "nav.label": "Main",
+  "nav.home": "Home",
   "nav.search": "Search",
   "nav.collapse": "Collapse the sidebar",
   "nav.expand": "Expand the sidebar",
+  "home.recent": "Recently played",
+  "home.empty": "The tracks you listen to will show up here.",
   "search.songs": "Songs",
   "search.placeholder": "Title, artist…",
   "search.label": "Search",

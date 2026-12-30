@@ -27,6 +27,8 @@ pub struct PlayTrack<R, P> {
     player: P,
     /// The track handed to the player and not stopped since.
     current: Option<Track>,
+    /// How many tracks were started, which numbers the current one.
+    plays: u64,
     failures: FailureStreak,
 }
 
@@ -40,6 +42,7 @@ where
             streams: StreamCache::new(resolver, STREAM_LIFETIME),
             player,
             current: None,
+            plays: 0,
             failures: FailureStreak::default(),
         }
     }
@@ -47,6 +50,11 @@ where
     /// The track being heard, paused or not.
     pub fn current(&self) -> Option<&Track> {
         self.current.as_ref()
+    }
+
+    /// The current track, numbered so that playing it again can be told apart.
+    pub(crate) fn current_play(&self) -> Option<(u64, &Track)> {
+        self.current.as_ref().map(|track| (self.plays, track))
     }
 
     pub fn toggle_pause(&mut self) -> Result<(), PlayTrackError> {
@@ -83,6 +91,7 @@ where
 
     pub(crate) fn start(&mut self, track: &Track) -> Result<(), PlayTrackError> {
         self.silence();
+        self.plays += 1;
         self.failures.next_track();
         let url = self.streams.get(track).map_err(PlayTrackError::from);
         let started = url.and_then(|url| Ok(self.player.play(track, &url)?));

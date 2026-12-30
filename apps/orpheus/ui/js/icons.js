@@ -11,6 +11,7 @@ const drawings = {
     '<path d="M6 9L12 15L18 9"/>',
   "chevron-right":
     '<path d="M9 6L15 12L9 18"/>',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6a2 2 0 0 1 .7 1.5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   "list-plus":
     '<path d="M11 12L3 12M16 6L3 6M16 18L3 18M18 9L18 15M21 12L15 12"/>',
   more:

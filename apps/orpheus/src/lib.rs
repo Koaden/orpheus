@@ -12,6 +12,8 @@ pub fn run() {
             commands::state,
             commands::search,
             commands::play,
+            commands::history,
+            commands::play_recent,
             commands::add,
             commands::next,
             commands::previous,

@@ -1,7 +1,9 @@
 use orpheus_domain::{
-    AudioPlayer, CatalogError, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog,
+    AudioPlayer, CatalogError, HistoryError, ListeningHistory, Queue, Randomness, Repeat,
+    StreamResolver, Track, TrackCatalog,
 };
 
+use crate::log_listens::LogListens;
 use crate::play_queue::{PlayQueue, PlayQueueError};
 use crate::play_track::PlayTrack;
 use crate::search_tracks::SearchTracks;
@@ -12,10 +14,11 @@ mod error;
 
 /// What a listener does in any interface: it keeps the results of the last search and
 /// ties the use cases together.
-pub struct Session<C, R, P, N> {
+pub struct Session<C, R, P, N, H> {
     pub play_track: PlayTrack<R, P>,
     play_queue: PlayQueue<C, N>,
     search_tracks: SearchTracks<C>,
+    log_listens: LogListens<H>,
     /// The last search, which results are picked from by position.
     results: Vec<Track>,
     /// What the results answer.
@@ -24,18 +27,20 @@ pub struct Session<C, R, P, N> {
     source: Option<String>,
 }
 
-impl<C, R, P, N> Session<C, R, P, N>
+impl<C, R, P, N, H> Session<C, R, P, N, H>
 where
     C: TrackCatalog + Clone + Send + 'static,
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
     N: Randomness,
+    H: ListeningHistory,
 {
-    pub fn new(catalog: C, resolver: R, player: P, randomness: N) -> Self {
+    pub fn new(catalog: C, resolver: R, player: P, randomness: N, history: H) -> Self {
         Self {
             play_track: PlayTrack::new(resolver, player),
             play_queue: PlayQueue::new(catalog.clone(), randomness),
             search_tracks: SearchTracks::new(catalog),
+            log_listens: LogListens::new(history),
             results: Vec::new(),
             query: String::new(),
             source: None,
@@ -111,6 +116,38 @@ where
 
     pub fn set_repeat(&mut self, repeat: Repeat) {
         self.play_queue.set_repeat(repeat, &self.play_track);
+    }
+
+    /// To call regularly, so that what is heard gets into the history. Returns whether
+    /// the recent tracks changed.
+    pub fn log_listen(&mut self) -> Result<bool, HistoryError> {
+        let position = self.play_track.position();
+        self.log_listens
+            .observe(self.play_track.current_play(), position)
+    }
+
+    /// Stops for good, recording what was being heard.
+    pub fn close(&mut self) -> Result<(), HistoryError> {
+        let logged = self.log_listen();
+        self.play_track.stop();
+        logged?;
+        self.log_listens.finish().map(drop)
+    }
+
+    pub fn recent_tracks(&self) -> Result<Vec<Track>, HistoryError> {
+        self.log_listens.recent_tracks()
+    }
+
+    /// Plays a track of the history again, which the radio follows.
+    pub fn play_recent(&mut self, track_id: &str) -> Result<(), SessionError> {
+        let recent = self.recent_tracks()?;
+        let track = recent
+            .into_iter()
+            .find(|track| track.id.to_string() == track_id)
+            .ok_or(SessionError::UnknownTrack)?;
+        self.play_queue.play(vec![track], 0, &mut self.play_track)?;
+        self.source = None;
+        Ok(())
     }
 
     fn result(&self, index: usize) -> Result<Track, SessionError> {
