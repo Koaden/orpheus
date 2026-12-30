@@ -59,6 +59,7 @@ pub struct TrackView {
     title: String,
     artist: String,
     seconds: Option<u64>,
+    cover: Option<String>,
 }
 
 impl From<&Session> for View {
@@ -86,6 +87,7 @@ impl From<&Track> for TrackView {
             title: track.title.clone(),
             artist: track.artist.clone(),
             seconds: track.duration.map(|duration| duration.as_secs()),
+            cover: track.cover.clone(),
         }
     }
 }

@@ -31,6 +31,8 @@ pub struct Track {
     pub artist: String,
     pub duration: Option<Duration>,
     pub source: Source,
+    /// The address of the picture that stands for it.
+    pub cover: Option<String>,
 }
 
 impl Track {
@@ -46,6 +48,14 @@ impl Track {
             artist: artist.into(),
             duration,
             source,
+            cover: None,
+        }
+    }
+
+    pub fn with_cover(self, cover: impl Into<String>) -> Self {
+        Self {
+            cover: Some(cover.into()),
+            ..self
         }
     }
 

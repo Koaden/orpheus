@@ -77,7 +77,18 @@ fn reads_the_playable_entries_of_a_playlist() -> Result<(), CatalogError> {
     let source = Source::YouTube {
         video_id: "abc".into(),
     };
-    let expected = Track::new("Song", "Band", Some(Duration::from_secs(61)), source);
+    let expected = Track::new("Song", "Band", Some(Duration::from_secs(61)), source)
+        .with_cover("https://i.ytimg.com/vi/abc/mqdefault.jpg");
     assert_eq!(vec![expected], tracks);
+    Ok(())
+}
+
+#[test]
+fn prefers_the_art_found_by_the_catalog_to_the_frame_of_the_video() -> Result<(), CatalogError> {
+    let answer = json!({"entries": [{"id": "abc", "title": "Song", "cover": "https://art"}]});
+
+    let tracks = parse_tracks(answer)?;
+
+    assert_eq!(Some("https://art"), tracks[0].cover.as_deref());
     Ok(())
 }

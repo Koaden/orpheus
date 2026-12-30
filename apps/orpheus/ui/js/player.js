@@ -1,4 +1,5 @@
 /** The full player and the mini player: the controls of what is being played. */
+import { showCover, showLargeCover, tintOf } from "./cover.js";
 import { duration, element } from "./dom.js";
 import { icon } from "./icons.js";
 import { onRender, run, say, start, view } from "./session.js";
@@ -30,6 +31,13 @@ function paintProgress() {
 function paintVolume() {
   const bar = element("volume");
   bar.style.setProperty("--level", bar.value / bar.max);
+}
+
+/** The player takes the colour of the cover, or none. */
+function paintTint(color) {
+  const root = document.documentElement.style;
+  if (color) root.setProperty("--color-tint", color);
+  else root.removeProperty("--color-tint");
 }
 
 function showPosition(seconds) {
@@ -71,6 +79,9 @@ function show({ now, queue, following, can_skip, shuffle, repeat, source, volume
   element("player").hidden = idle;
   element("mini-title").textContent = now?.title ?? text("player.nothing");
   element("mini-artist").textContent = now?.artist ?? "";
+  showCover(element("mini-cover"), now?.cover);
+  showLargeCover(element("now-cover"), now?.cover);
+  if (!now?.cover) paintTint(null);
   // A track starts playing: the last one may have been left paused.
   if (now?.id !== shownTrack) {
     showPaused(false);
@@ -198,6 +209,7 @@ export function openPlayer() {
   // Shown from the first answer, with the mini player.
   element("player").hidden = true;
   element("open-player").addEventListener("click", () => element("player").showModal());
+  element("now-cover").addEventListener("load", ({ target }) => paintTint(tintOf(target)));
   element("volume").addEventListener("input", paintVolume);
   element("volume").addEventListener("input", sendVolume);
   listenToButtons();

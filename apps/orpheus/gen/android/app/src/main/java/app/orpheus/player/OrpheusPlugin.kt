@@ -25,6 +25,7 @@ class PlayArgs {
     lateinit var url: String
     lateinit var title: String
     lateinit var artist: String
+    var cover: String? = null
 }
 
 @InvokeArg
@@ -74,7 +75,7 @@ class OrpheusPlugin(private val activity: Activity) : Plugin(activity) {
     fun play(invoke: Invoke) {
         val track = invoke.parseArgs(PlayArgs::class.java)
         activity.runOnUiThread {
-            music.play(track.url, track.title, track.artist)
+            music.play(track.url, track.title, track.artist, track.cover)
             invoke.resolve(JSObject())
         }
     }

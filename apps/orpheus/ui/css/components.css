@@ -408,3 +408,46 @@ label {
 #volume:focus-visible::-webkit-slider-thumb {
   opacity: 1;
 }
+
+.cover {
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  object-fit: cover;
+}
+
+/* The tracks listened to lately, side by side. */
+#recent {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.card {
+  display: block;
+  width: 140px;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+
+.card .cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+}
+
+.card .track-names {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: var(--font-sm);
+}
+
+.card small {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}

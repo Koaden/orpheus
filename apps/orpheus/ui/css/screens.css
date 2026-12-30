@@ -4,9 +4,9 @@
   align-items: center;
   gap: var(--space-1);
   margin: var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-tint, var(--color-surface));
 }
 
 /* A screen covering the page, opened as a dialog to keep the focus inside. */
@@ -119,8 +119,24 @@
   margin-top: auto;
 }
 
+#player {
+  background: linear-gradient(
+    var(--color-tint, var(--color-background)),
+    var(--color-background) 75%
+  );
+}
+
+/* As large as the screen allows, the controls staying below. */
+#now-cover {
+  width: min(100%, max(160px, 100dvh - 440px));
+  height: auto;
+  aspect-ratio: 1;
+  align-self: center;
+  border-radius: var(--radius-md);
+}
+
 .now h1 {
-  font-size: var(--font-2xl);
+  font-size: var(--font-xl);
   line-height: 1.2;
   overflow-wrap: anywhere;
 }

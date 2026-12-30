@@ -8,6 +8,8 @@ use orpheus_domain::{HistoryError, Listen, ListeningHistory, Source, Track};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
+use crate::ytdlp::video_cover;
+
 /// An event is identified by its device and its number there.
 const SCHEMA: &str = "
     BEGIN;
@@ -57,6 +59,8 @@ struct Listened {
     artist: String,
     seconds: Option<u64>,
     listened_ms: u64,
+    /// Missing from the events written before covers were kept.
+    cover: Option<String>,
 }
 
 impl From<&Listen> for Listened {
@@ -68,6 +72,7 @@ impl From<&Listen> for Listened {
             artist: listen.track.artist.clone(),
             seconds: listen.track.duration.map(|duration| duration.as_secs()),
             listened_ms: u64::try_from(listen.listened.as_millis()).unwrap_or(u64::MAX),
+            cover: listen.track.cover.clone(),
         }
     }
 }
@@ -78,7 +83,8 @@ impl From<Listened> for Track {
             video_id: listened.video_id,
         };
         let duration = listened.seconds.map(Duration::from_secs);
-        Self::new(listened.title, listened.artist, duration, source)
+        let cover = listened.cover.unwrap_or_else(|| video_cover(&source));
+        Self::new(listened.title, listened.artist, duration, source).with_cover(cover)
     }
 }
 
