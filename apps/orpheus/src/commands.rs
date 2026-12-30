@@ -5,12 +5,13 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{FollowedLyrics, PlayQueueError, Problem};
+use orpheus_application::{DownloadTracksError, FollowedLyrics, PlayQueueError, Problem};
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
 use orpheus_domain::{Discography, Lyrics, Track};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::failure::{Failure, album_id, artist_id, playlist_id, track_id};
 use crate::platform::{Catalog, Downloads, LyricsReader, Session};
@@ -407,6 +408,34 @@ pub fn move_in_queue(shared: State<'_, Shared>, from: usize, to: usize) -> Resul
 pub fn downloads(shared: State<'_, Shared>) -> Result<Vec<TrackView>, Failure> {
     let tracks = shared.lock().on_device.tracks().map_err(Failure::of)?;
     Ok(tracks.iter().map(TrackView::from).collect())
+}
+
+#[tauri::command(async)]
+pub fn downloads_size(downloads: State<'_, Downloads>) -> Result<u64, Failure> {
+    downloads.size().map_err(storage_failure)
+}
+
+#[tauri::command(async)]
+pub fn remove_all_downloads<R: Runtime>(
+    app: AppHandle<R>,
+    downloads: State<'_, Downloads>,
+) -> Result<(), Failure> {
+    let mut downloads = downloads.inner().clone();
+    downloads
+        .remove_all(|track| show_moved(&app, track))
+        .map_err(storage_failure)
+}
+
+/// Nothing is being downloaded, so the words of a failed download would mislead.
+fn storage_failure(error: DownloadTracksError) -> Failure {
+    Failure::new(Problem::Other, error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn open_source_code<R: Runtime>(app: AppHandle<R>) -> Result<(), Failure> {
+    app.opener()
+        .open_url(env!("CARGO_PKG_REPOSITORY"), None::<&str>)
+        .map_err(|error| Failure::new(Problem::Other, error.to_string()))
 }
 
 #[tauri::command(async)]

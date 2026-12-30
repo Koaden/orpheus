@@ -27,7 +27,10 @@
 
     <main>
       <section data-page="home">
-        <h1 class="page-title" data-text="nav.home"></h1>
+        <div class="title-bar">
+          <h1 class="page-title" data-text="nav.home"></h1>
+          <button type="button" id="open-settings" class="icon-button mobile-only" data-icon="settings" data-label="nav.settings"></button>
+        </div>
         <ul id="tiles"></ul>
         <h2 id="recent-heading" class="list-heading" data-text="home.recent" hidden></h2>
         <ul id="recent"></ul>
@@ -137,6 +140,51 @@
         <ul id="album-tracks"></ul>
       </section>
 
+      <section data-page="settings">
+        <div class="title-bar">
+          <button type="button" id="settings-back" class="icon-button mobile-only" data-icon="arrow-left" data-label="playlist.back"></button>
+          <h1 class="page-title" data-text="nav.settings"></h1>
+        </div>
+        <div class="settings">
+          <h2 id="language-heading" class="list-heading" data-text="settings.language"></h2>
+          <div class="setting-group" role="radiogroup" aria-labelledby="language-heading">
+            <label class="setting">
+              <input type="radio" name="language" value="" />
+              <span><span data-text="settings.system"></span><small id="system-language"></small></span>
+            </label>
+            <label class="setting"><input type="radio" name="language" value="en" /> <span lang="en">English</span></label>
+            <label class="setting"><input type="radio" name="language" value="fr" /> <span lang="fr">Français</span></label>
+          </div>
+
+          <h2 class="list-heading" data-text="settings.storage"></h2>
+          <div class="setting-group">
+            <p class="setting">
+              <span data-text="library.downloads"></span>
+              <span id="downloads-size" class="setting-value"></span>
+            </p>
+            <button type="button" id="remove-downloads" class="setting danger" data-icon="x" hidden>
+              <span data-text="settings.removeAll"></span>
+            </button>
+          </div>
+
+          <h2 class="list-heading" data-text="settings.about"></h2>
+          <div class="setting-group">
+            <p class="setting">
+              <span data-text="settings.version"></span>
+              <span id="version" class="setting-value"></span>
+            </p>
+            <p class="setting">
+              <span data-text="settings.license"></span>
+              <span class="setting-value">GPL-3.0-or-later</span>
+            </p>
+            <button type="button" id="source-code" class="setting">
+              <span data-text="settings.source"></span>
+              <span class="setting-value" data-icon="chevron-right"></span>
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section data-page="search">
         <p id="empty" class="empty" data-text="search.empty"></p>
         <ul id="results"></ul>
@@ -167,6 +215,11 @@
       <div class="shortcuts desktop-only">
         <h2 data-text="nav.playlists"></h2>
         <ul id="sidebar-playlists"></ul>
+      </div>
+      <div class="sidebar-foot desktop-only">
+        <button type="button" class="tab" data-tab="settings" data-icon="settings" data-label="nav.settings">
+          <span data-text="nav.settings"></span>
+        </button>
       </div>
     </nav>
 
@@ -337,6 +390,15 @@
           <button type="submit" id="new-playlist-submit"></button>
         </form>
         <ul id="picker-list"></ul>
+      </div>
+    </dialog>
+
+    <dialog id="removal" class="confirm" aria-labelledby="removal-title">
+      <h2 id="removal-title" data-text="settings.removeAllSure"></h2>
+      <p id="removal-detail"></p>
+      <div class="dialog-actions">
+        <button type="button" data-close data-text="settings.cancel"></button>
+        <button type="button" id="confirm-removal" data-text="settings.remove"></button>
       </div>
     </dialog>
 

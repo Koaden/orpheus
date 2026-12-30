@@ -1,7 +1,9 @@
+import { desktop } from "./dom.js";
+
 /** The pages the tab bar leads to, and those reached from them. */
 const START = "home";
 /** A page without a tab of its own lights the one it belongs to, and can be left. */
-const TAB_OF = { playlist: "library", artist: "library", album: "library" };
+const TAB_OF = { playlist: "library", artist: "library", album: "library", settings: "home" };
 
 let current = { name: START };
 /** The pages to come back to, the latest last. */
@@ -18,8 +20,10 @@ function paint({ name }) {
   for (const part of document.querySelectorAll("[data-page]")) {
     part.hidden = part.dataset.page !== name;
   }
+  // Only the sidebar of a computer has room for the settings.
+  const lit = name === "settings" && desktop.matches ? name : (TAB_OF[name] ?? name);
   for (const tab of document.querySelectorAll("[data-tab]")) {
-    if (tab.dataset.tab === (TAB_OF[name] ?? name)) tab.setAttribute("aria-current", "page");
+    if (tab.dataset.tab === lit) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
 }
@@ -47,5 +51,6 @@ export function openTabs() {
   for (const tab of document.querySelectorAll("[data-tab]")) {
     tab.addEventListener("click", () => showPage(tab.dataset.tab));
   }
+  desktop.addEventListener("change", () => paint(current));
   showPage(START);
 }

@@ -9,6 +9,7 @@ mod view;
 pub fn run() {
     tauri::Builder::default()
         .plugin(platform::plugin())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             commands::state,
             commands::search,
@@ -43,6 +44,9 @@ pub fn run() {
             commands::remove_from_queue,
             commands::move_in_queue,
             commands::downloads,
+            commands::downloads_size,
+            commands::remove_all_downloads,
+            commands::open_source_code,
             commands::play_downloads,
             commands::download,
             commands::download_playlist,

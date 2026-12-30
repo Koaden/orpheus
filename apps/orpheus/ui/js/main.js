@@ -18,6 +18,7 @@ import { openQueue } from "./queue.js";
 import { listenToSaveButtons } from "./save.js";
 import { openSearch } from "./search.js";
 import { follow } from "./session.js";
+import { openSettings } from "./settings.js";
 import { openSidebar } from "./sidebar.js";
 import { back, openTabs } from "./tabs.js";
 import { translate } from "./texts.js";
@@ -52,6 +53,7 @@ openAlbumPage();
 openPlayer();
 openQueue();
 openLyrics();
+openSettings();
 followNetwork();
 follow().then(reloadPlaylists);
 

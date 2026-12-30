@@ -96,6 +96,18 @@
     display: none;
   }
 
+  .sidebar-foot {
+    margin-top: auto;
+  }
+
+  .sidebar-foot .tab {
+    width: 100%;
+  }
+
+  .settings {
+    max-width: 640px;
+  }
+
   .shortcuts {
     display: flex !important;
     flex-direction: column;
