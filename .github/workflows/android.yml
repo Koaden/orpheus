@@ -1,0 +1,57 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - Cargo.lock
+      - apps/orpheus/gen/android/**
+      - apps/orpheus/tauri.conf.json
+      - .github/workflows/android.yml
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  # Compiles what only the phone runs. No APK: that takes several times longer.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: rustup target add aarch64-linux-android
+      # The build script writes the Gradle and Kotlin files Tauri generates, which Kotlin needs.
+      - name: cargo clippy
+        run: |
+          toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$toolchain/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$toolchain/llvm-ar"
+          project="$GITHUB_WORKSPACE/apps/orpheus/gen/android"
+          export TAURI_ANDROID_PROJECT_PATH="$project"
+          export TAURI_ANDROID_PACKAGE_UNESCAPED=app.orpheus.player
+          export WRY_ANDROID_PACKAGE=app.orpheus.player
+          export WRY_ANDROID_LIBRARY=orpheus_app_lib
+          export WRY_ANDROID_KOTLIN_FILES_OUT_DIR="$project/app/src/main/java/app/orpheus/player/generated"
+          mkdir -p "$WRY_ANDROID_KOTLIN_FILES_OUT_DIR"
+          cargo clippy --target aarch64-linux-android -p orpheus-app -- -D warnings
+      - name: Kotlin
+        working-directory: apps/orpheus/gen/android
+        run: ./gradlew :app:compileArm64DebugKotlin
