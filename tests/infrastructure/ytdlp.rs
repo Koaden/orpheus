@@ -2,11 +2,10 @@ use std::cell::RefCell;
 use std::time::Duration;
 
 use orpheus_domain::{
-    AlbumId, ArtistId, CatalogError, Discography, ResolveError, Source, StreamNeed, StreamResolver,
-    Track,
+    CatalogError, Discography, ResolveError, Source, StreamNeed, StreamResolver, Track,
 };
 use orpheus_infrastructure::{YtDlp, YtDlpBridge, parse_album, parse_search, parse_tracks};
-use orpheus_tests::track;
+use orpheus_tests::{album_id, artist_id, track};
 use serde_json::{Value, json};
 
 struct FixedBridge {
@@ -104,8 +103,8 @@ fn tells_which_artist_and_album_a_found_track_comes_from() -> Result<(), Catalog
 
     let found = parse_search(answer)?;
 
-    assert_eq!(Some(ArtistId::new("artist")), found.tracks[0].artist_id);
-    assert_eq!(Some(AlbumId::new("album")), found.tracks[0].album);
+    assert_eq!(Some(artist_id("artist")), found.tracks[0].artist_id);
+    assert_eq!(Some(album_id("album")), found.tracks[0].album);
     Ok(())
 }
 
@@ -113,7 +112,7 @@ fn tells_which_artist_and_album_a_found_track_comes_from() -> Result<(), Catalog
 fn asks_whether_a_channel_has_the_page_of_an_artist() -> Result<(), CatalogError> {
     let bridge = FixedBridge::answering(Ok(json!({"found": false})));
 
-    let found = YtDlp::with_bridge(&bridge).has_artist_page(&ArtistId::new("channel"))?;
+    let found = YtDlp::with_bridge(&bridge).has_artist_page(&artist_id("channel"))?;
 
     assert!(!found);
     let expected = json!({"op": "artist_page", "artist_id": "channel"});
@@ -128,10 +127,10 @@ fn reads_an_album_under_the_identifier_it_was_asked_with() -> Result<(), Catalog
         "year": "2019", "entries": [{"id": "abc", "title": "Song"}]
     });
 
-    let page = parse_album(&AlbumId::new("album"), answer)?;
+    let page = parse_album(&album_id("album"), answer)?;
 
     assert_eq!("album", page.album.id.to_string());
-    assert_eq!(Some(ArtistId::new("artist")), page.artist_id);
+    assert_eq!(Some(artist_id("artist")), page.artist_id);
     assert_eq!(1, page.tracks.len());
     Ok(())
 }

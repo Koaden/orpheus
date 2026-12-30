@@ -1,12 +1,12 @@
 use orpheus_application::{Origin, Session, SessionError};
-use orpheus_domain::{Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage};
-use orpheus_tests::{AlwaysFirst, track};
+use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage};
+use orpheus_tests::{AlwaysFirst, album_id, artist_id, track};
 
 use crate::fakes::{FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId};
 
 fn album() -> Album {
     Album {
-        id: AlbumId::new("album"),
+        id: album_id("album"),
         title: "Moments".into(),
         artist: "Hollow Coves".into(),
         kind: "Album".into(),
@@ -17,7 +17,7 @@ fn album() -> Album {
 
 fn artist() -> Artist {
     Artist {
-        id: ArtistId::new("artist"),
+        id: artist_id("artist"),
         name: "Hollow Coves".into(),
         cover: None,
     }

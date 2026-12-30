@@ -42,7 +42,7 @@ fn resolves_again_a_forgotten_url() -> Result<(), ResolveError> {
     let cache = StreamCache::new(CountingResolver::default(), Duration::from_secs(60));
     let first = cache.get(&track())?;
 
-    cache.forget(&track().id);
+    cache.forget(track().id());
 
     assert_ne!(first, cache.get(&track())?);
     Ok(())
@@ -72,11 +72,11 @@ impl StreamResolver for GatedResolver {
     fn resolve(&self, track: &Track, _need: StreamNeed) -> Result<StreamUrl, ResolveError> {
         let closed = || ResolveError("closed".into());
         self.started
-            .send(track.id.to_string())
+            .send(track.id().to_string())
             .map_err(|_| closed())?;
         let gate = self.gate.lock().unwrap_or_else(PoisonError::into_inner);
         match gate.recv() {
-            Ok(true) => Ok(StreamUrl(track.id.to_string())),
+            Ok(true) => Ok(StreamUrl(track.id().to_string())),
             _ => Err(closed()),
         }
     }

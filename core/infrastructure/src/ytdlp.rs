@@ -59,7 +59,7 @@ impl<B: YtDlpBridge> YtDlp<B> {
     }
 
     fn catalog(&self, request: Value) -> Result<Value, CatalogError> {
-        self.bridge.ask(&request).map_err(CatalogError)
+        self.bridge.ask(&request).map_err(CatalogError::Unavailable)
     }
 }
 
@@ -70,7 +70,7 @@ impl<B: YtDlpBridge> TrackCatalog for YtDlp<B> {
     }
 
     fn radio(&self, seed: &Track) -> Result<Vec<Track>, CatalogError> {
-        let Source::YouTube { video_id } = &seed.source;
+        let Source::YouTube { video_id } = seed.source();
         let request = json!({"op": "radio", "video_id": video_id, "limit": RADIO_SIZE});
         parse_tracks(self.catalog(request)?)
     }
@@ -87,7 +87,7 @@ impl<B: YtDlpBridge> Discography for YtDlp<B> {
         let answer = self.catalog(request)?;
         match answer["found"].as_bool() {
             Some(found) => Ok(found),
-            None => Err(CatalogError("unexpected yt-dlp answer".into())),
+            None => Err(CatalogError::Unavailable("unexpected yt-dlp answer".into())),
         }
     }
 
@@ -99,7 +99,7 @@ impl<B: YtDlpBridge> Discography for YtDlp<B> {
 
 impl<B: YtDlpBridge> StreamResolver for YtDlp<B> {
     fn resolve(&self, track: &Track, need: StreamNeed) -> Result<StreamUrl, ResolveError> {
-        let Source::YouTube { video_id } = &track.source;
+        let Source::YouTube { video_id } = track.source();
         let reliable = need == StreamNeed::Reliable;
         let request = json!({"op": "resolve", "video_id": video_id, "reliable": reliable});
         let answer = self.bridge.ask(&request).map_err(ResolveError)?;
@@ -118,7 +118,7 @@ pub struct DownloadFolder<B = Workers> {
 
 impl<B: YtDlpBridge> TrackFiles for DownloadFolder<B> {
     fn fetch(&self, track: &Track) -> Result<PathBuf, DownloadError> {
-        let Source::YouTube { video_id } = &track.source;
+        let Source::YouTube { video_id } = track.source();
         let folder = self.folder.to_string_lossy();
         let request = json!({"op": "download", "video_id": video_id, "folder": folder});
         let answer = self.ytdlp.bridge.ask(&request).map_err(DownloadError)?;
@@ -167,7 +167,7 @@ struct CreditEntry {
 
 pub fn parse_tracks(answer: Value) -> Result<Vec<Track>, CatalogError> {
     let playlist: Playlist = serde_json::from_value(answer)
-        .map_err(|error| CatalogError(format!("unexpected yt-dlp answer: {error}")))?;
+        .map_err(|error| CatalogError::Unavailable(format!("unexpected yt-dlp answer: {error}")))?;
     Ok(playlist.entries.into_iter().filter_map(to_track).collect())
 }
 
@@ -180,16 +180,16 @@ fn to_track(entry: Entry) -> Option<Track> {
     let source = Source::YouTube { video_id: entry.id };
     let cover = entry.cover.unwrap_or_else(|| video_cover(&source));
     let mut track = Track::new(entry.title?, artist, duration, source).with_cover(cover);
-    track.artist_id = entry.artist_id.map(ArtistId::new);
+    track.artist_id = entry.artist_id.and_then(ArtistId::new);
     track.credits = entry
         .credits
         .into_iter()
         .map(|credit| Credit {
             name: credit.name,
-            artist_id: credit.artist_id.map(ArtistId::new),
+            artist_id: credit.artist_id.and_then(ArtistId::new),
         })
         .collect();
-    track.album = entry.album.map(AlbumId::new);
+    track.album = entry.album.and_then(AlbumId::new);
     Some(track)
 }
 

@@ -42,7 +42,7 @@ impl DownloadLibrary for SqliteLibrary {
         self.database()
             .execute(
                 "INSERT OR REPLACE INTO downloads VALUES (?1, ?2, ?3)",
-                params![track.id.to_string(), payload, file.to_string_lossy()],
+                params![track.id().to_string(), payload, file.to_string_lossy()],
             )
             .map_err(unkept)?;
         Ok(())

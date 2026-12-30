@@ -46,6 +46,10 @@ python -m unittest discover -s tests/python
 cargo deny check
 ```
 
+```powershell
+Get-ChildItem apps/orpheus/ui/js/*.js | ForEach-Object { Get-Content -Raw $_ | node --input-type=module --check; if (-not $?) { $_.Name } }
+```
+
 ## Rules
 
 Read the [architecture](docs/architecture.md) first. In short:

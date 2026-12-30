@@ -202,9 +202,9 @@ def search(query, limit, find=_music.search):
 def artist(artist_id, catalog=_music):
     try:
         page = catalog.get_artist(artist_id)
-    except KeyError as error:
+    except KeyError:
         # What a channel without the page of an artist answers.
-        raise LookupError("no artist page") from error
+        return {"found": False}
     songs = page.get("songs") or {}
     popular = songs.get("results") or []
     if songs.get("browseId"):

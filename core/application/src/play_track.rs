@@ -67,7 +67,7 @@ where
 
     pub(crate) fn can_play(&self, track: &Track) -> bool {
         let kept = self.on_device.as_ref();
-        kept.is_none_or(|kept| kept.contains(&track.id))
+        kept.is_none_or(|kept| kept.contains(track.id()))
     }
 
     /// To call when where a track is played from has changed.
@@ -110,11 +110,11 @@ where
 
     /// Moves within a track. Ignored once another one took over, as the position was
     /// chosen along the former.
-    pub fn seek(&mut self, track_id: &str, position: Duration) -> Result<(), PlayTrackError> {
+    pub fn seek(&mut self, id: &TrackId, position: Duration) -> Result<(), PlayTrackError> {
         let Some(track) = &self.current else {
             return Err(PlayerError("nothing is playing".into()).into());
         };
-        if track.id.to_string() != track_id {
+        if track.id() != id {
             return Ok(());
         }
         let position = track.reachable_position(position);
@@ -210,7 +210,7 @@ where
             return Ok(());
         };
         if self.failures.refused() != AfterFailure::Retry {
-            self.streams.forget(&track.id);
+            self.streams.forget(track.id());
             self.halt_unless_skipping();
             return Err(PlayerError("the track could not be played".into()).into());
         }

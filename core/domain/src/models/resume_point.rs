@@ -8,8 +8,8 @@ const ALMOST_OVER: Duration = Duration::from_secs(10);
 /// Where the listening was left, to pick it up from there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResumePoint {
-    pub track: Track,
-    pub position: Duration,
+    track: Track,
+    position: Duration,
 }
 
 impl ResumePoint {
@@ -21,5 +21,17 @@ impl ResumePoint {
             position: if over { Duration::ZERO } else { position },
             track,
         }
+    }
+
+    pub fn track(&self) -> &Track {
+        &self.track
+    }
+
+    pub fn position(&self) -> Duration {
+        self.position
+    }
+
+    pub fn into_parts(self) -> (Track, Duration) {
+        (self.track, self.position)
     }
 }

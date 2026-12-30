@@ -1,13 +1,23 @@
 use std::collections::HashSet;
 
 use orpheus_domain::{
-    LibraryError, Playlist, PlaylistError, PlaylistId, PlaylistLibrary, PlaylistName,
-    PlaylistPicture, Track, TrackId,
+    LibraryError, Playlist, PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture, Track,
+    TrackId, is_on_device,
 };
 
 pub use error::EditPlaylistsError;
 
 mod error;
+
+/// A playlist, with what only its tracks tell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedPlaylist {
+    pub playlist: Playlist,
+    /// Whether the track asked about is in it.
+    pub holds: bool,
+    /// Whether every track of it is on the device.
+    pub downloaded: bool,
+}
 
 /// What a listener does with playlists, the liked songs being one of them.
 pub struct EditPlaylists<L> {
@@ -23,6 +33,25 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
         self.library.playlists()
     }
 
+    /// Every playlist, told apart by the track asked about and by what is on the device.
+    pub fn listed(
+        &self,
+        asked: Option<&TrackId>,
+        on_device: &HashSet<TrackId>,
+    ) -> Result<Vec<ListedPlaylist>, LibraryError> {
+        self.all()?
+            .into_iter()
+            .map(|playlist| {
+                let tracks = self.tracks(&playlist.id)?;
+                Ok(ListedPlaylist {
+                    holds: tracks.iter().any(|track| Some(track.id()) == asked),
+                    downloaded: is_on_device(&tracks, |id| on_device.contains(id)),
+                    playlist,
+                })
+            })
+            .collect()
+    }
+
     pub fn tracks(&self, playlist: &PlaylistId) -> Result<Vec<Track>, LibraryError> {
         self.library.playlist_tracks(playlist)
     }
@@ -33,16 +62,12 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
     }
 
     pub fn delete(&mut self, playlist: &PlaylistId) -> Result<(), EditPlaylistsError> {
-        if playlist.is_liked() {
-            return Err(PlaylistError::LikedSongsStay.into());
-        }
+        playlist.ensure_deletable()?;
         Ok(self.library.delete_playlist(playlist)?)
     }
 
     pub fn rename(&mut self, playlist: &PlaylistId, name: &str) -> Result<(), EditPlaylistsError> {
-        if playlist.is_liked() {
-            return Err(PlaylistError::LikedSongsKeepTheirName.into());
-        }
+        playlist.ensure_renamable()?;
         let name = PlaylistName::new(name)?;
         Ok(self.library.rename_playlist(playlist, &name)?)
     }
@@ -70,9 +95,7 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
         playlist: &PlaylistId,
         picture: Option<&str>,
     ) -> Result<(), EditPlaylistsError> {
-        if playlist.is_liked() {
-            return Err(PlaylistError::LikedSongsKeepTheirHeart.into());
-        }
+        playlist.ensure_picturable()?;
         let picture = picture.map(PlaylistPicture::new).transpose()?;
         Ok(self
             .library
@@ -91,7 +114,11 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
     pub fn saved(&self) -> Result<HashSet<TrackId>, LibraryError> {
         let mut saved = HashSet::new();
         for playlist in self.all()? {
-            saved.extend(self.tracks(&playlist.id)?.into_iter().map(|track| track.id));
+            saved.extend(
+                self.tracks(&playlist.id)?
+                    .into_iter()
+                    .map(|track| track.id().clone()),
+            );
         }
         Ok(saved)
     }

@@ -21,6 +21,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `Randomness` | shuffle | fastrand |
 | `ListeningHistory` | keep what was listened to | SQLite |
 | `VolumeMemory` | keep the chosen volume | SQLite |
+| `ResumeMemory` | keep the track last heard, and where it was | SQLite |
 | `PlaylistLibrary` | keep the playlists, their tracks and their pictures | SQLite |
 | `CollectionLibrary` | keep the artists followed and the albums saved | SQLite |
 | `TrackFiles` | fetch and delete the audio of a track | yt-dlp |
@@ -34,6 +35,7 @@ Later milestones add their own ports (sync transport) when they start.
 - Ports are traits, used through generics. `dyn` only when the implementation is chosen at run time.
 - Synchronous code, threads for what runs aside. `async`, if sync needs it, stays inside its adapter.
 - A track has its own id, derived from its first source, so the source can be replaced later.
+- A value that has a rule cannot be built around it: blank identifiers, blank playlist names, oversized pictures. What the liked songs refuse is told by `PlaylistId`.
 - Queue rules live in `Queue`: start position, tracks added by hand (played before the rest, left out of the shuffle), shuffle, repeat (off, all, one). With repeat off, the radio follows the last track.
 
 ## Naming
@@ -49,45 +51,60 @@ The same word in every layer.
 `YtDlp` fills two ports with one process, so it keeps its own name.
 
 ## Use cases
-`Session` is what the app drives: it keeps the last search results and ties the use cases together. The app reaches `PlayTrack` through it for what concerns the current track only.
+`Session` is what the app drives: it ties the use cases together where one needs what another holds. The app reaches through it for what concerns one use case only (`play_track`, `browsing`, `playlists`, `collection`, `on_device`). Its code is split by subject: playing (`session/playing.rs`), what is kept between launches (`session/listening.rs`), the rest in `session.rs`.
 
 ```mermaid
 flowchart TD
     App[app] --> Session
-    App -->|pause, seek, stop, volume| PlayTrack
-    Session --> SearchTracks
-    Session --> PlayQueue
-    Session --> LogListens
-    Session --> EditPlaylists
     App --> DownloadTracks
-    DownloadTracks --> TrackFiles
-    DownloadTracks --> DownloadLibrary
-    PlayTrack --> LocalFirst
-    LocalFirst --> DownloadLibrary
-    LocalFirst --> StreamResolver
-    EditPlaylists --> PlaylistLibrary
+    Session --> Browsing
+    Session --> EditPlaylists
     Session --> EditCollection
+    Session --> OnDevice
+    Session --> PlayQueue
+    Session --> PlayTrack
+    Session --> LogListens
+    Session --> KeepResumePoint
+    Browsing --> SearchTracks
+    Browsing --> Discography
+    SearchTracks --> TrackCatalog
+    EditPlaylists --> PlaylistLibrary
     EditCollection --> CollectionLibrary
-    Session -->|artist and album pages| Discography
-    LogListens --> ListeningHistory
+    OnDevice --> DownloadLibrary
     PlayQueue -->|starts a track| PlayTrack
     PlayQueue --> Queue
     PlayQueue --> RadioLoader
     PlayTrack --> FailureStreak
     PlayTrack --> StreamCache
     PlayTrack --> AudioPlayer
+    StreamCache --> LocalFirst
+    LocalFirst --> DownloadLibrary
+    LocalFirst --> StreamResolver
+    LogListens --> ListeningHistory
+    KeepResumePoint --> ResumeMemory
+    DownloadTracks --> TrackFiles
+    DownloadTracks --> DownloadLibrary
 ```
 
 | Use case | Does |
 |---|---|
+| `Browsing` | searches, and opens the pages of artists and albums. Remembers the last ones shown |
 | `SearchTracks` | searches the catalog |
-| `EditPlaylists` | creates and deletes playlists, adds and removes their tracks, gives them a picture. Liked songs is one that stays |
+| `EditPlaylists` | creates, renames and deletes playlists, adds, moves and removes their tracks, gives them a picture or their own shuffle, and lists them |
 | `EditCollection` | follows artists and saves albums |
+| `OnDevice` | tells what is downloaded or on its way, and what to download for a list to stay on the device |
 | `DownloadTracks` | keeps tracks on the device, and removes them. Run outside the session, which stays free while one downloads |
 | `LocalFirst` | a `StreamResolver` that answers with the downloaded file when there is one (decorator) |
 | `LogListens` | looks at the player regularly and puts what was heard into the history |
+| `KeepResumePoint` | keeps where the listening is, to resume at the next launch |
 | `PlayQueue` | chooses which track: play, add, next, previous, end of track, shuffle, repeat, radio |
 | `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |
+
+## Offline
+The app tells the session when the network goes and comes back. Offline, only the downloaded tracks start, and the queue skips the others (`PlayTrack`).
+
+## Errors
+Each layer says what failed with its own type. Whoever shows it never reads the message: `Problem` sorts every error into the few things a listener can be told, the app sends its code with the message (`failure.rs`), and the page has its own words for each code (`ui/js/texts.js`). A test checks that none is missing.
 
 ## Local-first sync
 The log is there since M4, the exchange between devices is M7 of the [roadmap](../ROADMAP.md).

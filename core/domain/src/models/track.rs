@@ -13,6 +13,12 @@ pub enum Source {
 pub struct TrackId(String);
 
 impl TrackId {
+    /// The identifier as it was written out, None when no track can have it.
+    pub fn parse(id: &str) -> Option<Self> {
+        let video_id = id.strip_prefix("youtube:")?;
+        (!video_id.trim().is_empty()).then(|| Self(id.to_owned()))
+    }
+
     fn from_source(source: &Source) -> Self {
         match source {
             Source::YouTube { video_id } => Self(format!("youtube:{video_id}")),
@@ -28,11 +34,12 @@ impl fmt::Display for TrackId {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Track {
-    pub id: TrackId,
+    /// Private, as the source is: one is derived from the other.
+    id: TrackId,
     pub title: String,
     pub artist: String,
     pub duration: Option<Duration>,
-    pub source: Source,
+    source: Source,
     /// The address of the picture that stands for it.
     pub cover: Option<String>,
     /// Unknown when the source does not tell, as in a radio.
@@ -67,6 +74,14 @@ impl Track {
             credits: Vec::new(),
             album: None,
         }
+    }
+
+    pub fn id(&self) -> &TrackId {
+        &self.id
+    }
+
+    pub fn source(&self) -> &Source {
+        &self.source
     }
 
     pub fn with_cover(self, cover: impl Into<String>) -> Self {

@@ -1,6 +1,7 @@
 //! The Tauri interface, for Android and desktop.
 
 mod commands;
+mod failure;
 mod platform;
 mod view;
 

@@ -37,9 +37,9 @@ impl<M: ResumeMemory> KeepResumePoint<M> {
         let still = self.seen.replace(position) == Some(position);
         let point = ResumePoint::new(track.clone(), position);
         let due = self.kept.as_ref().is_none_or(|kept| {
-            kept.track.id != point.track.id
-                || kept.position.abs_diff(point.position) >= KEEP_EVERY
-                || still && kept.position != point.position
+            kept.track().id() != point.track().id()
+                || kept.position().abs_diff(point.position()) >= KEEP_EVERY
+                || still && kept.position() != point.position()
         });
         if due {
             self.memory.remember_resume_point(&point)?;

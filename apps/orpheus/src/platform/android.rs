@@ -4,7 +4,7 @@
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{DownloadTracks, LocalFirst, Session as ApplicationSession};
+use orpheus_application::{DownloadTracks, LocalFirst, Problem, Session as ApplicationSession};
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
 use orpheus_infrastructure::{
     DownloadFolder, SqliteLibrary, SystemRandomness, YtDlp, YtDlpBridge, read_answer,
@@ -17,6 +17,7 @@ use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::commands;
+use crate::failure::Failure;
 use crate::platform;
 
 pub type Session = ApplicationSession<
@@ -92,7 +93,8 @@ fn watch_skips(app: AppHandle, native: &Native) {
         Ok(())
     });
     if let Err(error) = native.call::<Value>("watchSkips", json!({"onSkip": on_skip})) {
-        let _ = app.emit("problem", format!("no media buttons: {error}"));
+        let detail = format!("no media buttons: {error}");
+        let _ = app.emit("problem", Failure::new(Problem::Other, detail));
     }
 }
 

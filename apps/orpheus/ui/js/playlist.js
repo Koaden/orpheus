@@ -10,7 +10,6 @@ import {
   change,
   hueOf,
   lengthOf,
-  LIKED,
   nameOf,
   onPlaylists,
   pictureOf,
@@ -35,17 +34,17 @@ function showArt(playlist) {
   const art = artOf(playlist);
   const picture = pictureOf(art);
   hero.style.removeProperty("--hero");
-  hero.classList.toggle("liked", playlist.id === LIKED);
+  hero.classList.toggle("liked", playlist.liked);
   if (picture) {
     // A picture that was replaced while loading must not colour the page.
     picture.addEventListener("load", () => {
       if (picture.isConnected) hero.style.setProperty("--hero", tintOf(picture));
     });
-  } else if (playlist.id !== LIKED) {
+  } else if (!playlist.liked) {
     hero.style.setProperty("--hero", `hsl(${hueOf(playlist)} 45% 18%)`);
   }
   element("playlist-art").replaceChildren(art);
-  element("playlist-art").disabled = playlist.id === LIKED;
+  element("playlist-art").disabled = playlist.liked;
 }
 
 const current = () => playlists.find(({ id }) => id === opened);
@@ -87,7 +86,7 @@ async function load() {
   element("playlist-length").textContent = seconds ? lengthOf(seconds) : "";
   element("playlist-play").hidden = tracks.length === 0;
   element("playlist-empty").hidden = tracks.length > 0;
-  element("playlist-more").hidden = opened === LIKED;
+  element("playlist-more").hidden = playlist.liked;
   element("playlist-shuffle").setAttribute("aria-pressed", String(playlist.shuffle));
   showArt(playlist);
   showRows();

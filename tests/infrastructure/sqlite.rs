@@ -3,12 +3,12 @@ use std::time::Duration;
 use std::{env, fs, process};
 
 use orpheus_domain::{
-    Artist, ArtistId, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError,
-    Listen, ListeningHistory, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName,
-    PlaylistPicture, ResumeMemory, ResumePoint, Volume, VolumeMemory,
+    Artist, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError, Listen,
+    ListeningHistory, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture,
+    ResumeMemory, ResumePoint, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
-use orpheus_tests::track;
+use orpheus_tests::{artist_id, track};
 
 fn database(name: &str) -> PathBuf {
     let path = env::temp_dir().join(format!("orpheus-{}-{name}.db", process::id()));
@@ -42,7 +42,7 @@ fn keeps_who_made_a_track_between_launches() -> Result<(), HistoryError> {
     let path = database("credits");
     let credit = |name: &str, id: Option<&str>| Credit {
         name: name.into(),
-        artist_id: id.map(ArtistId::new),
+        artist_id: id.map(artist_id),
     };
     let made = track("a").with_credits(vec![credit("Mika", Some("mika")), credit("Guest", None)]);
     let mut listen = Listen::new(made.clone());
@@ -103,7 +103,7 @@ fn keeps_playlists_and_their_tracks_between_launches() -> Result<(), LibraryErro
     open()?.add_to_playlist(&evening, &track("a"))?;
     open()?.add_to_playlist(&evening, &track("b"))?;
     open()?.add_to_playlist(&evening, &track("a"))?;
-    open()?.remove_from_playlist(&evening, &track("b").id)?;
+    open()?.remove_from_playlist(&evening, track("b").id())?;
     open()?.add_to_playlist(&PlaylistId::liked(), &track("b"))?;
 
     let library = open()?;
@@ -138,12 +138,15 @@ fn keeps_downloads_as_long_as_their_file_is_there() -> Result<(), Box<dyn std::e
     std::fs::write(&file, "audio")?;
     let mut library = SqliteLibrary::open(&path)?;
     library.keep_download(&track("a"), &file)?;
-    assert_eq!(Some(file.clone()), library.downloaded_file(&track("a").id)?);
+    assert_eq!(
+        Some(file.clone()),
+        library.downloaded_file(track("a").id())?
+    );
     assert_eq!(vec![track("a")], library.downloads()?);
 
     std::fs::remove_file(&file)?;
-    assert_eq!(None, library.downloaded_file(&track("a").id)?);
-    library.forget_download(&track("a").id)?;
+    assert_eq!(None, library.downloaded_file(track("a").id())?);
+    library.forget_download(track("a").id())?;
 
     assert!(library.downloads()?.is_empty());
     Ok(())
@@ -154,7 +157,7 @@ fn keeps_the_followed_artists_between_launches() -> Result<(), LibraryError> {
     let path = database("collection");
     let open = || SqliteLibrary::open(&path).map_err(|error| LibraryError(error.0));
     let artist = |id: &str| Artist {
-        id: ArtistId::new(id),
+        id: artist_id(id),
         name: id.into(),
         cover: None,
     };
@@ -162,7 +165,7 @@ fn keeps_the_followed_artists_between_launches() -> Result<(), LibraryError> {
     library.follow_artist(&artist("first"))?;
     library.follow_artist(&artist("second"))?;
     library.follow_artist(&artist("gone"))?;
-    library.unfollow_artist(&ArtistId::new("gone"))?;
+    library.unfollow_artist(&artist_id("gone"))?;
     drop(library);
 
     let kept = open()?.followed_artists()?;
@@ -180,7 +183,7 @@ fn keeps_the_order_name_and_shuffle_of_a_playlist() -> Result<(), Box<dyn std::e
         open()?.add_to_playlist(&evening, &track(id))?;
     }
 
-    open()?.move_in_playlist(&evening, &track("c").id, 0)?;
+    open()?.move_in_playlist(&evening, track("c").id(), 0)?;
     open()?.rename_playlist(&evening, &PlaylistName::new("Night")?)?;
     open()?.set_playlist_shuffle(&evening, true)?;
 

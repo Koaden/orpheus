@@ -1,0 +1,81 @@
+//! What the session keeps of the listening: the history, the place left and the volume.
+
+use orpheus_domain::{
+    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, HistoryError, LibraryError,
+    ListeningHistory, PlaylistLibrary, Randomness, ResumeMemory, StreamResolver, Track,
+    TrackCatalog, Volume, VolumeControl, VolumeMemory,
+};
+
+use super::{Session, SessionError};
+
+impl<C, R, P, N, L> Session<C, R, P, N, L>
+where
+    C: TrackCatalog + Discography + Clone + Send + 'static,
+    R: StreamResolver + Send + Sync + 'static,
+    P: AudioPlayer,
+    N: Randomness,
+    L: ListeningHistory
+        + PlaylistLibrary
+        + DownloadLibrary
+        + CollectionLibrary
+        + ResumeMemory
+        + Clone,
+{
+    /// To call once at launch: what was last heard waits, paused, where it was left.
+    pub fn restore_resume_point(&mut self) -> Result<(), SessionError> {
+        if let Some(point) = self.resume_point.remembered()? {
+            let (track, position) = point.into_parts();
+            self.play_queue.cue(track, position, &mut self.play_track)?;
+        }
+        Ok(())
+    }
+
+    /// To call regularly, so that the next launch starts where this one stops.
+    pub fn keep_resume_point(&mut self) -> Result<(), LibraryError> {
+        let position = self.play_track.position();
+        self.resume_point
+            .observe(self.play_track.current(), position)
+    }
+
+    /// To call regularly, so that what is heard gets into the history. Returns whether
+    /// the recent tracks changed.
+    pub fn log_listen(&mut self) -> Result<bool, HistoryError> {
+        let position = self.play_track.position();
+        self.log_listens
+            .observe(self.play_track.current_play(), position)
+    }
+
+    /// Stops for good, recording what was being heard.
+    pub fn close(&mut self) -> Result<(), HistoryError> {
+        let logged = self.log_listen();
+        // Losing the place to resume from is no reason to lose the history too.
+        let _ = self.keep_resume_point();
+        self.play_track.stop();
+        logged?;
+        self.log_listens.finish().map(drop)
+    }
+
+    pub fn recent_tracks(&self) -> Result<Vec<Track>, HistoryError> {
+        self.log_listens.recent_tracks()
+    }
+}
+
+/// Where the player has a volume of its own.
+impl<C, R, P: VolumeControl, N, L: VolumeMemory> Session<C, R, P, N, L>
+where
+    R: StreamResolver + Send + Sync + 'static,
+    P: AudioPlayer,
+{
+    /// To call once at launch.
+    pub fn restore_volume(&mut self) -> Result<(), SessionError> {
+        if let Some(volume) = self.library.remembered_volume()? {
+            self.play_track.set_volume(volume)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_volume(&mut self, volume: Volume) -> Result<(), SessionError> {
+        self.play_track.set_volume(volume)?;
+        Ok(self.library.remember_volume(volume)?)
+    }
+}

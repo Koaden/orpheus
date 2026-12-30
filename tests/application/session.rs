@@ -7,7 +7,7 @@ use orpheus_domain::{
     DownloadLibrary, PlaylistId, ResolveError, ResumePoint, StreamNeed, StreamResolver, StreamUrl,
     Track, Volume, VolumeControl,
 };
-use orpheus_tests::{AlwaysFirst, track};
+use orpheus_tests::{AlwaysFirst, track, track_id};
 
 use crate::fakes::{
     FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId, searched, with_radio,
@@ -148,12 +148,12 @@ fn replays_a_track_from_the_history() -> Result<(), SessionError> {
     session.play(1)?;
     assert!(session.log_listen()?);
 
-    session.play_recent("youtube:a")?;
+    session.play_recent(&track_id("a"))?;
 
     assert_eq!(Some(&track("a")), session.play_track.current());
     assert_eq!(None, session.source());
     assert!(matches!(
-        session.play_recent("youtube:never"),
+        session.play_recent(&track_id("never")),
         Err(SessionError::UnknownTrack)
     ));
     Ok(())
@@ -197,8 +197,8 @@ fn plays_a_playlist_from_the_chosen_track() -> Result<(), SessionError> {
     let player = RecordingPlayer::default();
     let mut session = searched(both(), &player)?;
     let id = session.playlists.create("Evening")?;
-    session.add_to_playlist(&id, &track("a").id.to_string())?;
-    session.add_to_playlist(&id, &track("b").id.to_string())?;
+    session.add_to_playlist(&id, &track_id("a"))?;
+    session.add_to_playlist(&id, &track_id("b"))?;
 
     session.play_playlist(&id, Some(1))?;
 
@@ -232,7 +232,7 @@ fn shuffles_only_the_playlist_that_asks_for_it() -> Result<(), SessionError> {
     let shuffled = session.playlists.create("Shuffled")?;
     let ordered = session.playlists.create("Ordered")?;
     for id in [&shuffled, &ordered] {
-        session.add_to_playlist(id, &track("a").id.to_string())?;
+        session.add_to_playlist(id, &track_id("a"))?;
     }
     session.set_playlist_shuffle(&shuffled, true)?;
 
@@ -304,7 +304,7 @@ struct Asked(Sender<String>);
 impl StreamResolver for Asked {
     fn resolve(&self, track: &Track, _need: StreamNeed) -> Result<StreamUrl, ResolveError> {
         let _ = self.0.send(track.title.clone());
-        Ok(StreamUrl(track.id.to_string()))
+        Ok(StreamUrl(track.id().to_string()))
     }
 }
 
@@ -346,14 +346,19 @@ fn downloads_what_is_added_to_a_playlist_on_the_device() -> Result<(), Box<dyn s
     session.search("query")?;
     let kept = session.playlists.create("Kept")?;
     let streamed = session.playlists.create("Streamed")?;
-    let id = |name: &str| track(name).id.to_string();
 
-    assert_eq!(None, session.add_to_playlist(&kept, &id("a"))?);
-    assert_eq!(Some(track("b")), session.add_to_playlist(&kept, &id("b"))?);
+    assert_eq!(None, session.add_to_playlist(&kept, &track_id("a"))?);
+    assert_eq!(
+        Some(track("b")),
+        session.add_to_playlist(&kept, &track_id("b"))?
+    );
     // While the previous one is still on its way.
-    assert_eq!(Some(track("c")), session.add_to_playlist(&kept, &id("c"))?);
-    assert_eq!(None, session.add_to_playlist(&streamed, &id("d"))?);
-    assert_eq!(None, session.add_to_playlist(&streamed, &id("b"))?);
+    assert_eq!(
+        Some(track("c")),
+        session.add_to_playlist(&kept, &track_id("c"))?
+    );
+    assert_eq!(None, session.add_to_playlist(&streamed, &track_id("d"))?);
+    assert_eq!(None, session.add_to_playlist(&streamed, &track_id("b"))?);
     Ok(())
 }
 
@@ -403,5 +408,24 @@ fn keeps_offline_the_track_it_cannot_play_in_sight() -> Result<(), Box<dyn std::
     session.toggle_pause()?;
 
     assert_eq!(1, player.played.borrow().len());
+    Ok(())
+}
+
+#[test]
+fn lists_the_playlists_with_what_their_tracks_tell() -> Result<(), SessionError> {
+    let mut session = searched(both(), &RecordingPlayer::default())?;
+    let evening = session.playlists.create("Evening")?;
+    session.add_to_playlist(&evening, &track_id("a"))?;
+
+    let listed = session.listed_playlists(Some(&track_id("a")))?;
+
+    let told: Vec<_> = listed
+        .iter()
+        .map(|listed| (listed.playlist.id.clone(), listed.holds, listed.downloaded))
+        .collect();
+    assert_eq!(
+        vec![(PlaylistId::liked(), false, false), (evening, true, false)],
+        told
+    );
     Ok(())
 }

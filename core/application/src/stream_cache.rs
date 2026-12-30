@@ -55,7 +55,7 @@ impl<R: StreamResolver + Send + Sync + 'static> StreamCache<R> {
     pub fn get(&self, track: &Track) -> Result<StreamUrl, ResolveError> {
         let mut slots = self.lock();
         loop {
-            match slots.get(&track.id) {
+            match slots.get(track.id()) {
                 Some(Slot::Ready(url, since)) if since.elapsed() < self.lifetime => {
                     return Ok(url.clone());
                 }
@@ -69,14 +69,14 @@ impl<R: StreamResolver + Send + Sync + 'static> StreamCache<R> {
                 _ => break,
             }
         }
-        slots.insert(track.id.clone(), Slot::Pending);
+        slots.insert(track.id().clone(), Slot::Pending);
         drop(slots);
         self.resolve(track, StreamNeed::Fast)
     }
 
     /// Replaces a URL that could not be played.
     pub fn get_reliable(&self, track: &Track) -> Result<StreamUrl, ResolveError> {
-        self.lock().insert(track.id.clone(), Slot::Pending);
+        self.lock().insert(track.id().clone(), Slot::Pending);
         self.resolve(track, StreamNeed::Reliable)
     }
 
@@ -85,8 +85,8 @@ impl<R: StreamResolver + Send + Sync + 'static> StreamCache<R> {
 
         let mut slots = self.lock();
         match &resolved {
-            Ok(url) => slots.insert(track.id.clone(), Slot::Ready(url.clone(), Instant::now())),
-            Err(_) => slots.remove(&track.id),
+            Ok(url) => slots.insert(track.id().clone(), Slot::Ready(url.clone(), Instant::now())),
+            Err(_) => slots.remove(track.id()),
         };
         self.shared.changed.notify_all();
         resolved

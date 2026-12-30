@@ -6,7 +6,6 @@ import { text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
 
-export const LIKED = "liked";
 export let playlists = [];
 const renderers = [];
 
@@ -66,7 +65,7 @@ function tile(url) {
 
 /** The liked songs have a heart, an empty playlist the first letter of its name. */
 export function artOf(playlist) {
-  if (playlist.id === LIKED) return frame("liked-art", icon("heart"));
+  if (playlist.liked) return frame("liked-art", icon("heart"));
   if (playlist.art.length > 1) return frame("mosaic", ...playlist.art.map(tile));
   if (playlist.art.length === 1) return coverImage(playlist.art[0]);
   const [initial = ""] = nameOf(playlist);
