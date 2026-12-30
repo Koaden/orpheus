@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use orpheus_domain::{
-    LibraryError, Playlist, PlaylistError, PlaylistId, PlaylistLibrary, PlaylistName, Track,
-    TrackId,
+    LibraryError, Playlist, PlaylistError, PlaylistId, PlaylistLibrary, PlaylistName,
+    PlaylistPicture, Track, TrackId,
 };
 
 pub use error::EditPlaylistsError;
@@ -37,6 +37,21 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
             return Err(PlaylistError::LikedSongsStay.into());
         }
         Ok(self.library.delete_playlist(playlist)?)
+    }
+
+    /// Without a picture, the covers of the tracks show again.
+    pub fn set_picture(
+        &mut self,
+        playlist: &PlaylistId,
+        picture: Option<&str>,
+    ) -> Result<(), EditPlaylistsError> {
+        if playlist.is_liked() {
+            return Err(PlaylistError::LikedSongsKeepTheirHeart.into());
+        }
+        let picture = picture.map(PlaylistPicture::new).transpose()?;
+        Ok(self
+            .library
+            .set_playlist_picture(playlist, picture.as_ref())?)
     }
 
     pub fn add(&mut self, playlist: &PlaylistId, track: &Track) -> Result<(), LibraryError> {

@@ -234,9 +234,35 @@ li {
   white-space: nowrap;
 }
 
-.track small {
+/* One line, which `marquee.js` turns when the text is too long for it. */
+#now-title,
+#now-artist,
+#menu-title,
+#menu-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Over the ellipsis of any line, those named by an id included. */
+[data-marquee] {
+  text-overflow: clip !important;
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent);
+}
+
+[data-marquee]::after {
+  content: attr(data-marquee);
+  padding-left: var(--space-6);
+}
+
+.track small,
+.length {
   color: var(--color-text-muted);
   font-size: var(--font-sm);
+}
+
+.length {
+  margin-inline: var(--space-2);
 }
 
 .current .track-names span,
@@ -501,6 +527,50 @@ label {
 
 .save.saved {
   color: var(--color-accent);
+}
+
+#playlist-art {
+  display: block;
+  flex: none;
+  padding: 0;
+  background: none;
+}
+
+#playlist-art:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+#playlist-art img {
+  display: block;
+}
+
+.mosaic {
+  display: grid;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.mosaic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The letter follows the size of the cover it stands for. */
+.initial-art {
+  display: grid;
+  place-items: center;
+  background: hsl(var(--hue) 45% 34%);
+  color: var(--color-text);
+  container-type: size;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.initial-art::before {
+  content: attr(data-initial);
+  font-size: 48cqmin;
 }
 
 .liked-art {

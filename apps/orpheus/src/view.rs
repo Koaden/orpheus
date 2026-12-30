@@ -173,7 +173,10 @@ pub struct PlaylistView {
     /// None for the liked songs.
     pub name: Option<String>,
     pub size: usize,
-    pub cover: Option<String>,
+    /// None, one image, or the four of a mosaic.
+    pub art: Vec<String>,
+    /// Whether its listener chose the image.
+    pub pictured: bool,
     /// Whether the track asked about is in it.
     pub holds: bool,
     /// Whether every track of it is on the device.

@@ -28,6 +28,7 @@ pub fn run() {
             commands::playlist,
             commands::create_playlist,
             commands::delete_playlist,
+            commands::set_playlist_picture,
             commands::set_in_playlist,
             commands::like,
             commands::add_track,

@@ -29,7 +29,11 @@ export function openMenu(track, anchor) {
   element("menu-download").disabled = busy;
   element("menu-artist-page").hidden = !track.artist_id;
   element("menu-album").hidden = !track.album;
-  const menu = element("track-menu");
+  showMenu(element("track-menu"), anchor);
+}
+
+/** A sheet, or on a computer a popover by the button that opened it. */
+export function showMenu(menu, anchor) {
   menu.removeAttribute("style");
   menu.showModal();
   if (desktop.matches) place(menu, anchor);
