@@ -3,12 +3,13 @@ use std::time::Duration;
 use std::{env, fs, process};
 
 use orpheus_domain::{
-    Artist, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError, Listen,
-    ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlaylistArt, PlaylistId, PlaylistLibrary,
-    PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SyncedLyrics, Volume, VolumeMemory,
+    Album, Artist, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError, Listen,
+    ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlayLog, Played, PlaylistArt, PlaylistId,
+    PlaylistLibrary, PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SyncedLyrics,
+    Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
-use orpheus_tests::{artist_id, track, track_id};
+use orpheus_tests::{album_id, artist_id, playlist_id, track, track_id};
 
 fn database(name: &str) -> PathBuf {
     let path = env::temp_dir().join(format!("orpheus-{}-{name}.db", process::id()));
@@ -219,5 +220,30 @@ fn keeps_lyrics_between_launches_until_forgotten() -> Result<(), Box<dyn std::er
     }
     library.forget_lyrics(&track_id("a"))?;
     assert_eq!(None, library.lyrics(&track_id("a"))?);
+    Ok(())
+}
+
+#[test]
+fn keeps_what_was_played_once_each_between_launches() -> Result<(), LibraryError> {
+    let path = database("played");
+    let liked = Played::Playlist(PlaylistId::liked());
+    let album = Played::Album(Album {
+        id: album_id("album-1"),
+        title: "Record".into(),
+        artist: "Artist".into(),
+        kind: "Album".into(),
+        year: Some("2020".into()),
+        cover: Some("cover.jpg".into()),
+    });
+    let other = Played::Playlist(playlist_id("other"));
+    let mut log = SqliteLibrary::open(&path).expect("the database opens");
+    for played in [&liked, &album, &other, &liked] {
+        log.log_played(played)?;
+    }
+    drop(log);
+
+    let log = SqliteLibrary::open(&path).expect("the database opens");
+
+    assert_eq!(vec![liked, other, album], log.played()?);
     Ok(())
 }

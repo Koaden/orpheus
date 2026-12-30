@@ -21,6 +21,12 @@
     display: none !important;
   }
 
+  /* Follows the window as it is resized, where `dvh` may trail behind. */
+  html,
+  body {
+    height: 100%;
+  }
+
   body {
     display: grid;
     grid-template:
@@ -108,12 +114,19 @@
     max-width: 640px;
   }
 
-  .shortcuts {
+  /* Over `.desktop-only`, which would make it a block: the list could not scroll. */
+  .tab-bar .shortcuts {
     display: flex !important;
     flex-direction: column;
     min-height: 0;
     padding-top: var(--space-4);
+  }
+
+  /* No bar: the fade says there is more. */
+  #recent-collections {
+    min-height: 0;
     overflow-y: auto;
+    scrollbar-width: none;
   }
 
   .shortcuts h2 {
@@ -446,7 +459,13 @@
     margin: 0;
     padding: var(--space-2) var(--space-4);
     border-radius: 0;
-    background: var(--color-tint, var(--color-surface));
+    /* The cover's colour stops at the names: the controls keep a neutral ground. */
+    --color-track: #68686f;
+    background: linear-gradient(
+      to right,
+      var(--color-tint, var(--color-surface)),
+      var(--color-surface) 28%
+    );
     translate: none;
     transition: none;
   }
@@ -686,7 +705,8 @@
     z-index: 2;
   }
 
-  #recent {
+  #recent,
+  #home-albums {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     gap: var(--space-4);

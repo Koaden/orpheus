@@ -18,6 +18,7 @@ mod collection;
 mod downloads;
 mod lyrics;
 mod migrations;
+mod play_log;
 mod playlists;
 
 const HOLD: &str = "INSERT OR REPLACE INTO held VALUES (1, unixepoch(), ?1)";

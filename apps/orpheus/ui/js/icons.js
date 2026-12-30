@@ -7,6 +7,7 @@
 const drawings = {
   "arrow-left": '<path d="M19 12L5 12M12 19L5 12L12 5"/>',
   "chevron-down": '<path d="M6 9L12 15L18 9"/>',
+  "chevron-left": '<path d="M15 18L9 12L15 6"/>',
   "chevron-right": '<path d="M9 6L15 12L9 18"/>',
   circle: '<circle cx="12" cy="12" r="10"/>',
   "circle-check":

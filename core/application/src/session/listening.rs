@@ -1,8 +1,19 @@
 //! What the session keeps of the listening: the history, the place left and the volume.
 
-use orpheus_domain::{HistoryError, LibraryError, Track, Volume, VolumeControl, VolumeMemory};
+use orpheus_domain::{
+    Album, HistoryError, LibraryError, PlayLog, Played, Track, Volume, VolumeControl, VolumeMemory,
+};
 
 use super::{Ports, Session, SessionError};
+use crate::edit_playlists::ListedPlaylist;
+
+const RECENT_COLLECTIONS: usize = 8;
+
+/// A playlist or album played lately, as it is now.
+pub enum RecentCollection {
+    Playlist(ListedPlaylist),
+    Album(Album),
+}
 
 impl<P: Ports> Session<P> {
     /// To call once at launch: what was last heard waits, paused, where it was left.
@@ -43,6 +54,25 @@ impl<P: Ports> Session<P> {
 
     pub fn recent_tracks(&self) -> Result<Vec<Track>, HistoryError> {
         self.log_listens.recent_tracks()
+    }
+
+    /// The playlists and albums played last, most recent first. Deleted playlists
+    /// and singles are left out.
+    pub fn recent_collections(&self) -> Result<Vec<RecentCollection>, LibraryError> {
+        let mut playlists = self.listed_playlists(None)?;
+        let played = self.library.played()?.into_iter();
+        Ok(played
+            .filter_map(|played| match played {
+                Played::Playlist(id) => {
+                    let index = playlists.iter().position(|one| one.playlist.id == id)?;
+                    Some(RecentCollection::Playlist(playlists.swap_remove(index)))
+                }
+                Played::Album(album) => {
+                    (!album.is_single()).then_some(RecentCollection::Album(album))
+                }
+            })
+            .take(RECENT_COLLECTIONS)
+            .collect())
     }
 }
 

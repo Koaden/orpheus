@@ -2,7 +2,7 @@ use tauri::State;
 
 use super::Shared;
 use crate::failure::{Failure, album_id, artist_id};
-use crate::view::{AlbumView, ArtistView, CollectionView};
+use crate::view::{AlbumView, ArtistView, CollectionView, RecentView};
 
 #[tauri::command(async)]
 pub fn set_following(
@@ -24,6 +24,17 @@ pub fn set_album_saved(shared: State<'_, Shared>, id: String, saved: bool) -> Re
         .lock()
         .set_album_saved(&id, saved)
         .map_err(Failure::of)
+}
+
+/// The playlists and albums played last, most recent first.
+#[tauri::command(async)]
+pub fn recent_collections(shared: State<'_, Shared>) -> Result<Vec<RecentView>, Failure> {
+    let recent = shared.lock().recent_collections();
+    Ok(recent
+        .map_err(Failure::of)?
+        .into_iter()
+        .map(RecentView::from)
+        .collect())
 }
 
 #[tauri::command(async)]

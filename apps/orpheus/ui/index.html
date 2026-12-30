@@ -18,23 +18,37 @@
         <button type="submit" class="icon-button" data-icon="search" data-label="search.submit"></button>
         <input id="query" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="search.label" autocomplete="off" />
       </form>
-      <div id="search-chips" class="chips" hidden>
+      <div id="search-chips" class="chips scroll-x" hidden>
         <button type="button" class="chip" data-kind="songs" aria-pressed="false" data-text="search.songs"></button>
         <button type="button" class="chip" data-kind="artists" aria-pressed="false" data-text="search.artists"></button>
         <button type="button" class="chip" data-kind="albums" aria-pressed="false" data-text="search.albums"></button>
       </div>
     </header>
 
-    <main>
+    <main class="scroll-y">
       <section data-page="home">
         <div class="title-bar">
           <h1 class="page-title" data-text="nav.home"></h1>
           <button type="button" id="open-settings" class="icon-button mobile-only" data-icon="settings" data-label="nav.settings"></button>
         </div>
         <ul id="tiles"></ul>
+        <div class="mobile-only">
+          <h2 id="home-recent-heading" class="list-heading" data-text="nav.recent" hidden></h2>
+          <ul id="home-recent" class="scroll-x"></ul>
+        </div>
         <h2 id="recent-heading" class="list-heading" data-text="home.recent" hidden></h2>
-        <ul id="recent"></ul>
+        <div class="rail">
+          <ul id="recent" class="scroll-x"></ul>
+          <button type="button" class="icon-button rail-arrow rail-back desktop-only" data-icon="chevron-left" data-label="scroll.back" hidden></button>
+          <button type="button" class="icon-button rail-arrow rail-forward desktop-only" data-icon="chevron-right" data-label="scroll.forward" hidden></button>
+        </div>
         <p id="recent-empty" class="empty" data-text="home.empty" hidden></p>
+        <h2 id="home-albums-heading" class="list-heading" data-text="home.albums" hidden></h2>
+        <div class="rail">
+          <ul id="home-albums" class="scroll-x"></ul>
+          <button type="button" class="icon-button rail-arrow rail-back desktop-only" data-icon="chevron-left" data-label="scroll.back" hidden></button>
+          <button type="button" class="icon-button rail-arrow rail-forward desktop-only" data-icon="chevron-right" data-label="scroll.forward" hidden></button>
+        </div>
       </section>
 
       <section data-page="library">
@@ -50,7 +64,7 @@
             <input id="library-filter" type="search" data-placeholder="library.filter" data-label="library.search" autocomplete="off" />
           </div>
         </div>
-        <div class="chips">
+        <div class="chips scroll-x">
           <button type="button" class="chip" data-filter="playlists" aria-pressed="false" data-text="library.playlists"></button>
           <button type="button" class="chip" data-filter="artists" aria-pressed="false" data-text="library.artists"></button>
           <button type="button" class="chip" data-filter="albums" aria-pressed="false" data-text="library.albums"></button>
@@ -112,7 +126,7 @@
         <ul id="artist-tracks"></ul>
         <div id="artist-releases">
           <h2 class="list-heading" data-text="artist.albums"></h2>
-          <ul id="artist-albums" class="shelf"></ul>
+          <ul id="artist-albums" class="shelf scroll-x"></ul>
         </div>
       </section>
 
@@ -213,8 +227,8 @@
         <span data-text="nav.library"></span>
       </button>
       <div class="shortcuts desktop-only">
-        <h2 data-text="nav.playlists"></h2>
-        <ul id="sidebar-playlists"></ul>
+        <h2 id="recent-collections-heading" data-text="nav.recent" hidden></h2>
+        <ul id="recent-collections" class="scroll-y"></ul>
       </div>
       <div class="sidebar-foot desktop-only">
         <button type="button" class="tab" data-tab="settings" data-icon="settings" data-label="nav.settings">
@@ -274,7 +288,7 @@
         </div>
         <button type="button" id="player-more" class="icon-button" data-icon="more" data-label="player.more"></button>
       </div>
-      <div class="screen-body player-body">
+      <div class="screen-body player-body scroll-y">
         <div class="player-main">
           <img id="now-cover" class="cover" alt="" />
           <div class="now">
@@ -319,7 +333,7 @@
             <h2 id="lyrics-card-title" data-text="lyrics.title"></h2>
             <button type="button" id="expand-lyrics" class="icon-button" data-icon="maximize" data-label="lyrics.expand"></button>
           </div>
-          <div id="lyrics-lines-card" class="lyrics"></div>
+          <div id="lyrics-lines-card" class="lyrics scroll-y"></div>
         </section>
       </div>
     </dialog>
@@ -332,7 +346,7 @@
         <button type="button" class="icon-button toggle" data-toggle="repeat" aria-pressed="false" data-icon="repeat" data-label="player.repeat.off"></button>
         <button type="button" class="icon-button desktop-only" data-close data-icon="x" data-label="queue.close"></button>
       </div>
-      <div class="screen-body">
+      <div class="screen-body scroll-y">
         <p id="queue-empty" class="empty" data-text="queue.empty"></p>
         <section id="now-playing">
           <h2 data-text="queue.nowPlaying"></h2>
@@ -358,7 +372,7 @@
         </div>
         <span class="header-balance"></span>
       </div>
-      <div id="lyrics-lines" class="screen-body lyrics" tabindex="0"></div>
+      <div id="lyrics-lines" class="screen-body lyrics scroll-y" tabindex="0"></div>
       <button type="button" id="lyrics-follow" class="chip" data-text="lyrics.follow" hidden></button>
       <div class="lyrics-controls mobile-only">
         <div class="progress">

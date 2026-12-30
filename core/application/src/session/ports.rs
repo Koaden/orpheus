@@ -1,5 +1,5 @@
 use orpheus_domain::{
-    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory,
+    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, PlayLog,
     PlaylistLibrary, Randomness, ResumeMemory, StreamResolver, TrackCatalog,
 };
 
@@ -14,12 +14,19 @@ pub trait Ports {
 
 /// Everything the session keeps between launches.
 pub trait Library:
-    ListeningHistory + PlaylistLibrary + DownloadLibrary + CollectionLibrary + ResumeMemory + Clone
+    ListeningHistory
+    + PlayLog
+    + PlaylistLibrary
+    + DownloadLibrary
+    + CollectionLibrary
+    + ResumeMemory
+    + Clone
 {
 }
 
 impl<L> Library for L where
     L: ListeningHistory
+        + PlayLog
         + PlaylistLibrary
         + DownloadLibrary
         + CollectionLibrary

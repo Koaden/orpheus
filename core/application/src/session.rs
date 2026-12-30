@@ -16,6 +16,7 @@ use crate::play_track::PlayTrack;
 const READY_AHEAD: usize = 3;
 
 pub use error::SessionError;
+pub use listening::RecentCollection;
 pub use playing::Origin;
 pub use ports::{Library, Ports};
 

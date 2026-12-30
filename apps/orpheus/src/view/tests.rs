@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use orpheus_application::{ListedPlaylist, Origin};
+use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
 use orpheus_domain::{
     Album, AlbumPage, LyricLine, Lyrics, PlainLyrics, Playlist, PlaylistArt, PlaylistId,
     PlaylistName, Source, SyncedLyrics, Track,
@@ -11,7 +11,7 @@ use orpheus_tests::{album_id, artist_id};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{AlbumPageView, LyricsView, OriginView, PlaylistView, TrackView};
+use super::{AlbumPageView, LyricsView, OriginView, PlaylistView, RecentView, TrackView};
 
 fn sent(view: impl Serialize) -> Value {
     serde_json::to_value(view).expect("a view is JSON")
@@ -140,4 +140,29 @@ fn lyrics_of_each_kind() {
         sent(LyricsView::from(Some(&Lyrics::Instrumental)))
     );
     assert_eq!(json!({ "kind": "none" }), sent(LyricsView::from(None)));
+}
+
+#[test]
+fn what_was_played_is_named_after_its_kind() {
+    let album = Album {
+        id: album_id("album-1"),
+        title: "Record".into(),
+        artist: "Artist".into(),
+        kind: "Album".into(),
+        year: None,
+        cover: None,
+    };
+
+    let expected = json!({ "album": {
+        "id": "album-1",
+        "title": "Record",
+        "artist": "Artist",
+        "kind": "Album",
+        "year": null,
+        "cover": null,
+    }});
+    assert_eq!(
+        expected,
+        sent(RecentView::from(RecentCollection::Album(album)))
+    );
 }

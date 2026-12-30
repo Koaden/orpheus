@@ -2,12 +2,12 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{Origin, PlayQueueError, SessionError};
+use orpheus_application::{Origin, PlayQueueError, RecentCollection, SessionError};
 use orpheus_domain::{
-    DownloadLibrary, PlaylistId, ResolveError, ResumePoint, StreamNeed, StreamResolver, StreamUrl,
-    Track, Volume, VolumeControl,
+    Album, AlbumPage, DownloadLibrary, PlaylistId, ResolveError, ResumePoint, StreamNeed,
+    StreamResolver, StreamUrl, Track, Volume, VolumeControl,
 };
-use orpheus_tests::{track, track_id};
+use orpheus_tests::{album_id, track, track_id};
 
 use crate::fakes::{
     FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId, open_session, searched,
@@ -431,5 +431,106 @@ fn lists_the_playlists_with_what_their_tracks_tell() -> Result<(), SessionError>
         vec![(PlaylistId::liked(), false, false), (evening, true, false)],
         told
     );
+    Ok(())
+}
+
+fn recent_names(session: &Listener) -> Result<Vec<String>, SessionError> {
+    Ok(session
+        .recent_collections()?
+        .into_iter()
+        .map(|recent| match recent {
+            RecentCollection::Playlist(listed) => listed.playlist.id.to_string(),
+            RecentCollection::Album(album) => album.title,
+        })
+        .collect())
+}
+
+fn playlist_of_one(session: &mut Listener, name: &str) -> Result<PlaylistId, SessionError> {
+    let id = session.create_playlist(name)?;
+    session.add_to_playlist(&id, &track_id("a"))?;
+    Ok(id)
+}
+
+#[test]
+fn lists_what_was_played_most_recent_first_and_once_each() -> Result<(), SessionError> {
+    let catalog = FixedCatalog {
+        found: both(),
+        album: Some(AlbumPage {
+            album: Album {
+                id: album_id("album-1"),
+                title: "Record".into(),
+                artist: "Artist".into(),
+                kind: "Album".into(),
+                year: None,
+                cover: None,
+            },
+            artist_id: None,
+            tracks: both(),
+        }),
+        ..FixedCatalog::default()
+    };
+    let player = RecordingPlayer::default();
+    let mut session = open_session(catalog, UrlFromId, &player, MemoryLibrary::default());
+    session.search("query").map_err(PlayQueueError::from)?;
+    let evening = playlist_of_one(&mut session, "Evening")?;
+
+    session.play_playlist(&evening, None)?;
+    session.play_album(&album_id("album-1"), 0)?;
+    session.play_playlist(&evening, None)?;
+
+    assert_eq!(
+        vec![evening.to_string(), "Record".to_owned()],
+        recent_names(&session)?
+    );
+    Ok(())
+}
+
+#[test]
+fn leaves_a_single_out_of_what_was_played() -> Result<(), SessionError> {
+    let catalog = FixedCatalog {
+        album: Some(AlbumPage {
+            album: Album {
+                id: album_id("single-1"),
+                title: "One song".into(),
+                artist: "Artist".into(),
+                kind: "Single".into(),
+                year: None,
+                cover: None,
+            },
+            artist_id: None,
+            tracks: both(),
+        }),
+        ..FixedCatalog::default()
+    };
+    let player = RecordingPlayer::default();
+    let mut session = open_session(catalog, UrlFromId, &player, MemoryLibrary::default());
+
+    session.play_album(&album_id("single-1"), 0)?;
+
+    assert!(recent_names(&session)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn leaves_a_deleted_playlist_out_of_what_was_played() -> Result<(), SessionError> {
+    let mut session = searched(both(), &RecordingPlayer::default())?;
+    let evening = playlist_of_one(&mut session, "Evening")?;
+    session.play_playlist(&evening, None)?;
+
+    session.delete_playlist(&evening)?;
+
+    assert!(recent_names(&session)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn lists_no_more_than_the_eight_played_last() -> Result<(), SessionError> {
+    let mut session = searched(both(), &RecordingPlayer::default())?;
+    for number in 0..9 {
+        let id = playlist_of_one(&mut session, &number.to_string())?;
+        session.play_playlist(&id, None)?;
+    }
+
+    assert_eq!(8, recent_names(&session)?.len());
     Ok(())
 }
