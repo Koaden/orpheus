@@ -1,6 +1,6 @@
 use orpheus_domain::{
-    CatalogError, DownloadError, HistoryError, LibraryError, PlayerError, PlaylistError,
-    ResolveError,
+    CatalogError, DownloadError, HistoryError, LibraryError, LyricsError, PlayerError,
+    PlaylistError, ResolveError,
 };
 
 use crate::download_tracks::DownloadTracksError;
@@ -17,6 +17,7 @@ pub enum Problem {
     Catalog,
     Stream,
     Download,
+    Lyrics,
     Player,
     BlankName,
     Picture,
@@ -27,12 +28,13 @@ pub enum Problem {
 }
 
 impl Problem {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Offline,
         Self::NoArtistPage,
         Self::Catalog,
         Self::Stream,
         Self::Download,
+        Self::Lyrics,
         Self::Player,
         Self::BlankName,
         Self::Picture,
@@ -48,6 +50,7 @@ impl Problem {
             Self::Catalog => "catalog",
             Self::Stream => "stream",
             Self::Download => "download",
+            Self::Lyrics => "lyrics",
             Self::Player => "player",
             Self::BlankName => "blankName",
             Self::Picture => "picture",
@@ -81,6 +84,12 @@ impl From<&PlayerError> for Problem {
 impl From<&DownloadError> for Problem {
     fn from(_: &DownloadError) -> Self {
         Self::Download
+    }
+}
+
+impl From<&LyricsError> for Problem {
+    fn from(_: &LyricsError) -> Self {
+        Self::Lyrics
     }
 }
 

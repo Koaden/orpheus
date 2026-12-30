@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use orpheus_application::{ListedPlaylist, Origin};
-use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage, PlaylistArt, Repeat, Track};
+use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage, Lyrics, PlaylistArt, Repeat, Track};
 use serde::{Deserialize, Serialize};
 
 use crate::platform::{self, Session};
@@ -344,4 +344,41 @@ impl From<&AlbumPage> for AlbumPageView {
 pub struct CollectionView {
     pub artists: Vec<ArtistView>,
     pub albums: Vec<AlbumView>,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum LyricsView {
+    Synced { lines: Vec<LyricLineView> },
+    Plain { text: String },
+    Instrumental,
+    None,
+}
+
+#[derive(Serialize)]
+pub struct LyricLineView {
+    milliseconds: u64,
+    text: String,
+}
+
+impl From<Option<&Lyrics>> for LyricsView {
+    fn from(lyrics: Option<&Lyrics>) -> Self {
+        match lyrics {
+            Some(Lyrics::Synced(synced)) => Self::Synced {
+                lines: synced
+                    .lines()
+                    .iter()
+                    .map(|line| LyricLineView {
+                        milliseconds: u64::try_from(line.at.as_millis()).unwrap_or(u64::MAX),
+                        text: line.text.clone(),
+                    })
+                    .collect(),
+            },
+            Some(Lyrics::Plain(plain)) => Self::Plain {
+                text: plain.text().to_owned(),
+            },
+            Some(Lyrics::Instrumental) => Self::Instrumental,
+            None => Self::None,
+        }
+    }
 }

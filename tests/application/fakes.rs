@@ -8,10 +8,11 @@ use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
     Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, AudioPlayer, CatalogError,
     CollectionLibrary, Discography, DownloadError, DownloadLibrary, HistoryError, LibraryError,
-    Listen, ListeningHistory, PlayerError, PlayerStatus, Playlist, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, ResolveError, ResumeMemory, ResumePoint,
-    SearchResults, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, TrackFiles, TrackId,
-    Volume, VolumeControl, VolumeMemory,
+    Listen, ListeningHistory, Lyrics, LyricsCandidate, LyricsError, LyricsLibrary, LyricsSource,
+    PlainLyrics, PlayerError, PlayerStatus, Playlist, PlaylistArt, PlaylistId, PlaylistLibrary,
+    PlaylistName, PlaylistPicture, ResolveError, ResumeMemory, ResumePoint, SearchResults,
+    StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog, TrackFiles, TrackId, Volume,
+    VolumeControl, VolumeMemory,
 };
 use orpheus_tests::{AlwaysFirst, playlist_id};
 
@@ -430,13 +431,41 @@ impl CollectionLibrary for MemoryLibrary {
 
 /// Shared between threads, as a resolver reads it too.
 #[derive(Clone, Default)]
-pub struct MemoryDownloads(Arc<Mutex<Vec<(Track, PathBuf)>>>);
+pub struct MemoryDownloads {
+    files: Arc<Mutex<Vec<(Track, PathBuf)>>>,
+    lyrics: Arc<Mutex<Vec<(TrackId, Lyrics)>>>,
+}
 
 impl MemoryDownloads {
     fn kept(&self) -> std::sync::MutexGuard<'_, Vec<(Track, PathBuf)>> {
-        self.0
+        self.files
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn kept_lyrics(&self) -> std::sync::MutexGuard<'_, Vec<(TrackId, Lyrics)>> {
+        self.lyrics
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl LyricsLibrary for MemoryDownloads {
+    fn lyrics(&self, track: &TrackId) -> Result<Option<Lyrics>, LibraryError> {
+        let kept = self.kept_lyrics();
+        let found = kept.iter().find(|(kept, _)| kept == track);
+        Ok(found.map(|(_, lyrics)| lyrics.clone()))
+    }
+
+    fn keep_lyrics(&mut self, track: &TrackId, lyrics: &Lyrics) -> Result<(), LibraryError> {
+        self.forget_lyrics(track)?;
+        self.kept_lyrics().push((track.clone(), lyrics.clone()));
+        Ok(())
+    }
+
+    fn forget_lyrics(&mut self, track: &TrackId) -> Result<(), LibraryError> {
+        self.kept_lyrics().retain(|(kept, _)| kept != track);
+        Ok(())
     }
 }
 
@@ -486,5 +515,36 @@ impl TrackFiles for RecordingFiles {
     fn delete(&self, file: &Path) -> Result<(), DownloadError> {
         self.deleted.borrow_mut().push(file.to_owned());
         Ok(())
+    }
+}
+
+/// Knows the same words of every track, or nothing, and counts what it was asked.
+#[derive(Clone, Default)]
+pub struct FixedLyrics {
+    pub words: Option<&'static str>,
+    pub down: bool,
+    pub asked: Rc<RefCell<usize>>,
+}
+
+impl FixedLyrics {
+    pub fn singing(words: &'static str) -> Self {
+        Self {
+            words: Some(words),
+            ..Self::default()
+        }
+    }
+}
+
+impl LyricsSource for FixedLyrics {
+    fn candidates(&self, _track: &Track) -> Result<Vec<LyricsCandidate>, LyricsError> {
+        *self.asked.borrow_mut() += 1;
+        if self.down {
+            return Err(LyricsError("no answer".into()));
+        }
+        let candidate = |words| LyricsCandidate {
+            plain: PlainLyrics::new(words),
+            ..LyricsCandidate::default()
+        };
+        Ok(self.words.map(candidate).into_iter().collect())
     }
 }

@@ -4,10 +4,13 @@
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{DownloadTracks, LocalFirst, Problem, Session as ApplicationSession};
+use orpheus_application::{
+    DownloadTracks, FallbackLyrics, LocalFirst, Problem, ReadLyrics, Session as ApplicationSession,
+};
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
 use orpheus_infrastructure::{
-    DownloadFolder, SqliteLibrary, SystemRandomness, YtDlp, YtDlpBridge, read_answer,
+    DownloadFolder, LrclibLyricsSource, SqliteLibrary, SystemRandomness, YouTubeLyricsSource,
+    YtDlp, YtDlpBridge, read_answer,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -20,6 +23,9 @@ use crate::commands;
 use crate::failure::Failure;
 use crate::platform;
 
+/// LRCLIB, then what YouTube Music attaches to the video.
+type LyricsSources = FallbackLyrics<LrclibLyricsSource<Native>, YouTubeLyricsSource<Native>>;
+
 pub type Session = ApplicationSession<
     YtDlp<Native>,
     LocalFirst<YtDlp<Native>, SqliteLibrary>,
@@ -31,7 +37,10 @@ pub type Session = ApplicationSession<
 /// Asked outside the session, which a slow answer would hold up.
 pub type Catalog = YtDlp<Native>;
 
-pub type Downloads = DownloadTracks<DownloadFolder<Native>, SqliteLibrary>;
+pub type Downloads = DownloadTracks<DownloadFolder<Native>, LyricsSources, SqliteLibrary>;
+
+/// Asked outside the session too.
+pub type LyricsReader = ReadLyrics<LyricsSources, SqliteLibrary>;
 
 /// The buttons of the phone set the volume: the app has none of its own.
 pub fn volume(_session: &Session) -> Option<u8> {
@@ -48,7 +57,10 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let history = platform::history(app)?;
             let folder = platform::download_folder(app)?;
             let files = youtube.clone().downloading_into(folder);
-            app.manage(DownloadTracks::new(files, history.clone()));
+            let lyrics =
+                FallbackLyrics::new(youtube.lyrics_source(), youtube.video_lyrics_source());
+            app.manage(ReadLyrics::new(lyrics.clone(), history.clone()));
+            app.manage(DownloadTracks::new(files, lyrics, history.clone()));
             let resolver = LocalFirst::new(youtube.clone(), history.clone());
             app.manage(youtube.clone());
             let session = Session::new(youtube, resolver, player, SystemRandomness, history);
