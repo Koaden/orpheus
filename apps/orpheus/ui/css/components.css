@@ -169,6 +169,20 @@ li {
   color: var(--color-accent);
 }
 
+/* A swiped row follows the finger sideways, the list keeps scrolling up and down. */
+#results .track {
+  touch-action: pan-y;
+  transition: transform 0.15s ease-out;
+}
+
+#results .track.swiping {
+  transition: none;
+}
+
+#results .track.armed {
+  color: var(--color-accent);
+}
+
 label {
   color: var(--color-text-muted);
 }

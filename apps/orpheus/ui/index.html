@@ -33,6 +33,18 @@
       <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
     </section>
 
+    <dialog id="track-menu" class="sheet" aria-labelledby="menu-title">
+      <div class="sheet-body">
+        <div class="sheet-heading">
+          <h2 id="menu-title"></h2>
+          <p id="menu-artist"></p>
+        </div>
+        <button type="button" id="menu-add" class="menu-action" data-icon="list-plus">
+          <span data-text="queue.add"></span>
+        </button>
+      </div>
+    </dialog>
+
     <dialog id="player" class="screen" aria-labelledby="now-title">
       <div class="screen-header">
         <button type="button" class="icon-button" data-close data-icon="chevron-down" data-label="player.close"></button>

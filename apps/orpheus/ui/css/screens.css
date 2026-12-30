@@ -108,3 +108,51 @@
   margin-left: var(--space-2);
   vertical-align: middle;
 }
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.sheet::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.sheet-body {
+  padding: var(--space-4);
+}
+
+.sheet-heading {
+  padding-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.sheet-heading h2 {
+  font-size: var(--font-lg);
+}
+
+.sheet-heading p {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.menu-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+
+.menu-action svg {
+  width: 24px;
+  height: 24px;
+}

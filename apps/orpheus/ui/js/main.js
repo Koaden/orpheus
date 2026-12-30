@@ -1,4 +1,5 @@
 import { drawIcons } from "./icons.js";
+import { listenToMenu } from "./menu.js";
 import { openPlayer } from "./player.js";
 import { openQueue } from "./queue.js";
 import { openSearch } from "./search.js";
@@ -12,6 +13,7 @@ for (const close of document.querySelectorAll("[data-close]")) {
 translate(document);
 drawIcons(document);
 openSearch();
+listenToMenu();
 openPlayer();
 openQueue();
 follow();

@@ -1,7 +1,9 @@
 /** A track as a row of a list. */
 import { iconButton } from "./buttons.js";
 import { duration } from "./dom.js";
+import { openMenu } from "./menu.js";
 import { run, start, say } from "./session.js";
+import { onSwipeRight } from "./swipe.js";
 import { text } from "./texts.js";
 
 function description(track, tag) {
@@ -30,7 +32,8 @@ export function resultRow(track, index) {
   const play = description(track, "button");
   play.type = "button";
   play.addEventListener("click", () => start("play", { index }));
-  row.append(play, iconButton("list-plus", text("queue.add"), () => add(index)));
+  row.append(play, iconButton("more", text("track.menu", { title: track.title }), () => openMenu(track, () => add(index))));
+  onSwipeRight(play, () => add(index));
   return row;
 }
 
