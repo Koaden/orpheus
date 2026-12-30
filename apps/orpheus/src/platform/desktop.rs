@@ -1,7 +1,7 @@
 //! Desktop adapters: yt-dlp processes and mpv.
 
 use orpheus_application::{
-    DownloadTracks, FallbackLyrics, LocalFirst, ReadLyrics, Session as ApplicationSession,
+    DownloadTracks, FallbackLyrics, LocalFirst, Ports, ReadLyrics, Session as ApplicationSession,
 };
 use orpheus_infrastructure::{
     DownloadFolder, LrclibLyricsSource, MpvAudioPlayer, SqliteLibrary, SystemRandomness,
@@ -16,13 +16,17 @@ use crate::platform;
 /// LRCLIB, then what `YouTube` Music attaches to the video.
 type LyricsSources = FallbackLyrics<LrclibLyricsSource, YouTubeLyricsSource>;
 
-pub type Session = ApplicationSession<
-    YtDlp,
-    LocalFirst<YtDlp, SqliteLibrary>,
-    MpvAudioPlayer,
-    SystemRandomness,
-    SqliteLibrary,
->;
+pub struct Desktop;
+
+impl Ports for Desktop {
+    type Catalog = YtDlp;
+    type Resolver = LocalFirst<YtDlp, SqliteLibrary>;
+    type Player = MpvAudioPlayer;
+    type Randomness = SystemRandomness;
+    type Library = SqliteLibrary;
+}
+
+pub type Session = ApplicationSession<Desktop>;
 
 /// Asked outside the session, which a slow answer would hold up.
 pub type Catalog = YtDlp;

@@ -1,0 +1,29 @@
+use orpheus_domain::{
+    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory,
+    PlaylistLibrary, Randomness, ResumeMemory, StreamResolver, TrackCatalog,
+};
+
+/// What a platform builds the session on.
+pub trait Ports {
+    type Catalog: TrackCatalog + Discography + Clone + Send + 'static;
+    type Resolver: StreamResolver + Send + Sync + 'static;
+    type Player: AudioPlayer;
+    type Randomness: Randomness;
+    type Library: Library;
+}
+
+/// Everything the session keeps between launches.
+pub trait Library:
+    ListeningHistory + PlaylistLibrary + DownloadLibrary + CollectionLibrary + ResumeMemory + Clone
+{
+}
+
+impl<L> Library for L where
+    L: ListeningHistory
+        + PlaylistLibrary
+        + DownloadLibrary
+        + CollectionLibrary
+        + ResumeMemory
+        + Clone
+{
+}

@@ -5,7 +5,8 @@ use std::thread;
 use std::time::Duration;
 
 use orpheus_application::{
-    DownloadTracks, FallbackLyrics, LocalFirst, Problem, ReadLyrics, Session as ApplicationSession,
+    DownloadTracks, FallbackLyrics, LocalFirst, Ports, Problem, ReadLyrics,
+    Session as ApplicationSession,
 };
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
 use orpheus_infrastructure::{
@@ -26,13 +27,17 @@ use crate::platform;
 /// LRCLIB, then what `YouTube` Music attaches to the video.
 type LyricsSources = FallbackLyrics<LrclibLyricsSource<Native>, YouTubeLyricsSource<Native>>;
 
-pub type Session = ApplicationSession<
-    YtDlp<Native>,
-    LocalFirst<YtDlp<Native>, SqliteLibrary>,
-    ExoAudioPlayer,
-    SystemRandomness,
-    SqliteLibrary,
->;
+pub struct Phone;
+
+impl Ports for Phone {
+    type Catalog = YtDlp<Native>;
+    type Resolver = LocalFirst<YtDlp<Native>, SqliteLibrary>;
+    type Player = ExoAudioPlayer;
+    type Randomness = SystemRandomness;
+    type Library = SqliteLibrary;
+}
+
+pub type Session = ApplicationSession<Phone>;
 
 /// Asked outside the session, which a slow answer would hold up.
 pub type Catalog = YtDlp<Native>;

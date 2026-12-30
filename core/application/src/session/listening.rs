@@ -1,26 +1,10 @@
 //! What the session keeps of the listening: the history, the place left and the volume.
 
-use orpheus_domain::{
-    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, HistoryError, LibraryError,
-    ListeningHistory, PlaylistLibrary, Randomness, ResumeMemory, StreamResolver, Track,
-    TrackCatalog, Volume, VolumeControl, VolumeMemory,
-};
+use orpheus_domain::{HistoryError, LibraryError, Track, Volume, VolumeControl, VolumeMemory};
 
-use super::{Session, SessionError};
+use super::{Ports, Session, SessionError};
 
-impl<C, R, P, N, L> Session<C, R, P, N, L>
-where
-    C: TrackCatalog + Discography + Clone + Send + 'static,
-    R: StreamResolver + Send + Sync + 'static,
-    P: AudioPlayer,
-    N: Randomness,
-    L: ListeningHistory
-        + PlaylistLibrary
-        + DownloadLibrary
-        + CollectionLibrary
-        + ResumeMemory
-        + Clone,
-{
+impl<P: Ports> Session<P> {
     /// To call once at launch: what was last heard waits, paused, where it was left.
     pub fn restore_resume_point(&mut self) -> Result<(), SessionError> {
         if let Some(point) = self.resume_point.remembered()? {
@@ -63,12 +47,10 @@ where
 }
 
 /// Where the player has a volume of its own.
-impl<C, R, P: VolumeControl, N, L: VolumeMemory> Session<C, R, P, N, L>
+impl<P: Ports> Session<P>
 where
-    C: TrackCatalog + Clone + Send + 'static,
-    R: StreamResolver + Send + Sync + 'static,
-    P: AudioPlayer,
-    N: Randomness,
+    P::Player: VolumeControl,
+    P::Library: VolumeMemory,
 {
     /// To call once at launch.
     pub fn restore_volume(&mut self) -> Result<(), SessionError> {

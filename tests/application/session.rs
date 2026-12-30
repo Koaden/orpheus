@@ -2,15 +2,16 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{Origin, PlayQueueError, Session, SessionError};
+use orpheus_application::{Origin, PlayQueueError, SessionError};
 use orpheus_domain::{
     DownloadLibrary, PlaylistId, ResolveError, ResumePoint, StreamNeed, StreamResolver, StreamUrl,
     Track, Volume, VolumeControl,
 };
-use orpheus_tests::{AlwaysFirst, track, track_id};
+use orpheus_tests::{track, track_id};
 
 use crate::fakes::{
-    FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId, searched, with_radio,
+    FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId, open_session, searched,
+    with_radio,
 };
 
 fn both() -> Vec<Track> {
@@ -175,7 +176,7 @@ fn records_what_was_being_heard_when_closed() -> Result<(), SessionError> {
 
 fn session_with(player: &RecordingPlayer, library: MemoryLibrary) -> Listener {
     let catalog = FixedCatalog::default();
-    Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library)
+    open_session(catalog, UrlFromId, player, library)
 }
 
 #[test]
@@ -217,7 +218,7 @@ fn plays_the_downloads_from_the_picked_one() -> Result<(), Box<dyn std::error::E
     library.keep_download(&track("b"), "b.webm".as_ref())?;
     library.keep_download(&track("a"), "a.webm".as_ref())?;
     let catalog = FixedCatalog::default();
-    let mut session = Session::new(catalog, UrlFromId, player, AlwaysFirst, library);
+    let mut session = open_session(catalog, UrlFromId, &player, library);
 
     session.play_downloads(1)?;
 
@@ -252,14 +253,13 @@ fn shuffles_only_the_playlist_that_asks_for_it() -> Result<(), SessionError> {
 fn resumes_what_was_last_heard_where_it_was_left() -> Result<(), SessionError> {
     let library = MemoryLibrary::default();
     let player = RecordingPlayer::default();
-    let mut before = Session::new(
+    let mut before = open_session(
         FixedCatalog {
             found: both(),
             ..FixedCatalog::default()
         },
         UrlFromId,
-        player.clone(),
-        AlwaysFirst,
+        &player,
         library.clone(),
     );
     before.search("query").map_err(PlayQueueError::from)?;
@@ -324,7 +324,7 @@ fn gets_the_first_tracks_of_an_opened_playlist_ready() -> Result<(), SessionErro
     let (asked, resolved) = channel();
     let catalog = FixedCatalog::default();
     let player = RecordingPlayer::default();
-    let mut session = Session::new(catalog, Asked(asked), player, AlwaysFirst, library);
+    let mut session = open_session(catalog, Asked(asked), &player, library);
 
     session.open_playlist(&PlaylistId::liked())?;
 
@@ -346,7 +346,7 @@ fn downloads_what_is_added_to_a_playlist_on_the_device() -> Result<(), Box<dyn s
         ..FixedCatalog::default()
     };
     let player = RecordingPlayer::default();
-    let mut session = Session::new(catalog, UrlFromId, player, AlwaysFirst, library);
+    let mut session = open_session(catalog, UrlFromId, &player, library);
     session.search("query")?;
     let kept = session.playlists.create("Kept")?;
     let streamed = session.playlists.create("Streamed")?;
@@ -379,7 +379,7 @@ fn offline(
         found: vec![track("a"), track("b"), track("c")],
         ..FixedCatalog::default()
     };
-    let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library);
+    let mut session = open_session(catalog, UrlFromId, player, library);
     session.search("query")?;
     session.set_online(false)?;
     Ok(session)
