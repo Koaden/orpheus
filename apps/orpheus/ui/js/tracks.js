@@ -1,4 +1,4 @@
-/** The lists of tracks: the results of the search and the queue. */
+/** A track as a row of a list. */
 import { iconButton } from "./buttons.js";
 import { duration } from "./dom.js";
 import { run, start, say } from "./session.js";
@@ -34,7 +34,7 @@ export function resultRow(track, index) {
   return row;
 }
 
-export function queueRow(track, isCurrent) {
+export function queueRow(track, isCurrent = false) {
   const row = document.createElement("li");
   if (isCurrent) row.className = "current";
   row.append(description(track, "div"));

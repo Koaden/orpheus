@@ -1,4 +1,4 @@
-/** The controls of what is being played. */
+/** The full player and the mini player: the controls of what is being played. */
 import { duration, element } from "./dom.js";
 import { onRender, run, say, start, view } from "./session.js";
 import { text } from "./texts.js";
@@ -26,15 +26,35 @@ function showLength(now) {
   if (!now) showPosition(0);
 }
 
-function show({ now, shuffle, repeat_one, end, volume }) {
+function show({ now, queue, following, can_skip, shuffle, repeat_one, end, volume }) {
   element("now-title").textContent = now ? now.title : text("player.nothing");
   element("now-artist").textContent = now?.artist ?? "";
-  element("shuffle").setAttribute("aria-pressed", String(shuffle));
-  element("repeat").setAttribute("aria-pressed", String(repeat_one));
+  // The queue outlives a stop, and the mini player is the way back to it.
+  element("mini-player").hidden = !now && queue.length === 0;
+  element("mini-title").textContent = now?.title ?? text("player.nothing");
+  element("mini-artist").textContent = now?.artist ?? "";
+  showToggles({ shuffle, repeat_one });
+  element("next-up").hidden = !following;
+  element("next-title").textContent = following?.title ?? "";
+  offer("pause", Boolean(now));
+  offer("next", can_skip);
   element("end").value = end;
   element("volume-control").hidden = volume === null;
   if (volume !== null && wantedVolume === null) element("volume").value = volume;
   showLength(now);
+}
+
+/** Hidden in place, so the buttons around it do not move. */
+function offer(action, available) {
+  for (const button of document.querySelectorAll(`.icon-button[data-action="${action}"]`)) {
+    button.classList.toggle("unavailable", !available);
+  }
+}
+
+function showToggles(pressed) {
+  for (const toggle of document.querySelectorAll("[data-toggle]")) {
+    toggle.setAttribute("aria-pressed", String(pressed[toggle.dataset.toggle]));
+  }
 }
 
 /** One question at a time: the next one waits for the answer. */
@@ -45,13 +65,6 @@ async function followPosition() {
     if (!seeking) showPosition(seconds ?? 0);
   }
   setTimeout(followPosition, 500);
-}
-
-function toggle(id, command) {
-  element(id).addEventListener("click", () => {
-    const on = element(id).getAttribute("aria-pressed") !== "true";
-    run(command, { on });
-  });
 }
 
 /** One volume at a time, else an older one could be applied last. */
@@ -94,20 +107,35 @@ function listenToSeek() {
   });
 }
 
-export function openPlayer() {
-  element("previous").addEventListener("click", () => start("previous"));
-  element("pause").addEventListener("click", () => run("toggle_pause"));
-  element("next").addEventListener("click", async () => {
+const actions = {
+  previous: () => start("previous"),
+  pause: () => run("toggle_pause"),
+  next: async () => {
     const { answer } = await start("next");
     if (answer === false) say(text("queue.over"));
-  });
-  element("stop").addEventListener("click", () => run("stop"));
+  },
+  stop: () => run("stop"),
+};
+
+function listenToButtons() {
+  for (const button of document.querySelectorAll("[data-action]")) {
+    button.addEventListener("click", actions[button.dataset.action]);
+  }
+  for (const toggle of document.querySelectorAll("[data-toggle]")) {
+    toggle.addEventListener("click", () => {
+      const on = toggle.getAttribute("aria-pressed") !== "true";
+      run(`set_${toggle.dataset.toggle}`, { on });
+    });
+  }
+}
+
+export function openPlayer() {
+  element("open-player").addEventListener("click", () => element("player").showModal());
   element("volume").addEventListener("input", sendVolume);
   element("end").addEventListener("change", (event) =>
     run("set_end_of_queue", { end: event.target.value }),
   );
-  toggle("shuffle", "set_shuffle");
-  toggle("repeat", "set_repeat_one");
+  listenToButtons();
   listenToSeek();
   onRender(show);
   followPosition();

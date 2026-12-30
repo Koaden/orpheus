@@ -2,12 +2,20 @@ package app.orpheus.player
 
 import android.os.Bundle
 import android.view.View
+import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  private var page: WebView? = null
+
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    page = webView
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -21,10 +29,22 @@ class MainActivity : TauriActivity() {
       this,
       object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-          moveTaskToBack(true)
+          closeScreenOrLeave()
         }
       },
     )
+  }
+
+  /** Back closes the screen on top, and leaves the app without stopping it otherwise. */
+  private fun closeScreenOrLeave() {
+    val webView = page
+    if (webView == null) {
+      moveTaskToBack(true)
+      return
+    }
+    webView.evaluateJavascript("window.closeTopScreen?.()") { closed ->
+      if (closed != "true") moveTaskToBack(true)
+    }
   }
 
   /** The page must not slide under the status bar, the navigation bar or the keyboard. */

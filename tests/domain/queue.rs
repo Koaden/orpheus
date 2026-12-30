@@ -131,3 +131,18 @@ fn needs_no_radio_while_a_track_is_repeated() {
 
     assert!(!queue.needs_radio());
 }
+
+#[test]
+fn skipping_leads_past_the_last_track_only_when_something_follows() {
+    let mut queue = playlist(2);
+    assert_eq!(None, title(queue.following()));
+    assert!(queue.can_skip(), "the radio is still to come");
+
+    queue.set_end_of_queue(EndOfQueue::Stop);
+    assert!(!queue.can_skip());
+
+    queue.set_end_of_queue(EndOfQueue::Repeat);
+    queue.set_repeat_one(true);
+    assert_eq!(Some("a"), title(queue.following()));
+    assert!(queue.can_skip());
+}

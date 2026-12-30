@@ -1,0 +1,110 @@
+.mini-player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+/* A screen covering the page, opened as a dialog to keep the focus inside. */
+.screen {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.screen[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.screen-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.screen-header h1 {
+  flex: 1;
+  font-size: var(--font-lg);
+}
+
+.screen-body {
+  flex: 1;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  overflow-y: auto;
+}
+
+.screen-body h2 {
+  padding: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-md);
+}
+
+.player-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Sits at the bottom, and still scrolls from its top on a short screen. */
+.player-body > :first-child {
+  margin-top: auto;
+}
+
+.now h1 {
+  font-size: var(--font-2xl);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.now p {
+  color: var(--color-text-muted);
+  font-size: var(--font-md);
+}
+
+#seek {
+  width: 100%;
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.transport {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.next-up {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+#volume {
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}

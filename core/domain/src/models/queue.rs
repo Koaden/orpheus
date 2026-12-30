@@ -84,6 +84,16 @@ impl Queue {
         self.at(self.next_position()?)
     }
 
+    /// The track `skip` moves to.
+    pub fn following(&self) -> Option<&Track> {
+        self.at(self.next_position()?)
+    }
+
+    /// Whether `skip` can lead anywhere, counting the radio still to come.
+    pub fn can_skip(&self) -> bool {
+        self.next_position().is_some() || self.needs_radio()
+    }
+
     /// The current track played until its end.
     pub fn finish_current(&mut self) -> Option<&Track> {
         if self.repeat_one {
