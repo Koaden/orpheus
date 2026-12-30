@@ -209,7 +209,7 @@ async function followPlayback() {
     if (!seeking) showPosition(Math.floor((playback.milliseconds ?? 0) / 1000));
     // An answer sent before the last press would undo it.
     if (asked === toggles) showPaused(playback.paused ?? paused);
-    playbackListeners.forEach((listener) => listener(playback));
+    for (const listener of playbackListeners) listener(playback);
     // A line of lyrics has to light up as it is sung.
     if (playback.line !== null) wait = 250;
   }
@@ -235,9 +235,9 @@ async function sendVolume(event) {
 }
 
 function listenToSeek(bar) {
-  ["pointerdown", "keydown"].forEach((name) =>
-    bar.addEventListener(name, () => (seekedTrack = view.now?.id)),
-  );
+  for (const name of ["pointerdown", "keydown"]) {
+    bar.addEventListener(name, () => (seekedTrack = view.now?.id));
+  }
   bar.addEventListener("input", () => {
     seeking = true;
     for (const other of seekBars()) other.value = bar.value;
@@ -245,9 +245,9 @@ function listenToSeek(bar) {
     paintProgress();
   });
   // A drag that ends where it began changes nothing: releasing has to be enough.
-  ["pointerup", "pointercancel"].forEach((name) =>
-    bar.addEventListener(name, () => (seeking = false)),
-  );
+  for (const name of ["pointerup", "pointercancel"]) {
+    bar.addEventListener(name, () => (seeking = false));
+  }
   bar.addEventListener("change", async () => {
     seeking = true;
     const track = seekedTrack ?? view.now?.id;

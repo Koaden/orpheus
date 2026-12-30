@@ -21,7 +21,10 @@ export function closeOnSwipeDown(screen) {
     // A slider keeps the finger, a scrolled list scrolls back up first,
     // and only what covers the page can be pulled away.
     const busy = event.touches.length > 1 || scrolled || event.target.closest("input, select");
-    start = busy || !screen.matches(":modal") ? null : { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    start =
+      busy || !screen.matches(":modal")
+        ? null
+        : { x: event.touches[0].clientX, y: event.touches[0].clientY };
   });
   screen.addEventListener(
     "touchmove",

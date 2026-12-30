@@ -2,8 +2,8 @@
 import { iconButton } from "./buttons.js";
 import { coverImage } from "./cover.js";
 import { creditNames } from "./credits.js";
-import { isKept, markKept } from "./downloads.js";
 import { desktop, duration } from "./dom.js";
+import { isKept, markKept } from "./downloads.js";
 import { icon } from "./icons.js";
 import { goToArtist } from "./links.js";
 import { addToQueue, openMenu } from "./menu.js";

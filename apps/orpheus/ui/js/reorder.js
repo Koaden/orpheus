@@ -52,8 +52,7 @@ export function movable(row, lists, move) {
     const { signal } = listening;
     const touch = event.pointerType === "touch";
     const far = ({ clientX, clientY }) =>
-      Math.hypot(clientX - event.clientX, clientY - event.clientY) >
-      (touch ? TOUCH_SLACK : SLACK);
+      Math.hypot(clientX - event.clientX, clientY - event.clientY) > (touch ? TOUCH_SLACK : SLACK);
     const take = () => {
       listening.abort();
       // Drawn again meanwhile: this row is no longer the one on screen.
@@ -136,9 +135,9 @@ function drag(row, rows, move) {
 
 /** Draws the rows of a list, leaving the keyboard on the row it was on. */
 export function drawRows(list, rows) {
-  const focused = list.contains(document.activeElement) && document.activeElement;
+  const focused = list.contains(document.activeElement) ? document.activeElement : null;
   const key = focused ? focused.closest("li").dataset.key : null;
-  const onTrack = focused && focused.matches("button.track");
+  const onTrack = focused?.matches("button.track");
   list.replaceChildren(...rows);
   if (!key) return;
   const row = rows.find((row) => row.dataset.key === key);

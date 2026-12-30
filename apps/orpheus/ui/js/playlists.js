@@ -20,7 +20,7 @@ export async function reloadPlaylists() {
     sayError(error);
     return;
   }
-  renderers.forEach((renderer) => renderer(playlists));
+  for (const renderer of renderers) renderer(playlists);
 }
 
 /** Runs a command that changes a playlist, then shows the playlists as they are. */

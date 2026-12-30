@@ -1,7 +1,7 @@
 /** The settings: the language, the room the downloads take, and what the app is. */
 import { element } from "./dom.js";
-import { run, say, sayError } from "./session.js";
 import { sizeOf } from "./playlists.js";
+import { run, say, sayError } from "./session.js";
 import { back, isShown, onPage, showPage } from "./tabs.js";
 import { chooseLanguage, chosenLanguage, language, systemLanguage, text } from "./texts.js";
 
