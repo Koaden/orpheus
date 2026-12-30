@@ -217,7 +217,7 @@ fn plays_the_downloads_from_the_picked_one() -> Result<(), Box<dyn std::error::E
     library.keep_download(&track("b"), "b.webm".as_ref())?;
     library.keep_download(&track("a"), "a.webm".as_ref())?;
     let catalog = FixedCatalog::default();
-    let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library);
+    let mut session = Session::new(catalog, UrlFromId, player, AlwaysFirst, library);
 
     session.play_downloads(1)?;
 
@@ -294,7 +294,7 @@ fn does_not_count_a_track_waiting_to_be_resumed_as_heard() -> Result<(), Session
     session.log_listen()?;
     session.close()?;
 
-    assert!(library.recorded().is_empty());
+    assert_eq!(library.recorded(), [] as [(std::string::String, u64); 0]);
     Ok(())
 }
 

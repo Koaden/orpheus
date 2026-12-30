@@ -188,23 +188,20 @@ impl PlaylistLibrary for SqliteLibrary {
         picture: Option<&PlaylistPicture>,
     ) -> Result<(), LibraryError> {
         let id = playlist.to_string();
-        match picture.map(PlaylistPicture::as_str) {
-            Some(picture) => {
-                let payload = json!({"playlist": id, "picture": picture});
-                self.change("playlist_picture_set", &payload, |transaction| {
-                    transaction.execute(
-                        "INSERT OR REPLACE INTO playlist_pictures
-                            SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
-                        [&id, picture],
-                    )
-                })
-            }
-            None => {
-                let payload = json!({"playlist": id});
-                self.change("playlist_picture_removed", &payload, |transaction| {
-                    transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])
-                })
-            }
+        if let Some(picture) = picture.map(PlaylistPicture::as_str) {
+            let payload = json!({"playlist": id, "picture": picture});
+            self.change("playlist_picture_set", &payload, |transaction| {
+                transaction.execute(
+                    "INSERT OR REPLACE INTO playlist_pictures
+                        SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
+                    [&id, picture],
+                )
+            })
+        } else {
+            let payload = json!({"playlist": id});
+            self.change("playlist_picture_removed", &payload, |transaction| {
+                transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])
+            })
         }
     }
 
