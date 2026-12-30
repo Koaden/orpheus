@@ -48,3 +48,6 @@ pub fn album_id(id: String) -> Result<AlbumId, Failure> {
 fn unnamed(kind: &str) -> Failure {
     Failure::new(Problem::Gone, format!("this names no {kind}"))
 }
+
+#[cfg(test)]
+mod tests;
