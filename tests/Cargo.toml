@@ -12,6 +12,7 @@ orpheus-domain.workspace = true
 [dev-dependencies]
 orpheus-application.workspace = true
 orpheus-infrastructure.workspace = true
+rusqlite.workspace = true
 serde_json.workspace = true
 
 [lints]

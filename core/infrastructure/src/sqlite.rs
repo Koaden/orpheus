@@ -17,55 +17,8 @@ use crate::ytdlp::video_cover;
 mod collection;
 mod downloads;
 mod lyrics;
+mod migrations;
 mod playlists;
-
-/// An event is identified by its device and its number there.
-const SCHEMA: &str = "
-    BEGIN;
-    CREATE TABLE IF NOT EXISTS device (id TEXT NOT NULL);
-    INSERT INTO device SELECT lower(hex(randomblob(16)))
-        WHERE NOT EXISTS (SELECT 1 FROM device);
-    CREATE TABLE IF NOT EXISTS events (
-        device TEXT NOT NULL,
-        seq INTEGER NOT NULL,
-        at INTEGER NOT NULL,
-        kind TEXT NOT NULL,
-        payload TEXT NOT NULL,
-        PRIMARY KEY (device, seq)
-    );
-    CREATE TABLE IF NOT EXISTS held (
-        one INTEGER PRIMARY KEY CHECK (one = 1),
-        at INTEGER NOT NULL,
-        payload TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS playlists (id TEXT PRIMARY KEY, name TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS playlist_shuffles (playlist TEXT PRIMARY KEY);
-    CREATE TABLE IF NOT EXISTS playlist_pictures (
-        playlist TEXT PRIMARY KEY,
-        picture TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS playlist_tracks (
-        playlist TEXT NOT NULL,
-        track TEXT NOT NULL,
-        payload TEXT NOT NULL,
-        PRIMARY KEY (playlist, track)
-    );
-    CREATE TABLE IF NOT EXISTS downloads (
-        track TEXT PRIMARY KEY,
-        payload TEXT NOT NULL,
-        file TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS lyrics (track TEXT PRIMARY KEY, payload TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS collection (
-        kind TEXT NOT NULL,
-        id TEXT NOT NULL,
-        payload TEXT NOT NULL,
-        PRIMARY KEY (kind, id)
-    );
-    PRAGMA user_version = 1;
-    COMMIT;
-";
 
 const HOLD: &str = "INSERT OR REPLACE INTO held VALUES (1, unixepoch(), ?1)";
 
@@ -182,13 +135,13 @@ pub struct SqliteLibrary {
 }
 
 impl SqliteLibrary {
-    /// Opens or creates the database, and records the listen a killed app left behind.
+    /// Opens or creates the database, brings it up to date, and records the listen a killed app left behind.
     pub fn open(path: &Path) -> Result<Self, HistoryError> {
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder).map_err(failed)?;
         }
-        let database = Connection::open(path).map_err(failed)?;
-        database.execute_batch(SCHEMA).map_err(failed)?;
+        let mut database = Connection::open(path).map_err(failed)?;
+        migrations::migrate(&mut database, path)?;
         let mut library = Self {
             database: Arc::new(Mutex::new(database)),
         };
