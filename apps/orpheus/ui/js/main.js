@@ -6,6 +6,7 @@ import { openHome } from "./home.js";
 import { followDownloads } from "./downloads.js";
 import { drawIcons } from "./icons.js";
 import { openLibrary } from "./library.js";
+import { openLyrics } from "./lyrics.js";
 import { turnLongLines } from "./marquee.js";
 import { followNetwork } from "./network.js";
 import { listenToMenu } from "./menu.js";
@@ -50,6 +51,7 @@ openArtistPage();
 openAlbumPage();
 openPlayer();
 openQueue();
+openLyrics();
 followNetwork();
 follow().then(reloadPlaylists);
 

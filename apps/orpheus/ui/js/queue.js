@@ -1,5 +1,5 @@
 import { iconButton } from "./buttons.js";
-import { desktop, element } from "./dom.js";
+import { closeOnEscape, desktop, element } from "./dom.js";
 import { icon } from "./icons.js";
 import { drawRows, isDragging, movable } from "./reorder.js";
 import { onRender, refresh, run } from "./session.js";
@@ -64,10 +64,6 @@ export function openQueue() {
   element("queue").addEventListener("close", () =>
     element("open-queue").removeAttribute("aria-pressed"),
   );
-  // Only a modal dialog closes by itself on Escape.
-  addEventListener("keydown", (event) => {
-    const menuOpen = document.querySelector("dialog:modal");
-    if (event.key === "Escape" && desktop.matches && !menuOpen) element("queue").close();
-  });
+  closeOnEscape("queue");
   onRender(show);
 }

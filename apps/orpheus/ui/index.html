@@ -222,42 +222,52 @@
         <button type="button" id="player-more" class="icon-button" data-icon="more" data-label="player.more"></button>
       </div>
       <div class="screen-body player-body">
-        <img id="now-cover" class="cover" alt="" />
-        <div class="now">
-          <div class="now-names">
-            <h1><button type="button" id="now-title" class="link" disabled></button></h1>
-            <p id="now-artist"></p>
+        <div class="player-main">
+          <img id="now-cover" class="cover" alt="" />
+          <div class="now">
+            <div class="now-names">
+              <h1><button type="button" id="now-title" class="link" disabled></button></h1>
+              <p id="now-artist"></p>
+            </div>
+            <button type="button" class="icon-button save" data-save></button>
           </div>
-          <button type="button" class="icon-button save" data-save></button>
-        </div>
-        <div class="progress">
-          <input type="range" id="seek" min="0" value="0" step="1" data-label="player.position" disabled />
-          <div class="times">
-            <span id="elapsed">0:00</span>
-            <span id="length">0:00</span>
+          <div class="progress">
+            <input type="range" id="seek" data-seek min="0" value="0" step="1" data-label="player.position" disabled />
+            <div class="times">
+              <span id="elapsed" data-elapsed>0:00</span>
+              <span id="length" data-length>0:00</span>
+            </div>
+          </div>
+          <div class="transport">
+            <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
+            <button type="button" class="icon-button" data-action="previous" data-icon="previous" data-label="player.previous"></button>
+            <button type="button" class="icon-button play-button" data-action="pause" data-icon="pause" data-label="player.pause"></button>
+            <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
+            <button type="button" class="icon-button toggle" data-toggle="repeat" aria-pressed="false" data-icon="repeat" data-label="player.repeat.off"></button>
+          </div>
+          <div class="extras">
+            <button type="button" id="open-lyrics" class="icon-button toggle desktop-only" data-icon="lyrics" data-label="lyrics.open" hidden></button>
+            <div class="next-up">
+              <button type="button" id="open-queue" class="icon-button toggle" data-icon="queue" data-label="queue.open"></button>
+              <button type="button" id="next-up" class="track" data-action="next">
+                <span class="track-names"><small data-text="queue.nextUp"></small><span id="next-title"></span></span>
+                <span data-icon="chevron-right"></span>
+              </button>
+            </div>
+            <label id="volume-control" hidden>
+              <span class="mobile-only" data-text="player.volume"></span>
+              <span class="desktop-only" data-icon="volume"></span>
+              <input type="range" id="volume" min="0" max="100" step="1" data-label="player.volume" />
+            </label>
           </div>
         </div>
-        <div class="transport">
-          <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
-          <button type="button" class="icon-button" data-action="previous" data-icon="previous" data-label="player.previous"></button>
-          <button type="button" class="icon-button play-button" data-action="pause" data-icon="pause" data-label="player.pause"></button>
-          <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
-          <button type="button" class="icon-button toggle" data-toggle="repeat" aria-pressed="false" data-icon="repeat" data-label="player.repeat.off"></button>
-        </div>
-        <div class="extras">
-          <div class="next-up">
-            <button type="button" id="open-queue" class="icon-button toggle" data-icon="queue" data-label="queue.open"></button>
-            <button type="button" id="next-up" class="track" data-action="next">
-              <span class="track-names"><small data-text="queue.nextUp"></small><span id="next-title"></span></span>
-              <span data-icon="chevron-right"></span>
-            </button>
+        <section id="lyrics-card" class="lyrics-card mobile-only" aria-labelledby="lyrics-card-title" hidden>
+          <div class="lyrics-card-header">
+            <h2 id="lyrics-card-title" data-text="lyrics.title"></h2>
+            <button type="button" id="expand-lyrics" class="icon-button" data-icon="maximize" data-label="lyrics.expand"></button>
           </div>
-          <label id="volume-control" hidden>
-            <span class="mobile-only" data-text="player.volume"></span>
-            <span class="desktop-only" data-icon="volume"></span>
-            <input type="range" id="volume" min="0" max="100" step="1" data-label="player.volume" />
-          </label>
-        </div>
+          <div id="lyrics-lines-card" class="lyrics"></div>
+        </section>
       </div>
     </dialog>
 
@@ -283,6 +293,35 @@
           <h2 data-text="queue.coming"></h2>
           <ol id="upcoming"></ol>
         </section>
+      </div>
+    </dialog>
+
+    <dialog id="lyrics" class="screen" aria-labelledby="lyrics-title">
+      <div class="screen-header mobile-only">
+        <button type="button" class="icon-button" data-close data-icon="chevron-down" data-label="lyrics.close"></button>
+        <div class="source">
+          <strong id="lyrics-title"></strong>
+          <p id="lyrics-artist"></p>
+        </div>
+        <span class="header-balance"></span>
+      </div>
+      <div id="lyrics-lines" class="screen-body lyrics" tabindex="0"></div>
+      <button type="button" id="lyrics-follow" class="chip" data-text="lyrics.follow" hidden></button>
+      <div class="lyrics-controls mobile-only">
+        <div class="progress">
+          <input type="range" data-seek min="0" value="0" step="1" data-label="player.position" disabled />
+          <div class="times">
+            <span data-elapsed>0:00</span>
+            <span data-length>0:00</span>
+          </div>
+        </div>
+        <div class="transport">
+          <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
+          <button type="button" class="icon-button" data-action="previous" data-icon="previous" data-label="player.previous"></button>
+          <button type="button" class="icon-button play-button" data-action="pause" data-icon="pause" data-label="player.pause"></button>
+          <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
+          <button type="button" class="icon-button toggle" data-toggle="repeat" aria-pressed="false" data-icon="repeat" data-label="player.repeat.off"></button>
+        </div>
       </div>
     </dialog>
 

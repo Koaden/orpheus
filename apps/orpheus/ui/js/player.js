@@ -24,12 +24,29 @@ let paused = false;
 let toggles = 0;
 let shownTrack = null;
 
-/** The filled part of the bar, and the line of the mini player. */
+const playbackListeners = [];
+
+/** Told where the track stands, each time it is asked. */
+export function onPlayback(listener) {
+  playbackListeners.push(listener);
+}
+
+/** The bars of the player and of the lyrics, which show the same position. */
+const seekBars = () => document.querySelectorAll("[data-seek]");
+
+/** The filled part of the bars, and the line of the mini player. */
 function paintProgress() {
-  const bar = element("seek");
-  const played = Number(bar.max) ? bar.value / bar.max : 0;
-  bar.style.setProperty("--played", played);
-  element("mini-elapsed").style.setProperty("--played", played);
+  const { value, max } = element("seek");
+  const played = Number(max) ? value / max : 0;
+  for (const bar of [...seekBars(), element("mini-elapsed")]) {
+    bar.style.setProperty("--played", played);
+  }
+}
+
+function showTimes(kind, seconds) {
+  for (const time of document.querySelectorAll(`[data-${kind}]`)) {
+    time.textContent = duration(seconds);
+  }
 }
 
 function paintVolume() {
@@ -45,8 +62,8 @@ function paintTint(color) {
 }
 
 function showPosition(seconds) {
-  element("seek").value = seconds;
-  element("elapsed").textContent = duration(seconds);
+  for (const bar of seekBars()) bar.value = seconds;
+  showTimes("elapsed", seconds);
   paintProgress();
 }
 
@@ -63,9 +80,11 @@ function showPaused(next) {
 function showLength(now) {
   // Null while playing a track of unknown length.
   const seconds = now ? now.seconds : 0;
-  element("seek").max = seconds ?? 0;
-  element("seek").disabled = !seconds;
-  element("length").textContent = duration(seconds);
+  for (const bar of seekBars()) {
+    bar.max = seconds ?? 0;
+    bar.disabled = !seconds;
+  }
+  showTimes("length", seconds);
   if (now) paintProgress();
   else showPosition(0);
 }
@@ -182,15 +201,19 @@ function showRepeat(mode) {
 
 /** One question at a time: the next one waits for the answer. */
 async function followPlayback() {
+  let wait = 500;
   if (view.now && !document.hidden) {
     const asked = toggles;
     const playback = await invoke("playback");
     // Both are unknown while the track loads.
-    if (!seeking) showPosition(playback.seconds ?? 0);
+    if (!seeking) showPosition(Math.floor((playback.milliseconds ?? 0) / 1000));
     // An answer sent before the last press would undo it.
     if (asked === toggles) showPaused(playback.paused ?? paused);
+    playbackListeners.forEach((listener) => listener(playback));
+    // A line of lyrics has to light up as it is sung.
+    if (playback.line !== null) wait = 250;
   }
-  setTimeout(followPlayback, 500);
+  setTimeout(followPlayback, wait);
 }
 
 /** One volume at a time, else an older one could be applied last. */
@@ -211,14 +234,14 @@ async function sendVolume(event) {
   }
 }
 
-function listenToSeek() {
-  const bar = element("seek");
+function listenToSeek(bar) {
   ["pointerdown", "keydown"].forEach((name) =>
     bar.addEventListener(name, () => (seekedTrack = view.now?.id)),
   );
   bar.addEventListener("input", () => {
     seeking = true;
-    element("elapsed").textContent = duration(Number(bar.value));
+    for (const other of seekBars()) other.value = bar.value;
+    showTimes("elapsed", Number(bar.value));
     paintProgress();
   });
   // A drag that ends where it began changes nothing: releasing has to be enough.
@@ -229,7 +252,7 @@ function listenToSeek() {
     seeking = true;
     const track = seekedTrack ?? view.now?.id;
     seekedTrack = null;
-    await run("seek", { track, seconds: Number(bar.value) });
+    await run("seek", { track, milliseconds: Number(bar.value) * 1000 });
     seeking = false;
   });
 }
@@ -275,7 +298,7 @@ export function openPlayer() {
     openMenu(view.now, currentTarget),
   );
   listenToButtons();
-  listenToSeek();
+  seekBars().forEach(listenToSeek);
   onRender(show);
   followPlayback();
 }

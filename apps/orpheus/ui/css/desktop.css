@@ -444,7 +444,8 @@
     display: none;
   }
 
-  .player-body {
+  .player-body,
+  .player-main {
     display: contents;
   }
 
@@ -454,7 +455,7 @@
     margin: 0;
   }
 
-  .player-body > .now {
+  .player-main > .now {
     grid-area: now;
     min-width: 0;
     margin: 0;
@@ -523,13 +524,19 @@
     grid-area: extras;
     justify-content: flex-end;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-1);
+  }
+
+  .extras .icon-button {
+    width: 40px;
+    min-width: 40px;
   }
 
   #volume-control:not([hidden]) {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    margin-left: var(--space-2);
   }
 
   #volume-control svg {
@@ -565,6 +572,42 @@
 
   #queue [data-toggle] {
     display: none;
+  }
+
+  /* The lyrics take the place of the page. */
+  #lyrics {
+    grid-area: 1 / 2 / 3 / 3;
+    z-index: 1;
+    position: static;
+    width: auto;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    --color-lyrics: var(--color-tint, var(--color-background));
+    background: linear-gradient(
+      var(--color-lyrics),
+      color-mix(in srgb, var(--color-lyrics) 80%, var(--color-background))
+    );
+    translate: none;
+    transition: none;
+  }
+
+  /* As wide as the screen, for its scroll bar to stand at the edge. */
+  #lyrics-lines {
+    max-width: none;
+    padding: var(--space-6) max(var(--space-6), (100% - 880px) / 2);
+  }
+
+  .lyric-line,
+  .lyrics-stanza {
+    font-size: var(--font-2xl);
+  }
+
+  .lyric-line:hover {
+    color: var(--color-text);
   }
 
   /* The track menu */
@@ -628,7 +671,7 @@
   #queue {
     grid-area: 1 / 2 / 3 / 4;
     justify-self: end;
-    z-index: 1;
+    z-index: 2;
   }
 
   #recent {
