@@ -165,7 +165,6 @@ pub fn seek(shared: State<'_, Shared>, track: String, seconds: u64) -> Result<Vi
 pub fn set_volume(shared: State<'_, Shared>, percent: u8) -> Result<(), String> {
     shared
         .lock()
-        .play_track
         .set_volume(Volume::new(percent))
         .map_err(|error| error.to_string())
 }

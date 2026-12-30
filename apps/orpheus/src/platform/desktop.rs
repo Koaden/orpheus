@@ -1,7 +1,7 @@
 //! Desktop adapters: yt-dlp processes and mpv.
 
 use orpheus_application::Session as ApplicationSession;
-use orpheus_infrastructure::{MpvAudioPlayer, SqliteListeningHistory, SystemRandomness, YtDlp};
+use orpheus_infrastructure::{MpvAudioPlayer, SqliteLibrary, SystemRandomness, YtDlp};
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::{Manager, RunEvent, Wry};
 
@@ -9,7 +9,7 @@ use crate::commands::{self, Shared};
 use crate::platform;
 
 pub type Session =
-    ApplicationSession<YtDlp, YtDlp, MpvAudioPlayer, SystemRandomness, SqliteListeningHistory>;
+    ApplicationSession<YtDlp, YtDlp, MpvAudioPlayer, SystemRandomness, SqliteLibrary>;
 
 pub fn volume(session: &Session) -> Option<u8> {
     Some(session.play_track.volume().percent())
@@ -21,7 +21,10 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let youtube = YtDlp::start()?;
             let player = MpvAudioPlayer::default();
             let history = platform::history(app)?;
-            let session = Session::new(youtube.clone(), youtube, player, SystemRandomness, history);
+            let mut session =
+                Session::new(youtube.clone(), youtube, player, SystemRandomness, history);
+            // The full volume of the first launch is no reason not to start.
+            let _ = session.restore_volume();
             commands::open(app, session);
             Ok(())
         })

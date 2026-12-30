@@ -1,11 +1,13 @@
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{PlayQueueError, SessionError};
-use orpheus_domain::Track;
-use orpheus_tests::track;
+use orpheus_application::{PlayQueueError, Session, SessionError};
+use orpheus_domain::{Track, Volume, VolumeControl};
+use orpheus_tests::{AlwaysFirst, track};
 
-use crate::fakes::{Listener, RecordingPlayer, searched, with_radio};
+use crate::fakes::{
+    FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId, searched, with_radio,
+};
 
 fn both() -> Vec<Track> {
     vec![track("a"), track("b")]
@@ -164,5 +166,27 @@ fn records_what_was_being_heard_when_closed() -> Result<(), SessionError> {
 
     assert_eq!(vec![track("a")], session.recent_tracks()?);
     assert_eq!(None, session.play_track.current());
+    Ok(())
+}
+
+fn session_with(player: &RecordingPlayer, library: MemoryLibrary) -> Listener {
+    let catalog = FixedCatalog {
+        found: Vec::new(),
+        radio: Vec::new(),
+    };
+    Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library)
+}
+
+#[test]
+fn starts_again_at_the_volume_chosen_before() -> Result<(), SessionError> {
+    let library = MemoryLibrary::default();
+    let mut before = session_with(&RecordingPlayer::default(), library.clone());
+    before.set_volume(Volume::new(30))?;
+
+    let player = RecordingPlayer::default();
+    let mut after = session_with(&player, library);
+    after.restore_volume()?;
+
+    assert_eq!(Volume::new(30), player.volume());
     Ok(())
 }

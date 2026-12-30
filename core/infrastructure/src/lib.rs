@@ -7,5 +7,5 @@ mod ytdlp;
 
 pub use mpv::MpvAudioPlayer;
 pub use random::SystemRandomness;
-pub use sqlite::SqliteListeningHistory;
+pub use sqlite::SqliteLibrary;
 pub use ytdlp::{Workers, YtDlp, YtDlpBridge, parse_tracks, read_answer};
