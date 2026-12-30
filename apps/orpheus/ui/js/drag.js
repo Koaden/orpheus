@@ -26,7 +26,8 @@ export function closeOnSwipeDown(screen) {
   screen.addEventListener(
     "touchmove",
     (event) => {
-      if (!start) return;
+      // What is under the finger may have taken it, as a row being moved does.
+      if (!start || event.defaultPrevented) return;
       const across = event.touches[0].clientX - start.x;
       const down = event.touches[0].clientY - start.y;
       if (!dragging) {

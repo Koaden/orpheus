@@ -17,8 +17,8 @@ import {
   playlists,
   sizeOf,
 } from "./playlists.js";
-import { drawRows, gripButton, isDragging } from "./reorder.js";
-import { onRender, say, start, view } from "./session.js";
+import { drawRows, isDragging, movable } from "./reorder.js";
+import { onRender, say, sayError, start, view } from "./session.js";
 import { back, showPage } from "./tabs.js";
 import { text } from "./texts.js";
 import { playlistRow } from "./tracks.js";
@@ -64,7 +64,7 @@ function showRows() {
     const row = playlistRow(track, () => start("play_playlist", { id: opened, index }, track));
     row.classList.toggle("playing", track.id === view.now?.id);
     row.dataset.key = track.id;
-    row.querySelector(".row-body").append(gripButton(track.title, [list], moveTrack));
+    movable(row, [list], moveTrack);
     return row;
   });
   drawRows(list, rows);
@@ -78,7 +78,7 @@ async function load() {
   try {
     tracks = await invoke("playlist", { id: opened });
   } catch (error) {
-    say(String(error), true);
+    sayError(error);
     return;
   }
   element("playlist-name").textContent = nameOf(playlist);

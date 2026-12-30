@@ -8,11 +8,11 @@ use std::time::Duration;
 use orpheus_application::PlayQueueError;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
-use orpheus_domain::{AlbumId, ArtistId, PlaylistArt, PlaylistId, Track};
+use orpheus_domain::{AlbumId, ArtistId, Discography, PlaylistArt, PlaylistId, Track};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
-use crate::platform::{Downloads, Session};
+use crate::platform::{Catalog, Downloads, Session};
 use crate::view::{
     AlbumPageView, AlbumView, ArtistPageView, ArtistView, CollectionView, PlaylistView, RepeatMode,
     TrackView, View,
@@ -415,6 +415,13 @@ pub fn artist(shared: State<'_, Shared>, id: String) -> Result<ArtistPageView, S
     let mut session = shared.lock();
     let page = session.open_artist(&ArtistId::new(id));
     page.map(ArtistPageView::from).map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn has_artist_page(catalog: State<'_, Catalog>, id: String) -> Result<bool, String> {
+    catalog
+        .has_artist_page(&ArtistId::new(id))
+        .map_err(to_message)
 }
 
 #[tauri::command(async)]

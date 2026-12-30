@@ -1,16 +1,27 @@
 /** A track as a row of a list. */
 import { iconButton } from "./buttons.js";
 import { coverImage } from "./cover.js";
+import { creditNames } from "./credits.js";
 import { isKept, markKept } from "./downloads.js";
-import { duration } from "./dom.js";
+import { desktop, duration } from "./dom.js";
 import { icon } from "./icons.js";
+import { goToArtist } from "./links.js";
 import { addToQueue, openMenu } from "./menu.js";
 import { saveButton } from "./save.js";
 import { start } from "./session.js";
 import { onSwipeRight } from "./swipe.js";
 import { text } from "./texts.js";
 
-function description(track, tag, detail = track.artist, lead = coverImage(track.cover)) {
+/**
+ * The artist's name, which leads to their page where there is a mouse. A finger aims
+ * too roughly: the whole row plays, and the menu of the track leads there.
+ */
+function artistNames(track) {
+  const name = () => document.createElement("span");
+  return creditNames(track, name, goToArtist, () => desktop.matches);
+}
+
+function description(track, tag, detail = artistNames(track), lead = coverImage(track.cover)) {
   const created = document.createElement(tag);
   const names = document.createElement("span");
   const title = document.createElement("span");
@@ -19,7 +30,7 @@ function description(track, tag, detail = track.artist, lead = coverImage(track.
   created.className = "track";
   names.className = "track-names";
   title.textContent = track.title;
-  artist.textContent = detail;
+  artist.append(...detail);
   artist.dataset.kept = track.id;
   markKept(artist, isKept(track.id));
   length.textContent = duration(track.seconds);
@@ -60,8 +71,16 @@ export function resultRow(track, index) {
   play.addEventListener("click", () => start("play", { index }, track));
   // After the button shown on hover, so that no hole is left between it and the others.
   const length = play.lastElementChild;
-  length.className = "length";
-  return trackRow(track, play, [length, saveButton(track), moreButton(track)]);
+  length.className = "length desktop-only";
+  // Under a finger there is no column for it: it follows the artist.
+  if (length.textContent) {
+    const after = document.createElement("span");
+    after.className = "mobile-only";
+    after.textContent = ` · ${length.textContent}`;
+    play.querySelector("small").append(after);
+  }
+  const buttons = [length, saveButton(track), moreButton(track)];
+  return trackRow(track, play, buttons);
 }
 
 /** A row whose detail already says all there is, the length not repeated after it. */
@@ -76,12 +95,13 @@ function detailedRow(track, action, detail, lead) {
 /** In a playlist the length goes with the artist, which leaves room for the title. */
 export function playlistRow(track, action) {
   const length = duration(track.seconds);
-  return detailedRow(track, action, length ? `${track.artist} · ${length}` : track.artist);
+  const detail = [...artistNames(track), ...(length ? [` · ${length}`] : [])];
+  return detailedRow(track, action, detail);
 }
 
 /** On the artist's page, their name would only repeat itself. */
 export function popularRow(track, action) {
-  return detailedRow(track, action, duration(track.seconds));
+  return detailedRow(track, action, [duration(track.seconds)]);
 }
 
 /** On the album's page, the place in the album stands for the cover all share. */
@@ -89,7 +109,7 @@ export function numberedRow(track, number, action) {
   const place = document.createElement("span");
   place.className = "place";
   place.textContent = number;
-  return detailedRow(track, action, duration(track.seconds), place);
+  return detailedRow(track, action, [duration(track.seconds)], place);
 }
 
 /** A track of the history, which tapping plays again. */
@@ -103,7 +123,7 @@ export function recentCard(track) {
   play.className = "card";
   names.className = "track-names";
   title.textContent = track.title;
-  artist.textContent = track.artist;
+  artist.append(...artistNames(track));
   names.append(title, artist);
   play.append(coverImage(track.cover), names);
   play.addEventListener("click", () => start("play_recent", { track: track.id }, track));
@@ -115,5 +135,6 @@ export function queueRow(track, isCurrent = false) {
   const row = document.createElement("li");
   if (isCurrent) row.className = "current";
   row.append(description(track, "div"));
+  if (isCurrent) row.append(saveButton(track), moreButton(track));
   return row;
 }

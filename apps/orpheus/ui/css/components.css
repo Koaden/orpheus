@@ -68,8 +68,7 @@ input[type="range"] {
   position: relative;
 }
 
-[data-toggle],
-#playlist-shuffle {
+:is([data-toggle], #playlist-shuffle):not([aria-pressed="true"]) {
   color: var(--color-text-muted);
 }
 
@@ -227,7 +226,7 @@ li {
   min-width: 0;
 }
 
-.track-names span,
+.track-names > span,
 .track-names small {
   display: block;
   overflow: hidden;
@@ -243,6 +242,37 @@ li {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A name that reads as the text around it and leads to its page. As wide as the text, so
+   that nothing beside it answers. */
+.link {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+}
+
+/* Several on one line, as the names of the artists. */
+.link.inline {
+  display: inline;
+}
+
+.link.inline:not(.artist-link) {
+  cursor: default;
+}
+
+.link:disabled {
+  color: inherit;
+  cursor: default;
+  opacity: 1;
 }
 
 /* Over the ellipsis of any line, those named by an id included. */
@@ -266,8 +296,8 @@ li {
   margin-inline: var(--space-2);
 }
 
-.current .track-names span,
-.playing .track-names span {
+.current .track-names > span,
+.playing .track-names > span {
   color: var(--color-accent);
 }
 
@@ -289,18 +319,17 @@ li {
     box-shadow 0s 0.15s;
 }
 
-/* Narrower than the other buttons, to leave room to the title. The finger that holds
-   the grip drags the row instead of scrolling the list. */
-.grip,
+/* Narrower than the other buttons, to leave room to the title. */
 .row-remove {
   width: var(--space-6);
   min-height: var(--touch-target);
   color: var(--color-text-muted);
 }
 
-.grip {
-  cursor: grab;
-  touch-action: none;
+/* Held to be moved, not to select its text. */
+.movable {
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 li[data-dragged],
@@ -530,6 +559,7 @@ label {
 }
 
 .card .cover {
+  display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 1;
@@ -737,7 +767,20 @@ label {
 }
 
 .artist-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
   margin-top: auto;
+}
+
+.artist-title > div {
+  min-width: 0;
+}
+
+#artist-portrait .cover {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-full);
 }
 
 .artist-title h1 {

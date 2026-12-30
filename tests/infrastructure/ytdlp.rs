@@ -2,7 +2,8 @@ use std::cell::RefCell;
 use std::time::Duration;
 
 use orpheus_domain::{
-    AlbumId, ArtistId, CatalogError, ResolveError, Source, StreamNeed, StreamResolver, Track,
+    AlbumId, ArtistId, CatalogError, Discography, ResolveError, Source, StreamNeed, StreamResolver,
+    Track,
 };
 use orpheus_infrastructure::{YtDlp, YtDlpBridge, parse_album, parse_search, parse_tracks};
 use orpheus_tests::track;
@@ -105,6 +106,18 @@ fn tells_which_artist_and_album_a_found_track_comes_from() -> Result<(), Catalog
 
     assert_eq!(Some(ArtistId::new("artist")), found.tracks[0].artist_id);
     assert_eq!(Some(AlbumId::new("album")), found.tracks[0].album);
+    Ok(())
+}
+
+#[test]
+fn asks_whether_a_channel_has_the_page_of_an_artist() -> Result<(), CatalogError> {
+    let bridge = FixedBridge::answering(Ok(json!({"found": false})));
+
+    let found = YtDlp::with_bridge(&bridge).has_artist_page(&ArtistId::new("channel"))?;
+
+    assert!(!found);
+    let expected = json!({"op": "artist_page", "artist_id": "channel"});
+    assert_eq!(vec![expected], *bridge.asked.borrow());
     Ok(())
 }
 

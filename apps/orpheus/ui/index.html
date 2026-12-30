@@ -40,7 +40,13 @@
           <button type="button" id="library-search" class="icon-button" data-icon="search" data-label="library.search"></button>
           <button type="button" id="library-new" class="icon-button" data-icon="plus" data-label="playlist.new"></button>
         </div>
-        <input id="library-filter" type="search" data-placeholder="library.filter" data-label="library.search" autocomplete="off" hidden />
+        <div id="library-finder" hidden>
+          <button type="button" id="library-cancel" class="icon-button" data-icon="arrow-left" data-label="library.close"></button>
+          <div class="search-field">
+            <span class="field-mark" data-icon="search"></span>
+            <input id="library-filter" type="search" data-placeholder="library.filter" data-label="library.search" autocomplete="off" />
+          </div>
+        </div>
         <div class="chips">
           <button type="button" class="chip" data-filter="playlists" aria-pressed="false" data-text="library.playlists"></button>
           <button type="button" class="chip" data-filter="artists" aria-pressed="false" data-text="library.artists"></button>
@@ -86,8 +92,11 @@
             <button type="button" id="artist-back" class="icon-button" data-icon="arrow-left" data-label="playlist.back"></button>
           </div>
           <div class="artist-title">
-            <h1 id="artist-name"></h1>
-            <p id="artist-subscribers"></p>
+            <span id="artist-portrait"></span>
+            <div>
+              <h1 id="artist-name"></h1>
+              <p id="artist-subscribers"></p>
+            </div>
           </div>
         </div>
         <div class="hero-actions">
@@ -109,10 +118,14 @@
           <div class="title-bar">
             <button type="button" id="album-back" class="icon-button" data-icon="arrow-left" data-label="playlist.back"></button>
           </div>
-          <img id="album-art" class="cover" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" />
-          <h1 id="album-title"></h1>
-          <button type="button" id="album-artist"></button>
-          <p id="album-about"></p>
+          <div class="album-head">
+            <img id="album-art" class="cover" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" />
+            <div>
+              <h1 id="album-title"></h1>
+              <button type="button" id="album-artist"></button>
+              <p id="album-about"></p>
+            </div>
+          </div>
           <div class="hero-actions">
             <button type="button" id="album-save" class="icon-button save"></button>
             <button type="button" id="album-download" class="icon-button toggle" aria-pressed="false" data-icon="download" data-label="download.add"></button>
@@ -172,10 +185,10 @@
         <button type="button" id="menu-playlist" class="menu-action" data-icon="circle-plus">
           <span data-text="playlist.addTo"></span>
         </button>
-        <button type="button" id="menu-artist-page" class="menu-action" data-icon="chevron-right">
+        <button type="button" id="menu-artist-page" class="menu-action" data-icon="user">
           <span data-text="track.artist"></span>
         </button>
-        <button type="button" id="menu-album" class="menu-action" data-icon="chevron-right">
+        <button type="button" id="menu-album" class="menu-action" data-icon="disc">
           <span data-text="track.album"></span>
         </button>
         <button type="button" id="menu-download" class="menu-action" data-icon="download">
@@ -208,12 +221,13 @@
           <p id="source-kind"></p>
           <strong id="source-name"></strong>
         </div>
+        <button type="button" id="player-more" class="icon-button" data-icon="more" data-label="player.more"></button>
       </div>
       <div class="screen-body player-body">
         <img id="now-cover" class="cover" alt="" />
         <div class="now">
           <div class="now-names">
-            <h1 id="now-title"></h1>
+            <h1><button type="button" id="now-title" class="link" disabled></button></h1>
             <p id="now-artist"></p>
           </div>
           <button type="button" class="icon-button save" data-save></button>

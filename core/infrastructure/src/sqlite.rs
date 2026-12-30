@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use orpheus_domain::{
-    AlbumId, ArtistId, HistoryError, LibraryError, Listen, ListeningHistory, Source, Track, Volume,
-    VolumeMemory,
+    AlbumId, ArtistId, Credit, HistoryError, LibraryError, Listen, ListeningHistory, Source, Track,
+    Volume, VolumeMemory,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -93,7 +93,15 @@ struct StoredTrack {
     /// Missing from the events written before covers were kept.
     cover: Option<String>,
     artist_id: Option<String>,
+    #[serde(default)]
+    credits: Vec<StoredCredit>,
     album: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct StoredCredit {
+    name: String,
+    artist_id: Option<String>,
 }
 
 impl From<&Track> for StoredTrack {
@@ -106,6 +114,14 @@ impl From<&Track> for StoredTrack {
             seconds: track.duration.map(|duration| duration.as_secs()),
             cover: track.cover.clone(),
             artist_id: track.artist_id.as_ref().map(ToString::to_string),
+            credits: track
+                .credits
+                .iter()
+                .map(|credit| StoredCredit {
+                    name: credit.name.clone(),
+                    artist_id: credit.artist_id.as_ref().map(ToString::to_string),
+                })
+                .collect(),
             album: track.album.as_ref().map(ToString::to_string),
         }
     }
@@ -120,6 +136,14 @@ impl From<StoredTrack> for Track {
         let cover = stored.cover.unwrap_or_else(|| video_cover(&source));
         let mut track = Self::new(stored.title, stored.artist, duration, source).with_cover(cover);
         track.artist_id = stored.artist_id.map(ArtistId::new);
+        track.credits = stored
+            .credits
+            .into_iter()
+            .map(|credit| Credit {
+                name: credit.name,
+                artist_id: credit.artist_id.map(ArtistId::new),
+            })
+            .collect();
         track.album = stored.album.map(AlbumId::new);
         track
     }

@@ -18,6 +18,9 @@ pub type Session = ApplicationSession<
     SqliteLibrary,
 >;
 
+/// Asked outside the session, which a slow answer would hold up.
+pub type Catalog = YtDlp;
+
 pub type Downloads = DownloadTracks<DownloadFolder, SqliteLibrary>;
 
 pub fn volume(session: &Session) -> Option<u8> {
@@ -34,6 +37,7 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let files = youtube.clone().downloading_into(folder);
             app.manage(DownloadTracks::new(files, history.clone()));
             let resolver = LocalFirst::new(youtube.clone(), history.clone());
+            app.manage(youtube.clone());
             let mut session = Session::new(youtube, resolver, player, SystemRandomness, history);
             // The full volume of the first launch is no reason not to start.
             let _ = session.restore_volume();

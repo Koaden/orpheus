@@ -3,12 +3,12 @@
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(target_os = "android")]
-pub use android::{Downloads, Session, plugin, volume};
+pub use android::{Catalog, Downloads, Session, plugin, volume};
 
 #[cfg(not(target_os = "android"))]
 mod desktop;
 #[cfg(not(target_os = "android"))]
-pub use desktop::{Downloads, Session, plugin, volume};
+pub use desktop::{Catalog, Downloads, Session, plugin, volume};
 
 /// The library's database, in the folder the system keeps for the app.
 fn history<R: tauri::Runtime>(

@@ -73,7 +73,14 @@ pub struct TrackView {
     seconds: Option<u64>,
     cover: Option<String>,
     artist_id: Option<String>,
+    credits: Vec<CreditView>,
     album: Option<String>,
+}
+
+#[derive(Clone, PartialEq, Serialize)]
+pub struct CreditView {
+    name: String,
+    artist_id: Option<String>,
 }
 
 impl From<&Session> for View {
@@ -137,6 +144,14 @@ impl From<&Track> for TrackView {
             seconds: track.duration.map(|duration| duration.as_secs()),
             cover: track.cover.clone(),
             artist_id: track.artist_id.as_ref().map(ToString::to_string),
+            credits: track
+                .credits
+                .iter()
+                .map(|credit| CreditView {
+                    name: credit.name.clone(),
+                    artist_id: credit.artist_id.as_ref().map(ToString::to_string),
+                })
+                .collect(),
             album: track.album.as_ref().map(ToString::to_string),
         }
     }

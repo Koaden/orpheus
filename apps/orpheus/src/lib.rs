@@ -45,6 +45,7 @@ pub fn run() {
             commands::remove_download,
             commands::remove_playlist_download,
             commands::artist,
+            commands::has_artist_page,
             commands::album,
             commands::play_artist,
             commands::play_album,

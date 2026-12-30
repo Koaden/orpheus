@@ -24,7 +24,8 @@ export function onSwipeRight(node, action) {
     start = event.pointerType === "touch" ? event.clientX : null;
   });
   node.addEventListener("pointermove", (event) => {
-    if (start === null) return;
+    // A row held to be moved goes up and down only.
+    if (start === null || node.closest("[data-dragged]")) return;
     const distance = event.clientX - start;
     if (distance < DEAD_ZONE && !swiped) return;
     swiped = true;

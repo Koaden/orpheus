@@ -3,6 +3,7 @@
 /** A dark enough colour for the muted text to stay readable on it (AA). */
 const MAX_LUMINANCE = 0.045;
 const SAMPLE = 16;
+const PLACEHOLDER_WIDTH = 120;
 
 export function coverImage(url) {
   const picture = document.createElement("img");
@@ -30,9 +31,14 @@ export function showLargeCover(picture, url) {
   if (picture.dataset.cover === (url ?? "")) return;
   picture.dataset.cover = url ?? "";
   prepare(picture);
-  picture.onerror = () => {
-    picture.onerror = null;
+  const fallBack = () => {
+    picture.onload = picture.onerror = null;
     showCover(picture, url);
+  };
+  picture.onerror = fallBack;
+  // Where there is none, YouTube answers a small grey picture that loads all the same.
+  picture.onload = () => {
+    if (picture.naturalWidth <= PLACEHOLDER_WIDTH) fallBack();
   };
   showCover(picture, url?.replace("/mqdefault.jpg", "/maxresdefault.jpg"));
 }

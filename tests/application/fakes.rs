@@ -42,6 +42,10 @@ impl Discography for FixedCatalog {
         page.ok_or_else(|| CatalogError("no such artist".into()))
     }
 
+    fn has_artist_page(&self, _id: &ArtistId) -> Result<bool, CatalogError> {
+        Ok(self.artist.is_some())
+    }
+
     fn album(&self, _id: &AlbumId) -> Result<AlbumPage, CatalogError> {
         let page = self.album.clone();
         page.ok_or_else(|| CatalogError("no such album".into()))

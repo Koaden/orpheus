@@ -3,7 +3,7 @@ use std::time::Duration;
 use std::{fs, io};
 
 use orpheus_domain::{
-    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, DownloadError,
+    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Credit, Discography, DownloadError,
     ResolveError, SearchResults, Source, StreamNeed, StreamResolver, StreamUrl, Track,
     TrackCatalog, TrackFiles,
 };
@@ -82,6 +82,15 @@ impl<B: YtDlpBridge> Discography for YtDlp<B> {
         parse_artist(id, self.catalog(request)?)
     }
 
+    fn has_artist_page(&self, id: &ArtistId) -> Result<bool, CatalogError> {
+        let request = json!({"op": "artist_page", "artist_id": id.to_string()});
+        let answer = self.catalog(request)?;
+        match answer["found"].as_bool() {
+            Some(found) => Ok(found),
+            None => Err(CatalogError("unexpected yt-dlp answer".into())),
+        }
+    }
+
     fn album(&self, id: &AlbumId) -> Result<AlbumPage, CatalogError> {
         let request = json!({"op": "album", "album_id": id.to_string()});
         parse_album(id, self.catalog(request)?)
@@ -145,7 +154,15 @@ struct Entry {
     duration: Option<f64>,
     cover: Option<String>,
     artist_id: Option<String>,
+    #[serde(default)]
+    credits: Vec<CreditEntry>,
     album: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CreditEntry {
+    name: String,
+    artist_id: Option<String>,
 }
 
 pub fn parse_tracks(answer: Value) -> Result<Vec<Track>, CatalogError> {
@@ -164,6 +181,14 @@ fn to_track(entry: Entry) -> Option<Track> {
     let cover = entry.cover.unwrap_or_else(|| video_cover(&source));
     let mut track = Track::new(entry.title?, artist, duration, source).with_cover(cover);
     track.artist_id = entry.artist_id.map(ArtistId::new);
+    track.credits = entry
+        .credits
+        .into_iter()
+        .map(|credit| Credit {
+            name: credit.name,
+            artist_id: credit.artist_id.map(ArtistId::new),
+        })
+        .collect();
     track.album = entry.album.map(AlbumId::new);
     Some(track)
 }

@@ -2,7 +2,7 @@
 import { element } from "./dom.js";
 import { icon } from "./icons.js";
 import { artOf, change, nameOf, sizeOf } from "./playlists.js";
-import { say } from "./session.js";
+import { sayError } from "./session.js";
 import { text } from "./texts.js";
 
 const { invoke } = window.__TAURI__.core;
@@ -40,7 +40,7 @@ async function fill() {
     const listed = await invoke("playlists", { track: track.id });
     element("picker-list").replaceChildren(...listed.map(row));
   } catch (error) {
-    say(String(error), true);
+    sayError(error);
   }
 }
 

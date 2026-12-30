@@ -1,6 +1,6 @@
 /** The page of one artist. */
 import { catalogPage } from "./catalog-page.js";
-import { tintFrom } from "./cover.js";
+import { coverImage, tintFrom } from "./cover.js";
 import { element } from "./dom.js";
 import { albumCard } from "./entries.js";
 import { paintMark } from "./save.js";
@@ -27,6 +27,7 @@ function follow() {
 
 function draw({ artist, subscribers, tracks, albums }) {
   tintFrom(element("artist-hero"), artist.cover);
+  element("artist-portrait").replaceChildren(coverImage(artist.cover));
   element("artist-name").textContent = artist.name;
   element("artist-subscribers").textContent = subscribers
     ? text("artist.subscribers", { count: subscribers })
