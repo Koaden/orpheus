@@ -24,7 +24,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `ResumeMemory` | keep the track last heard, and where it was | SQLite |
 | `PlaylistLibrary` | keep the playlists, their tracks and their pictures | SQLite |
 | `CollectionLibrary` | keep the artists followed and the albums saved | SQLite |
-| `TrackFiles` | fetch and delete the audio of a track | yt-dlp |
+| `TrackFiles` | fetch, measure and delete the audio of a track | yt-dlp |
 | `DownloadLibrary` | keep which tracks are on the device | SQLite |
 | `LyricsSource` | find the lyrics of a track | LRCLIB, then YouTube Music when it has nothing, both asked by the Python workers |
 | `LyricsLibrary` | keep the lyrics of the downloaded tracks | SQLite |

@@ -496,11 +496,15 @@ impl DownloadLibrary for MemoryDownloads {
     }
 }
 
+type Meanwhile = Box<dyn FnMut()>;
+
 /// Makes a file named after each track, and remembers what was asked.
 #[derive(Clone, Default)]
 pub struct RecordingFiles {
     pub fetched: Rc<RefCell<Vec<String>>>,
     pub deleted: Rc<RefCell<Vec<PathBuf>>>,
+    /// Run once, while the next track is being fetched.
+    pub during_fetch: Rc<RefCell<Option<Meanwhile>>>,
 }
 
 impl TrackFiles for RecordingFiles {
@@ -509,7 +513,16 @@ impl TrackFiles for RecordingFiles {
             return Err(DownloadError("private video".into()));
         }
         self.fetched.borrow_mut().push(track.id().to_string());
+        let meanwhile = self.during_fetch.borrow_mut().take();
+        if let Some(mut meanwhile) = meanwhile {
+            meanwhile();
+        }
         Ok(PathBuf::from(format!("{}.webm", track.title)))
+    }
+
+    /// A byte for each letter of the name.
+    fn size(&self, file: &Path) -> Result<u64, DownloadError> {
+        Ok(file.as_os_str().len() as u64)
     }
 
     fn delete(&self, file: &Path) -> Result<(), DownloadError> {
