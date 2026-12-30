@@ -137,8 +137,9 @@ impl AudioPlayer for MpvAudioPlayer {
     fn stop(&mut self) {
         if let Some(mut process) = self.process.take() {
             // Both fail only when mpv has already exited.
-            let _ = process.kill();
-            let _ = process.wait();
+            if let Err(error) = process.kill().and_then(|()| process.wait().map(drop)) {
+                log::debug!("mpv already gone: {error}");
+            }
         }
     }
 

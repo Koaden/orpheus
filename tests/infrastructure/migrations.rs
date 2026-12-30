@@ -24,7 +24,7 @@ const FIRST_SCHEMA: &str = r#"
 fn database(name: &str) -> PathBuf {
     let path = env::temp_dir().join(format!("orpheus-{}-{name}.db", process::id()));
     for file in [path.clone(), path.with_extension("v1.bak")] {
-        let _ = fs::remove_file(file);
+        fs::remove_file(file).ok();
     }
     path
 }

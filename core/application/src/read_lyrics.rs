@@ -15,7 +15,10 @@ impl<S: LyricsSource, L: LyricsLibrary + DownloadLibrary> ReadLyrics<S, L> {
     /// None when there are none to be found. A library that fails is no reason not to
     /// ask the source.
     pub fn read(&mut self, track: &Track) -> Result<Option<Lyrics>, LyricsError> {
-        let kept = self.library.lyrics(track.id()).ok().flatten();
+        let kept = self.library.lyrics(track.id()).unwrap_or_else(|error| {
+            log::warn!("kept lyrics not read: {error}");
+            None
+        });
         // Words alone are asked about again, as their timing may be found by now.
         if matches!(kept, Some(Lyrics::Synced(_) | Lyrics::Instrumental)) {
             return Ok(kept);
@@ -28,7 +31,9 @@ impl<S: LyricsSource, L: LyricsLibrary + DownloadLibrary> ReadLyrics<S, L> {
             && let Ok(Some(_)) = self.library.downloaded_file(track.id())
         {
             // Not kept, they are only asked for again.
-            let _ = self.library.keep_lyrics(track.id(), lyrics);
+            if let Err(error) = self.library.keep_lyrics(track.id(), lyrics) {
+                log::warn!("lyrics not kept: {error}");
+            }
         }
         Ok(found.or(kept))
     }

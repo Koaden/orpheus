@@ -49,7 +49,9 @@ where
     pub fn close(&mut self) -> Result<(), HistoryError> {
         let logged = self.log_listen();
         // Losing the place to resume from is no reason to lose the history too.
-        let _ = self.keep_resume_point();
+        if let Err(error) = self.keep_resume_point() {
+            log::warn!("resume point not kept: {error}");
+        }
         self.play_track.stop();
         logged?;
         self.log_listens.finish().map(drop)

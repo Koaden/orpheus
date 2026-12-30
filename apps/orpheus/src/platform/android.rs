@@ -17,7 +17,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri::ipc::Channel;
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
-use tauri::{AppHandle, Emitter, Manager, Wry};
+use tauri::{AppHandle, Manager, Wry};
 
 use crate::commands;
 use crate::failure::Failure;
@@ -106,7 +106,7 @@ fn watch_skips(app: AppHandle, native: &Native) {
     });
     if let Err(error) = native.call::<Value>("watchSkips", json!({"onSkip": on_skip})) {
         let detail = format!("no media buttons: {error}");
-        let _ = app.emit("problem", Failure::new(Problem::Other, detail));
+        commands::emit(&app, "problem", Failure::new(Problem::Other, detail));
     }
 }
 
@@ -130,6 +130,20 @@ impl ExoAudioPlayer {
             .call::<Value>(command, arguments)
             .map(drop)
             .map_err(PlayerError)
+    }
+
+    fn send_or_log(&self, command: &str) {
+        if let Err(error) = self.send(command, json!({})) {
+            log::warn!("{command} failed: {error}");
+        }
+    }
+
+    /// Asked at every tick, so a failure stays out of the log unless debugging.
+    fn ask<T: serde::de::DeserializeOwned>(&self, question: &str) -> Option<T> {
+        self.0
+            .call(question, json!({}))
+            .map_err(|error| log::debug!("{question} failed: {error}"))
+            .ok()
     }
 }
 
@@ -155,33 +169,33 @@ impl AudioPlayer for ExoAudioPlayer {
     }
 
     fn paused(&self) -> Option<bool> {
-        let status: Status = self.0.call("status", json!({})).ok()?;
+        let status: Status = self.ask("status")?;
         Some(status.paused)
     }
 
     fn stop(&mut self) {
         // Nothing to do about a player that cannot even be stopped.
-        let _ = self.send("stop", json!({}));
+        self.send_or_log("stop");
     }
 
     fn interrupt(&mut self) {
-        let _ = self.send("interrupt", json!({}));
+        self.send_or_log("interrupt");
     }
 
     fn status(&mut self) -> PlayerStatus {
-        match self.0.call::<Status>("status", json!({})) {
-            Ok(Status { status, .. }) => match status.as_str() {
+        match self.ask::<Status>("status") {
+            Some(Status { status, .. }) => match status.as_str() {
                 "playing" => PlayerStatus::Playing,
                 "finished" => PlayerStatus::Finished,
                 "failed" => PlayerStatus::Failed,
                 _ => PlayerStatus::Idle,
             },
-            Err(_) => PlayerStatus::Idle,
+            None => PlayerStatus::Idle,
         }
     }
 
     fn position(&mut self) -> Option<Duration> {
-        let position: Position = self.0.call("position", json!({})).ok()?;
+        let position: Position = self.ask("position")?;
         position.milliseconds.map(Duration::from_millis)
     }
 

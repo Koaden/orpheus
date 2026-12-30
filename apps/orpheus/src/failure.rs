@@ -12,11 +12,11 @@ pub struct Failure {
 }
 
 impl Failure {
+    /// Every failure told to the page goes through here, and so into the log.
     pub fn new(problem: Problem, detail: impl Into<String>) -> Self {
-        Self {
-            code: problem.code(),
-            detail: detail.into(),
-        }
+        let (code, detail) = (problem.code(), detail.into());
+        log::warn!("{code}: {detail}");
+        Self { code, detail }
     }
 
     pub fn of<E: Display>(error: E) -> Self

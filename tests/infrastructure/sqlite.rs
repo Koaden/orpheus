@@ -12,7 +12,7 @@ use orpheus_tests::{artist_id, track, track_id};
 
 fn database(name: &str) -> PathBuf {
     let path = env::temp_dir().join(format!("orpheus-{}-{name}.db", process::id()));
-    let _ = fs::remove_file(&path);
+    fs::remove_file(&path).ok();
     path
 }
 

@@ -52,7 +52,9 @@ pub fn plugin() -> TauriPlugin<Wry> {
             app.manage(youtube.clone());
             let mut session = Session::new(youtube, resolver, player, SystemRandomness, history);
             // The full volume of the first launch is no reason not to start.
-            let _ = session.restore_volume();
+            if let Err(error) = session.restore_volume() {
+                log::warn!("volume not restored: {error}");
+            }
             commands::open(app, session);
             Ok(())
         })
@@ -60,7 +62,9 @@ pub fn plugin() -> TauriPlugin<Wry> {
         .on_event(|app, event| {
             if let RunEvent::Exit = event {
                 // Too late to tell anyone: the listen held is recorded next time.
-                let _ = app.state::<Shared>().lock().close();
+                if let Err(error) = app.state::<Shared>().lock().close() {
+                    log::warn!("last listen not recorded: {error}");
+                }
             }
         })
         .build()
