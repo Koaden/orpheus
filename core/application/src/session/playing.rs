@@ -42,8 +42,7 @@ where
     /// Plays one result, which the radio follows.
     pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
         let track = self.result(index)?;
-        self.play_queue
-            .play(vec![track], Some(0), self.shuffle, &mut self.play_track)?;
+        self.play_queue.play(vec![track], Some(0), self.shuffle)?;
         self.source = Some(self.searched());
         Ok(())
     }
@@ -54,8 +53,7 @@ where
         if index >= results.len() {
             return Err(SessionError::UnknownResult);
         }
-        self.play_queue
-            .play(results, Some(index), self.shuffle, &mut self.play_track)?;
+        self.play_queue.play(results, Some(index), self.shuffle)?;
         self.source = Some(self.searched());
         Ok(())
     }
@@ -63,7 +61,7 @@ where
     /// Returns whether the track started, which happens when nothing was queued.
     pub fn add(&mut self, index: usize) -> Result<bool, SessionError> {
         let track = self.result(index)?;
-        let started = self.play_queue.add(track, &mut self.play_track)?;
+        let started = self.play_queue.add(track)?;
         if started {
             self.source = Some(self.searched());
         }
@@ -73,7 +71,7 @@ where
     /// Queues a track that is shown somewhere. Returns whether it started.
     pub fn add_track(&mut self, track: &TrackId) -> Result<bool, SessionError> {
         let track = self.shown_track(track)?;
-        Ok(self.play_queue.add(track, &mut self.play_track)?)
+        Ok(self.play_queue.add(track)?)
     }
 
     /// Plays a track of the history again, which the radio follows.
@@ -83,8 +81,7 @@ where
             .into_iter()
             .find(|track| track.id() == id)
             .ok_or(SessionError::UnknownTrack)?;
-        self.play_queue
-            .play(vec![track], Some(0), self.shuffle, &mut self.play_track)?;
+        self.play_queue.play(vec![track], Some(0), self.shuffle)?;
         self.source = None;
         Ok(())
     }
@@ -118,7 +115,7 @@ where
     ) -> Result<(), SessionError> {
         self.playlists.set_shuffle(playlist, shuffled)?;
         if matches!(&self.source, Some(Origin::Playlist { id, .. }) if id == playlist) {
-            self.play_queue.set_shuffle(shuffled, &self.play_track);
+            self.play_queue.set_shuffle(shuffled);
         }
         Ok(())
     }
@@ -141,42 +138,42 @@ where
     }
 
     pub fn skip_to_in_queue(&mut self, position: usize) -> Result<(), PlayQueueError> {
-        self.play_queue.skip_to(position, &mut self.play_track)
+        self.play_queue.skip_to(position)
     }
 
     pub fn remove_from_queue(&mut self, position: usize) -> Result<(), PlayQueueError> {
-        self.play_queue.remove(position, &self.play_track)
+        self.play_queue.remove(position)
     }
 
     pub fn move_in_queue(&mut self, from: usize, to: usize) -> Result<(), PlayQueueError> {
-        self.play_queue.move_track(from, to, &self.play_track)
+        self.play_queue.move_track(from, to)
     }
 
     pub fn toggle_pause(&mut self) -> Result<(), PlayQueueError> {
-        self.play_queue.toggle_pause(&mut self.play_track)
+        self.play_queue.toggle_pause()
     }
 
     /// Returns whether another track started.
     pub fn play_next(&mut self) -> Result<bool, PlayQueueError> {
-        self.play_queue.next(&mut self.play_track)
+        self.play_queue.next()
     }
 
     pub fn previous(&mut self) -> Result<(), PlayQueueError> {
-        self.play_queue.previous(&mut self.play_track)
+        self.play_queue.previous()
     }
 
     /// To call regularly. Returns whether another track started.
     pub fn advance_if_finished(&mut self) -> Result<bool, PlayQueueError> {
-        self.play_queue.advance_if_finished(&mut self.play_track)
+        self.play_queue.advance_if_finished()
     }
 
     pub fn set_shuffle(&mut self, shuffled: bool) {
         self.shuffle = shuffled;
-        self.play_queue.set_shuffle(shuffled, &self.play_track);
+        self.play_queue.set_shuffle(shuffled);
     }
 
     pub fn set_repeat(&mut self, repeat: Repeat) {
-        self.play_queue.set_repeat(repeat, &self.play_track);
+        self.play_queue.set_repeat(repeat);
     }
 
     fn play_list(
@@ -189,8 +186,7 @@ where
         if index.unwrap_or(0) >= tracks.len() {
             return Err(SessionError::UnknownTrack);
         }
-        self.play_queue
-            .play(tracks, index, shuffled, &mut self.play_track)?;
+        self.play_queue.play(tracks, index, shuffled)?;
         self.source = Some(source);
         Ok(())
     }

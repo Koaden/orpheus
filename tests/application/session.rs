@@ -117,11 +117,11 @@ fn loads_the_radio_as_soon_as_the_last_track_starts() -> Result<(), SessionError
 fn plays_nothing_once_stopped() -> Result<(), SessionError> {
     let mut session = searched(both(), &RecordingPlayer::default())?;
     session.play(0)?;
-    assert_eq!(Some(&track("a")), session.play_track.current());
+    assert_eq!(Some(&track("a")), session.play_track().current());
 
-    session.play_track.stop();
+    session.play_track_mut().stop();
 
-    assert_eq!(None, session.play_track.current());
+    assert_eq!(None, session.play_track().current());
     Ok(())
 }
 
@@ -134,7 +134,7 @@ fn plays_nothing_once_the_queue_is_over() -> Result<(), SessionError> {
     *player.finished.borrow_mut() = true;
     session.advance_if_finished()?;
 
-    assert_eq!(None, session.play_track.current());
+    assert_eq!(None, session.play_track().current());
     Ok(())
 }
 
@@ -150,7 +150,7 @@ fn replays_a_track_from_the_history() -> Result<(), SessionError> {
 
     session.play_recent(&track_id("a"))?;
 
-    assert_eq!(Some(&track("a")), session.play_track.current());
+    assert_eq!(Some(&track("a")), session.play_track().current());
     assert_eq!(None, session.source());
     assert!(matches!(
         session.play_recent(&track_id("never")),
@@ -169,7 +169,7 @@ fn records_what_was_being_heard_when_closed() -> Result<(), SessionError> {
     session.close()?;
 
     assert_eq!(vec![track("a")], session.recent_tracks()?);
-    assert_eq!(None, session.play_track.current());
+    assert_eq!(None, session.play_track().current());
     Ok(())
 }
 
@@ -271,9 +271,12 @@ fn resumes_what_was_last_heard_where_it_was_left() -> Result<(), SessionError> {
     let mut session = session_with(&player, library);
     session.restore_resume_point()?;
 
-    assert_eq!(Some(&track("b")), session.play_track.current());
-    assert_eq!(Some(true), session.play_track.paused());
-    assert_eq!(Some(Duration::from_secs(40)), session.play_track.position());
+    assert_eq!(Some(&track("b")), session.play_track().current());
+    assert_eq!(Some(true), session.play_track().paused());
+    assert_eq!(
+        Some(Duration::from_secs(40)),
+        session.play_track_mut().position()
+    );
     assert!(player.played.borrow().is_empty());
 
     session.toggle_pause()?;
@@ -389,7 +392,7 @@ fn skips_offline_what_is_not_on_the_device() -> Result<(), Box<dyn std::error::E
 
     session.play_from(0)?;
 
-    assert_eq!(Some(&track("c")), session.play_track.current());
+    assert_eq!(Some(&track("c")), session.play_track().current());
     assert_eq!(1, player.played.borrow().len());
     Ok(())
 }
@@ -401,8 +404,8 @@ fn keeps_offline_the_track_it_cannot_play_in_sight() -> Result<(), Box<dyn std::
 
     assert!(session.play(1).is_err());
     assert!(session.toggle_pause().is_err());
-    assert_eq!(Some(&track("b")), session.play_track.current());
-    assert_eq!(Some(true), session.play_track.paused());
+    assert_eq!(Some(&track("b")), session.play_track().current());
+    assert_eq!(Some(true), session.play_track().paused());
     assert!(player.played.borrow().is_empty());
 
     session.set_online(true)?;

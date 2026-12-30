@@ -186,15 +186,15 @@ pub fn toggle_pause(shared: State<'_, Shared>) -> Result<View, Failure> {
 #[tauri::command(async)]
 pub fn playback(shared: State<'_, Shared>, shown: State<'_, ShownLyrics>) -> Playback {
     let mut session = shared.lock();
-    let position = session.play_track.position();
-    let current = session.play_track.current();
+    let position = session.play_track_mut().position();
+    let current = session.play_track().current();
     Playback {
         line: current
             .zip(position)
             .and_then(|(track, position)| shown.lock().line(track.id(), position)),
         milliseconds: position
             .map(|position| u64::try_from(position.as_millis()).unwrap_or(u64::MAX)),
-        paused: session.play_track.paused(),
+        paused: session.play_track().paused(),
     }
 }
 
@@ -221,7 +221,7 @@ pub fn seek(shared: State<'_, Shared>, track: String, milliseconds: u64) -> Resu
     let track = track_id(&track)?;
     act(&shared, |session| {
         session
-            .play_track
+            .play_track_mut()
             .seek(&track, Duration::from_millis(milliseconds))
     })
 }

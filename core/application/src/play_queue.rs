@@ -12,20 +12,24 @@ pub use error::PlayQueueError;
 mod error;
 mod radio_loader;
 
-/// Chooses which track is played: the queue and what comes after it.
-pub(crate) struct PlayQueue<C, N> {
+/// Chooses which track is played, the queue and what comes after it, and plays it.
+pub(crate) struct PlayQueue<C, R, P, N> {
+    track: PlayTrack<R, P>,
     queue: Queue,
     radio: RadioLoader<C>,
     randomness: N,
 }
 
-impl<C, N> PlayQueue<C, N>
+impl<C, R, P, N> PlayQueue<C, R, P, N>
 where
     C: TrackCatalog + Clone + Send + 'static,
+    R: StreamResolver + Send + Sync + 'static,
+    P: AudioPlayer,
     N: Randomness,
 {
-    pub(crate) fn new(catalog: C, randomness: N) -> Self {
+    pub(crate) fn new(catalog: C, track: PlayTrack<R, P>, randomness: N) -> Self {
         Self {
+            track,
             queue: Queue::default(),
             radio: RadioLoader::new(catalog),
             randomness,
@@ -36,295 +40,200 @@ where
         &self.queue
     }
 
-    pub(crate) fn play<R, P>(
+    pub(crate) fn track(&self) -> &PlayTrack<R, P> {
+        &self.track
+    }
+
+    pub(crate) fn track_mut(&mut self) -> &mut PlayTrack<R, P> {
+        &mut self.track
+    }
+
+    pub(crate) fn play(
         &mut self,
         tracks: Vec<Track>,
         start: Option<usize>,
         shuffled: bool,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    ) -> Result<(), PlayQueueError> {
         self.queue.set_shuffle(shuffled, &mut self.randomness);
         match start {
             Some(start) => self.queue.load(tracks, start, &mut self.randomness)?,
             None => self.queue.load_whole(tracks, &mut self.randomness)?,
         }
         self.radio.cancel();
-        track.forgive_failures();
-        self.start_current(track)
+        self.track.forgive_failures();
+        self.start_current()
     }
 
     /// Sets up a track to be resumed where it was left.
-    pub(crate) fn cue<R, P>(
-        &mut self,
-        cued: Track,
-        from: Duration,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        track.cue(&cued, from);
+    pub(crate) fn cue(&mut self, cued: Track, from: Duration) -> Result<(), PlayQueueError> {
+        self.track.cue(&cued, from);
         self.queue.load(vec![cued], 0, &mut self.randomness)?;
         Ok(())
     }
 
     /// Starts the track waiting to be resumed, pauses or resumes otherwise.
-    pub(crate) fn toggle_pause<R, P>(
-        &mut self,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        let (Some(from), Some(current)) = (track.cued_at(), self.queue.current()) else {
-            return Ok(track.toggle_pause()?);
+    pub(crate) fn toggle_pause(&mut self) -> Result<(), PlayQueueError> {
+        let (Some(from), Some(current)) = (self.track.cued_at(), self.queue.current()) else {
+            return Ok(self.track.toggle_pause()?);
         };
-        if !track.can_play(current) {
+        if !self.track.can_play(current) {
             return Err(PlayTrackError::Offline.into());
         }
-        track.start_from(current, from)?;
-        self.prepare_next(track);
+        self.track.start_from(current, from)?;
+        self.prepare_next();
         Ok(())
     }
 
     /// Returns whether the added track started, which happens when nothing was queued.
-    pub(crate) fn add<R, P>(
-        &mut self,
-        added: Track,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<bool, PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn add(&mut self, added: Track) -> Result<bool, PlayQueueError> {
         let was_empty = self.queue.current().is_none();
         self.queue.add(added);
         if was_empty {
-            track.forgive_failures();
-            self.start_current(track)?;
+            self.track.forgive_failures();
+            self.start_current()?;
         } else {
-            self.prepare_next(track);
+            self.prepare_next();
         }
         Ok(was_empty)
     }
 
     /// Returns whether another track started.
-    pub(crate) fn next<R, P>(&mut self, track: &mut PlayTrack<R, P>) -> Result<bool, PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        if self.needs_radio(track) {
+    pub(crate) fn next(&mut self) -> Result<bool, PlayQueueError> {
+        if self.needs_radio() {
             self.request_radio();
             self.receive_radio()?;
         }
         if self.queue.skip().is_none() {
             return Ok(false);
         }
-        track.forgive_failures();
-        self.start_current(track)?;
+        self.track.forgive_failures();
+        self.start_current()?;
         Ok(true)
     }
 
-    pub(crate) fn previous<R, P>(
-        &mut self,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn previous(&mut self) -> Result<(), PlayQueueError> {
         while self
             .queue
             .previous()
-            .is_some_and(|back| !track.can_play(back))
+            .is_some_and(|back| !self.track.can_play(back))
             && self.queue.position() > 0
         {}
-        track.forgive_failures();
-        self.start_current(track)
+        self.track.forgive_failures();
+        self.start_current()
     }
 
-    pub(crate) fn skip_to<R, P>(
-        &mut self,
-        position: usize,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn skip_to(&mut self, position: usize) -> Result<(), PlayQueueError> {
         self.queue.skip_to(position)?;
-        track.forgive_failures();
-        self.start_current(track)
+        self.track.forgive_failures();
+        self.start_current()
     }
 
     /// Chains the next track once the current one is over, or skips it when it cannot
     /// be played. Returns whether another track started.
-    pub(crate) fn advance_if_finished<R, P>(
-        &mut self,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<bool, PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn advance_if_finished(&mut self) -> Result<bool, PlayQueueError> {
         if self.radio.is_ready() {
             self.receive_radio()?;
-            self.preload_upcoming(track);
+            self.preload_upcoming();
         }
-        match track.progress()? {
+        match self.track.progress()? {
             Progress::Ongoing => Ok(false),
-            Progress::GivenUp => self.move_on(Queue::skip, track),
+            Progress::GivenUp => self.move_on(Queue::skip),
             Progress::Finished => {
-                track.forgive_failures();
-                self.move_on(Queue::finish_current, track)
+                self.track.forgive_failures();
+                self.move_on(Queue::finish_current)
             }
         }
     }
 
-    pub(crate) fn set_shuffle<R, P>(&mut self, shuffled: bool, track: &PlayTrack<R, P>)
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn set_shuffle(&mut self, shuffled: bool) {
         self.queue.set_shuffle(shuffled, &mut self.randomness);
-        self.prepare_next(track);
+        self.prepare_next();
     }
 
-    pub(crate) fn set_repeat<R, P>(&mut self, repeat: Repeat, track: &PlayTrack<R, P>)
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn set_repeat(&mut self, repeat: Repeat) {
         self.queue.set_repeat(repeat);
         self.radio.cancel();
-        self.prepare_next(track);
+        self.prepare_next();
     }
 
-    pub(crate) fn remove<R, P>(
-        &mut self,
-        position: usize,
-        track: &PlayTrack<R, P>,
-    ) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn remove(&mut self, position: usize) -> Result<(), PlayQueueError> {
         self.queue.remove(position)?;
-        self.prepare_next(track);
+        self.prepare_next();
         Ok(())
     }
 
-    pub(crate) fn move_track<R, P>(
-        &mut self,
-        from: usize,
-        to: usize,
-        track: &PlayTrack<R, P>,
-    ) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    pub(crate) fn move_track(&mut self, from: usize, to: usize) -> Result<(), PlayQueueError> {
         self.queue.move_track(from, to)?;
-        self.prepare_next(track);
+        self.prepare_next();
         Ok(())
     }
 
-    fn move_on<R, P>(
-        &mut self,
-        step: fn(&mut Queue) -> Option<&Track>,
-        track: &mut PlayTrack<R, P>,
-    ) -> Result<bool, PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        track.silence();
-        if self.needs_radio(track) {
+    fn move_on(&mut self, step: fn(&mut Queue) -> Option<&Track>) -> Result<bool, PlayQueueError> {
+        self.track.silence();
+        if self.needs_radio() {
             self.request_radio();
-            self.receive_radio().inspect_err(|_| track.halt())?;
+            self.receive_radio().inspect_err(|_| self.track.halt())?;
         }
         if step(&mut self.queue).is_none() {
-            track.halt();
+            self.track.halt();
             return Ok(false);
         }
-        self.start_current(track)?;
+        self.start_current()?;
         Ok(true)
     }
 
-    fn start_current<R, P>(&mut self, track: &mut PlayTrack<R, P>) -> Result<(), PlayQueueError>
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        self.skip_unplayable(track);
+    fn start_current(&mut self) -> Result<(), PlayQueueError> {
+        self.skip_unplayable();
         let Some(current) = self.queue.current() else {
-            track.silence();
+            self.track.silence();
             return Ok(());
         };
         // Kept in sight, to be played once back online.
-        if !track.can_play(current) {
-            track.cue(current, Duration::ZERO);
+        if !self.track.can_play(current) {
+            self.track.cue(current, Duration::ZERO);
             return Err(PlayTrackError::Offline.into());
         }
-        track.start(current)?;
-        self.prepare_next(track);
+        self.track.start(current)?;
+        self.prepare_next();
         Ok(())
     }
 
     /// Moves on to the first track that can be heard. Stays put when none can.
-    fn skip_unplayable<R, P>(&mut self, track: &PlayTrack<R, P>)
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    fn skip_unplayable(&mut self) {
         let position = self.queue.position();
         let wraps = self.queue.repeat() == Repeat::All;
         let reachable = self
             .queue
             .tracks()
             .enumerate()
-            .any(|(at, queued)| (wraps || at >= position) && track.can_play(queued));
-        while reachable && self.queue.current().is_some_and(|at| !track.can_play(at)) {
+            .any(|(at, queued)| (wraps || at >= position) && self.track.can_play(queued));
+        while reachable
+            && self
+                .queue
+                .current()
+                .is_some_and(|at| !self.track.can_play(at))
+        {
             self.queue.skip();
         }
     }
 
     /// There is none to be had offline.
-    fn needs_radio<R, P>(&self, track: &PlayTrack<R, P>) -> bool
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        !track.offline() && self.queue.needs_radio()
+    fn needs_radio(&self) -> bool {
+        !self.track.offline() && self.queue.needs_radio()
     }
 
     /// Slow work started ahead of time: the radio and the next stream.
-    fn prepare_next<R, P>(&mut self, track: &PlayTrack<R, P>)
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        if self.needs_radio(track) {
+    fn prepare_next(&mut self) {
+        if self.needs_radio() {
             self.request_radio();
         }
-        self.preload_upcoming(track);
+        self.preload_upcoming();
     }
 
-    fn preload_upcoming<R, P>(&self, track: &PlayTrack<R, P>)
-    where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
+    fn preload_upcoming(&self) {
         let upcoming = self.queue.upcoming();
-        if let Some(upcoming) = upcoming.filter(|next| track.can_play(next)) {
-            track.preload_one(upcoming);
+        if let Some(upcoming) = upcoming.filter(|next| self.track.can_play(next)) {
+            self.track.preload_one(upcoming);
         }
     }
 
