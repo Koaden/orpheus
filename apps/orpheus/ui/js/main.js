@@ -1,6 +1,7 @@
 import { closeOnSwipeDown } from "./drag.js";
 import { desktop, element } from "./dom.js";
 import { openHome } from "./home.js";
+import { followDownloads } from "./downloads.js";
 import { drawIcons } from "./icons.js";
 import { openLibrary } from "./library.js";
 import { listenToMenu } from "./menu.js";
@@ -37,6 +38,7 @@ openSearch();
 listenToMenu();
 listenToPicker();
 listenToSaveButtons();
+followDownloads();
 openLibrary();
 openPlaylistPage();
 openPlayer();

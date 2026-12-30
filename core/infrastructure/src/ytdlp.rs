@@ -1,8 +1,10 @@
-use std::io;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+use std::{fs, io};
 
 use orpheus_domain::{
-    CatalogError, ResolveError, Source, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog,
+    CatalogError, DownloadError, ResolveError, Source, StreamNeed, StreamResolver, StreamUrl,
+    Track, TrackCatalog, TrackFiles,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -45,6 +47,14 @@ impl<B: YtDlpBridge> YtDlp<B> {
         Self { bridge }
     }
 
+    /// Downloads of this yt-dlp, kept in one folder.
+    pub fn downloading_into(self, folder: PathBuf) -> DownloadFolder<B> {
+        DownloadFolder {
+            ytdlp: self,
+            folder,
+        }
+    }
+
     fn tracks(&self, request: Value) -> Result<Vec<Track>, CatalogError> {
         parse_tracks(self.bridge.ask(&request).map_err(CatalogError)?)
     }
@@ -70,6 +80,34 @@ impl<B: YtDlpBridge> StreamResolver for YtDlp<B> {
         match answer["url"].as_str() {
             Some(url) => Ok(StreamUrl(url.to_owned())),
             None => Err(ResolveError("yt-dlp returned no URL".into())),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct DownloadFolder<B = Workers> {
+    ytdlp: YtDlp<B>,
+    folder: PathBuf,
+}
+
+impl<B: YtDlpBridge> TrackFiles for DownloadFolder<B> {
+    fn fetch(&self, track: &Track) -> Result<PathBuf, DownloadError> {
+        let Source::YouTube { video_id } = &track.source;
+        let folder = self.folder.to_string_lossy();
+        let request = json!({"op": "download", "video_id": video_id, "folder": folder});
+        let answer = self.ytdlp.bridge.ask(&request).map_err(DownloadError)?;
+        match answer["file"].as_str() {
+            Some(file) => Ok(PathBuf::from(file)),
+            None => Err(DownloadError("yt-dlp returned no file".into())),
+        }
+    }
+
+    fn delete(&self, file: &Path) -> Result<(), DownloadError> {
+        match fs::remove_file(file) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                Err(DownloadError(error.to_string()))
+            }
+            _ => Ok(()),
         }
     }
 }

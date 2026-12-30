@@ -35,7 +35,13 @@
           <button type="button" id="library-new" class="icon-button" data-icon="plus" data-label="playlist.new"></button>
         </div>
         <input id="library-filter" type="search" data-placeholder="library.filter" data-label="library.search" autocomplete="off" hidden />
+        <div class="chips">
+          <button type="button" class="chip" data-filter="playlists" aria-pressed="false" data-text="library.playlists"></button>
+          <button type="button" class="chip" data-filter="downloads" aria-pressed="false" data-text="library.downloads"></button>
+        </div>
         <ul id="library"></ul>
+        <ul id="downloads" hidden></ul>
+        <p id="downloads-empty" class="empty" data-text="download.empty" hidden></p>
       </section>
 
       <section data-page="playlist">
@@ -55,6 +61,7 @@
           </div>
           <div class="hero-actions">
             <button type="button" id="playlist-add" class="icon-button" data-icon="plus" data-label="playlist.add"></button>
+            <button type="button" id="playlist-download" class="icon-button toggle" aria-pressed="false" data-icon="download" data-label="download.add"></button>
             <span class="spacer"></span>
             <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
             <button type="button" id="playlist-play" class="icon-button play-button" data-icon="play" data-label="playlist.play"></button>
@@ -112,6 +119,9 @@
         </button>
         <button type="button" id="menu-playlist" class="menu-action" data-icon="circle-plus">
           <span data-text="playlist.addTo"></span>
+        </button>
+        <button type="button" id="menu-download" class="menu-action" data-icon="download">
+          <span id="menu-download-label"></span>
         </button>
       </div>
     </dialog>

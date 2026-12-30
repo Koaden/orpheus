@@ -1,6 +1,7 @@
 /** A track as a row of a list. */
 import { iconButton } from "./buttons.js";
 import { coverImage } from "./cover.js";
+import { isKept, markKept } from "./downloads.js";
 import { duration } from "./dom.js";
 import { icon } from "./icons.js";
 import { addToQueue, openMenu } from "./menu.js";
@@ -19,6 +20,8 @@ function description(track, tag, detail = track.artist) {
   names.className = "track-names";
   title.textContent = track.title;
   artist.textContent = detail;
+  artist.dataset.kept = track.id;
+  markKept(artist, isKept(track.id));
   length.textContent = duration(track.seconds);
   names.append(title, artist);
   created.append(coverImage(track.cover), names, length);

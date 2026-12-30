@@ -1,12 +1,15 @@
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
-    AudioPlayer, CatalogError, HistoryError, LibraryError, Listen, ListeningHistory, PlayerError,
-    PlayerStatus, Playlist, PlaylistId, PlaylistLibrary, PlaylistName, ResolveError, StreamNeed,
-    StreamResolver, StreamUrl, Track, TrackCatalog, TrackId, Volume, VolumeControl, VolumeMemory,
+    AudioPlayer, CatalogError, DownloadError, DownloadLibrary, HistoryError, LibraryError, Listen,
+    ListeningHistory, PlayerError, PlayerStatus, Playlist, PlaylistId, PlaylistLibrary,
+    PlaylistName, ResolveError, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog,
+    TrackFiles, TrackId, Volume, VolumeControl, VolumeMemory,
 };
 use orpheus_tests::AlwaysFirst;
 
@@ -146,6 +149,7 @@ pub struct MemoryLibrary {
     pub playlists: Rc<RefCell<Vec<Named>>>,
     pub saved: Rc<RefCell<Vec<(PlaylistId, Track)>>>,
     pub volume: Rc<RefCell<Option<Volume>>>,
+    pub downloads: MemoryDownloads,
     listens: Rc<RefCell<Vec<Listen>>>,
     held: Rc<RefCell<Option<Listen>>>,
 }
@@ -265,6 +269,85 @@ impl PlaylistLibrary for MemoryLibrary {
         self.saved
             .borrow_mut()
             .retain(|(id, kept)| id != playlist || kept.id != *track);
+        Ok(())
+    }
+}
+
+impl DownloadLibrary for MemoryLibrary {
+    fn downloads(&self) -> Result<Vec<Track>, LibraryError> {
+        self.downloads.downloads()
+    }
+
+    fn downloaded_file(&self, track: &TrackId) -> Result<Option<PathBuf>, LibraryError> {
+        self.downloads.downloaded_file(track)
+    }
+
+    fn keep_download(&mut self, track: &Track, file: &Path) -> Result<(), LibraryError> {
+        self.downloads.keep_download(track, file)
+    }
+
+    fn forget_download(&mut self, track: &TrackId) -> Result<(), LibraryError> {
+        self.downloads.forget_download(track)
+    }
+}
+
+/// Shared between threads, as a resolver reads it too.
+#[derive(Clone, Default)]
+pub struct MemoryDownloads(Arc<Mutex<Vec<(Track, PathBuf)>>>);
+
+impl MemoryDownloads {
+    fn kept(&self) -> std::sync::MutexGuard<'_, Vec<(Track, PathBuf)>> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl DownloadLibrary for MemoryDownloads {
+    fn downloads(&self) -> Result<Vec<Track>, LibraryError> {
+        Ok(self
+            .kept()
+            .iter()
+            .rev()
+            .map(|(track, _)| track.clone())
+            .collect())
+    }
+
+    fn downloaded_file(&self, track: &TrackId) -> Result<Option<PathBuf>, LibraryError> {
+        let kept = self.kept();
+        let found = kept.iter().find(|(kept, _)| kept.id == *track);
+        Ok(found.map(|(_, file)| file.clone()))
+    }
+
+    fn keep_download(&mut self, track: &Track, file: &Path) -> Result<(), LibraryError> {
+        self.kept().push((track.clone(), file.to_owned()));
+        Ok(())
+    }
+
+    fn forget_download(&mut self, track: &TrackId) -> Result<(), LibraryError> {
+        self.kept().retain(|(kept, _)| kept.id != *track);
+        Ok(())
+    }
+}
+
+/// Makes a file named after each track, and remembers what was asked.
+#[derive(Clone, Default)]
+pub struct RecordingFiles {
+    pub fetched: Rc<RefCell<Vec<String>>>,
+    pub deleted: Rc<RefCell<Vec<PathBuf>>>,
+}
+
+impl TrackFiles for RecordingFiles {
+    fn fetch(&self, track: &Track) -> Result<PathBuf, DownloadError> {
+        if track.id.to_string() == "youtube:broken" {
+            return Err(DownloadError("private video".into()));
+        }
+        self.fetched.borrow_mut().push(track.id.to_string());
+        Ok(PathBuf::from(format!("{}.webm", track.title)))
+    }
+
+    fn delete(&self, file: &Path) -> Result<(), DownloadError> {
+        self.deleted.borrow_mut().push(file.to_owned());
         Ok(())
     }
 }

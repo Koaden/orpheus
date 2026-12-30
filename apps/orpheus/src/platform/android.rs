@@ -4,26 +4,30 @@
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::Session as ApplicationSession;
+use orpheus_application::{DownloadTracks, LocalFirst, Session as ApplicationSession};
 use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
-use orpheus_infrastructure::{SqliteLibrary, SystemRandomness, YtDlp, YtDlpBridge, read_answer};
+use orpheus_infrastructure::{
+    DownloadFolder, SqliteLibrary, SystemRandomness, YtDlp, YtDlpBridge, read_answer,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tauri::ipc::Channel;
 use tauri::plugin::{Builder, PluginHandle, TauriPlugin};
-use tauri::{AppHandle, Emitter, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::commands;
 use crate::platform;
 
 pub type Session = ApplicationSession<
     YtDlp<Native>,
-    YtDlp<Native>,
+    LocalFirst<YtDlp<Native>, SqliteLibrary>,
     ExoAudioPlayer,
     SystemRandomness,
     SqliteLibrary,
 >;
+
+pub type Downloads = DownloadTracks<DownloadFolder<Native>, SqliteLibrary>;
 
 /// The buttons of the phone set the volume: the app has none of its own.
 pub fn volume(_session: &Session) -> Option<u8> {
@@ -38,7 +42,11 @@ pub fn plugin() -> TauriPlugin<Wry> {
             let youtube = YtDlp::with_bridge(native.clone());
             let player = ExoAudioPlayer(native.clone());
             let history = platform::history(app)?;
-            let session = Session::new(youtube.clone(), youtube, player, SystemRandomness, history);
+            let folder = platform::download_folder(app)?;
+            let files = youtube.clone().downloading_into(folder);
+            app.manage(DownloadTracks::new(files, history.clone()));
+            let resolver = LocalFirst::new(youtube.clone(), history.clone());
+            let session = Session::new(youtube, resolver, player, SystemRandomness, history);
             commands::open(app, session);
             let app = app.clone();
             thread::spawn(move || watch_skips(app, &native));

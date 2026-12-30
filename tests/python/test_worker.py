@@ -1,3 +1,4 @@
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -58,6 +59,31 @@ class ResolveTest(unittest.TestCase):
         youtube = YouTube(refused_sessions=2, has_javascript=False)
 
         self.assertEqual({"url": "fast from session 2"}, youtube.resolve(reliable=True))
+
+
+class DownloadTest(unittest.TestCase):
+    def download(self, refusals):
+        asked = []
+
+        def extract(url, download, **options):
+            asked.append(options)
+            if len(asked) <= refusals:
+                raise yt_dlp.utils.DownloadError("refused")
+            return {"requested_downloads": [{"filepath": options["outtmpl"]}]}
+
+        answer = worker.download("abc", "music", extract=extract, renew_session=lambda **_: None)
+        return answer["file"], asked[-1]
+
+    def test_names_the_file_after_the_video(self):
+        file, _ = self.download(refusals=0)
+
+        self.assertEqual(os.path.join("music", "%(id)s.%(ext)s"), file)
+
+    def test_falls_back_to_the_reliable_client(self):
+        _, options = self.download(refusals=worker.FAST_ATTEMPTS)
+
+        for name, value in worker.RELIABLE_STREAM.items():
+            self.assertEqual(value, options[name])
 
 
 def result(kind, video_id, **details):

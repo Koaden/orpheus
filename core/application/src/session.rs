@@ -1,7 +1,7 @@
 use orpheus_domain::{
-    AudioPlayer, CatalogError, HistoryError, ListeningHistory, PlaylistId, PlaylistLibrary,
-    PlaylistName, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog, Volume,
-    VolumeControl, VolumeMemory,
+    AudioPlayer, CatalogError, DownloadLibrary, HistoryError, LibraryError, ListeningHistory,
+    PlaylistId, PlaylistLibrary, PlaylistName, Queue, Randomness, Repeat, StreamResolver, Track,
+    TrackCatalog, TrackId, Volume, VolumeControl, VolumeMemory,
 };
 
 use crate::edit_playlists::EditPlaylists;
@@ -21,6 +21,7 @@ pub enum Origin {
     Search(String),
     /// None for the liked songs.
     Playlist(Option<PlaylistName>),
+    Downloads,
 }
 
 /// What a listener does in any interface: it keeps the results of the last search and
@@ -48,7 +49,7 @@ where
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
     N: Randomness,
-    L: ListeningHistory + PlaylistLibrary + Clone,
+    L: ListeningHistory + PlaylistLibrary + DownloadLibrary + Clone,
 {
     pub fn new(catalog: C, resolver: R, player: P, randomness: N, library: L) -> Self {
         Self {
@@ -116,7 +117,7 @@ where
 
     /// Queues a track that is shown somewhere. Returns whether it started.
     pub fn add_track(&mut self, track_id: &str) -> Result<bool, SessionError> {
-        let track = self.find(track_id)?;
+        let track = self.shown_track(track_id)?;
         Ok(self.play_queue.add(track, &mut self.play_track)?)
     }
 
@@ -146,12 +147,32 @@ where
         Ok(())
     }
 
+    /// The downloaded tracks, most recent first.
+    pub fn downloads(&self) -> Result<Vec<Track>, LibraryError> {
+        self.library.downloads()
+    }
+
+    pub fn play_downloads(&mut self, index: usize) -> Result<(), SessionError> {
+        let tracks = self.library.downloads()?;
+        if index >= tracks.len() {
+            return Err(SessionError::UnknownTrack);
+        }
+        self.play_queue.play(tracks, index, &mut self.play_track)?;
+        self.source = Some(Origin::Downloads);
+        Ok(())
+    }
+
+    /// To call once a track was downloaded or removed: it is played from elsewhere.
+    pub fn forget_stream(&self, track: &TrackId) {
+        self.play_track.forget_stream(track);
+    }
+
     pub fn add_to_playlist(
         &mut self,
         playlist: &PlaylistId,
         track_id: &str,
     ) -> Result<(), SessionError> {
-        let track = self.find(track_id)?;
+        let track = self.shown_track(track_id)?;
         Ok(self.playlists.add(playlist, &track)?)
     }
 
@@ -160,7 +181,7 @@ where
         playlist: &PlaylistId,
         track_id: &str,
     ) -> Result<(), SessionError> {
-        let track = self.find(track_id)?;
+        let track = self.shown_track(track_id)?;
         Ok(self.playlists.remove(playlist, &track.id)?)
     }
 
@@ -170,7 +191,7 @@ where
     }
 
     /// A track shown somewhere: in a list, the results, the queue or the history.
-    fn find(&self, track_id: &str) -> Result<Track, SessionError> {
+    pub fn shown_track(&self, track_id: &str) -> Result<Track, SessionError> {
         let is_it = |track: &&Track| track.id.to_string() == track_id;
         let shown = self
             .opened
@@ -183,9 +204,11 @@ where
             return Ok(track.clone());
         }
         let liked = self.playlists.tracks(&PlaylistId::liked())?;
+        let downloads = self.downloads()?;
         self.recent_tracks()?
             .iter()
             .chain(&liked)
+            .chain(&downloads)
             .find(is_it)
             .cloned()
             .ok_or(SessionError::UnknownTrack)

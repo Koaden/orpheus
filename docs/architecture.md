@@ -21,8 +21,10 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `ListeningHistory` | keep what was listened to | SQLite |
 | `VolumeMemory` | keep the chosen volume | SQLite |
 | `PlaylistLibrary` | keep the playlists and their tracks | SQLite |
+| `TrackFiles` | fetch and delete the audio of a track | yt-dlp |
+| `DownloadLibrary` | keep which tracks are on the device | SQLite |
 
-Later milestones add their own ports (downloads, sync transport) when they start.
+Later milestones add their own ports (sync transport) when they start.
 
 ## Design
 - One file per model, port and error. All tests live in the root `tests/` crate, one folder per layer, and only use public APIs.
@@ -55,6 +57,12 @@ flowchart TD
     Session --> PlayQueue
     Session --> LogListens
     Session --> EditPlaylists
+    App --> DownloadTracks
+    DownloadTracks --> TrackFiles
+    DownloadTracks --> DownloadLibrary
+    PlayTrack --> LocalFirst
+    LocalFirst --> DownloadLibrary
+    LocalFirst --> StreamResolver
     EditPlaylists --> PlaylistLibrary
     LogListens --> ListeningHistory
     PlayQueue -->|starts a track| PlayTrack
@@ -69,6 +77,8 @@ flowchart TD
 |---|---|
 | `SearchTracks` | searches the catalog |
 | `EditPlaylists` | creates and deletes playlists, adds and removes their tracks. Liked songs is one that stays |
+| `DownloadTracks` | keeps tracks on the device, and removes them. Run outside the session, which stays free while one downloads |
+| `LocalFirst` | a `StreamResolver` that answers with the downloaded file when there is one (decorator) |
 | `LogListens` | looks at the player regularly and puts what was heard into the history |
 | `PlayQueue` | chooses which track: play, add, next, previous, end of track, shuffle, repeat, radio |
 | `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ytdlp::video_cover;
 
+mod downloads;
 mod playlists;
 
 /// An event is identified by its device and its number there.
@@ -41,6 +42,11 @@ const SCHEMA: &str = "
         track TEXT NOT NULL,
         payload TEXT NOT NULL,
         PRIMARY KEY (playlist, track)
+    );
+    CREATE TABLE IF NOT EXISTS downloads (
+        track TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        file TEXT NOT NULL
     );
     PRAGMA user_version = 1;
     COMMIT;

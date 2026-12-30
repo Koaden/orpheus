@@ -6,13 +6,13 @@ use std::thread;
 use std::time::Duration;
 
 use orpheus_application::PlayQueueError;
-use orpheus_domain::PlaylistId;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
+use orpheus_domain::{PlaylistId, Track};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
-use crate::platform::Session;
+use crate::platform::{Downloads, Session};
 use crate::view::{PlaylistView, RepeatMode, TrackView, View};
 
 const TICK: Duration = Duration::from_millis(500);
@@ -192,24 +192,25 @@ pub fn playlists(
 ) -> Result<Vec<PlaylistView>, String> {
     let session = shared.lock();
     let playlists = session.playlists.all().map_err(to_message)?;
+    let kept = session.downloads().map_err(to_message)?;
     playlists
         .into_iter()
         .map(|playlist| {
-            let holds = match &track {
-                Some(track) => session
-                    .playlists
-                    .tracks(&playlist.id)
-                    .map_err(to_message)?
+            let tracks = session.playlists.tracks(&playlist.id).map_err(to_message)?;
+            let holds = track
+                .as_ref()
+                .is_some_and(|asked| tracks.iter().any(|held| held.id.to_string() == *asked));
+            let downloaded = !tracks.is_empty()
+                && tracks
                     .iter()
-                    .any(|held| held.id.to_string() == *track),
-                None => false,
-            };
+                    .all(|held| kept.iter().any(|kept| kept.id == held.id));
             Ok(PlaylistView {
                 id: playlist.id.to_string(),
                 name: playlist.name.map(|name| name.as_str().to_owned()),
                 size: playlist.size,
                 cover: playlist.cover,
                 holds,
+                downloaded,
             })
         })
         .collect()
@@ -276,6 +277,107 @@ pub fn play_playlist(shared: State<'_, Shared>, id: String, index: usize) -> Res
         .lock()
         .play_playlist(&PlaylistId::new(id), index)
         .map_err(to_message)
+}
+
+/// The downloaded tracks, most recent first.
+#[tauri::command(async)]
+pub fn downloads(shared: State<'_, Shared>) -> Result<Vec<TrackView>, String> {
+    let tracks = shared.lock().downloads().map_err(to_message)?;
+    Ok(tracks.iter().map(TrackView::from).collect())
+}
+
+#[tauri::command(async)]
+pub fn play_downloads(shared: State<'_, Shared>, index: usize) -> Result<(), String> {
+    shared.lock().play_downloads(index).map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn download<R: Runtime>(
+    app: AppHandle<R>,
+    downloads: State<'_, Downloads>,
+    track: String,
+) -> Result<(), String> {
+    let track = app.state::<Shared>().lock().shown_track(&track);
+    keep(
+        &app,
+        downloads.inner().clone(),
+        &[track.map_err(to_message)?],
+    )
+}
+
+#[tauri::command(async)]
+pub fn download_playlist<R: Runtime>(
+    app: AppHandle<R>,
+    downloads: State<'_, Downloads>,
+    id: String,
+) -> Result<(), String> {
+    let tracks = tracks_of(&app, id)?;
+    keep(&app, downloads.inner().clone(), &tracks)
+}
+
+#[tauri::command(async)]
+pub fn remove_download<R: Runtime>(
+    app: AppHandle<R>,
+    downloads: State<'_, Downloads>,
+    track: String,
+) -> Result<(), String> {
+    let track = app.state::<Shared>().lock().shown_track(&track);
+    discard(
+        &app,
+        downloads.inner().clone(),
+        &[track.map_err(to_message)?],
+    )
+}
+
+#[tauri::command(async)]
+pub fn remove_playlist_download<R: Runtime>(
+    app: AppHandle<R>,
+    downloads: State<'_, Downloads>,
+    id: String,
+) -> Result<(), String> {
+    let tracks = tracks_of(&app, id)?;
+    discard(&app, downloads.inner().clone(), &tracks)
+}
+
+fn tracks_of<R: Runtime>(app: &AppHandle<R>, playlist: String) -> Result<Vec<Track>, String> {
+    let shared = app.state::<Shared>();
+    let session = shared.lock();
+    session
+        .playlists
+        .tracks(&PlaylistId::new(playlist))
+        .map_err(to_message)
+}
+
+/// Downloads take long: the session is only locked between two of them.
+fn keep<R: Runtime>(
+    app: &AppHandle<R>,
+    mut downloads: Downloads,
+    tracks: &[Track],
+) -> Result<(), String> {
+    for track in tracks {
+        downloads.download(track).map_err(to_message)?;
+        show_moved(app, track);
+    }
+    Ok(())
+}
+
+fn discard<R: Runtime>(
+    app: &AppHandle<R>,
+    mut downloads: Downloads,
+    tracks: &[Track],
+) -> Result<(), String> {
+    for track in tracks {
+        downloads.remove(&track.id).map_err(to_message)?;
+        show_moved(app, track);
+    }
+    Ok(())
+}
+
+fn show_moved<R: Runtime>(app: &AppHandle<R>, track: &Track) {
+    let shared = app.state::<Shared>();
+    let session = shared.lock();
+    session.forget_stream(&track.id);
+    let _ = app.emit("changed", View::from(&*session));
 }
 
 fn to_message(error: impl std::fmt::Display) -> String {

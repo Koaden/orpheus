@@ -1,6 +1,12 @@
 /** The page of one playlist. */
 import { tintOf } from "./cover.js";
 import { element } from "./dom.js";
+import {
+  downloadPlaylist,
+  isBusy,
+  isKept,
+  removePlaylistDownload,
+} from "./downloads.js";
 import { artOf, change, LIKED, nameOf, onPlaylists, playlists, sizeOf } from "./playlists.js";
 import { onRender, say, start, view } from "./session.js";
 import { back, showPage } from "./tabs.js";
@@ -28,6 +34,33 @@ function showArt(playlist) {
   element("playlist-art").replaceChildren(art);
 }
 
+const allKept = () => tracks.length > 0 && tracks.every(({ id }) => isKept(id));
+
+function showDownload() {
+  const button = element("playlist-download");
+  const kept = allKept();
+  button.hidden = tracks.length === 0;
+  button.classList.toggle("busy", isBusy(opened));
+  button.setAttribute("aria-pressed", String(kept));
+  button.setAttribute("aria-label", text(kept ? "download.remove" : "download.add"));
+}
+
+/** Removing asks for a second press: getting the tracks again takes the network. */
+async function pressDownload() {
+  const button = element("playlist-download");
+  if (isBusy(opened)) return;
+  if (allKept() && button.dataset.sure !== opened) {
+    button.dataset.sure = opened;
+    say(text("download.removeSure"));
+    return;
+  }
+  delete button.dataset.sure;
+  const done = allKept() ? removePlaylistDownload(opened) : downloadPlaylist(opened);
+  showDownload();
+  await done;
+  showDownload();
+}
+
 function showRows() {
   const rows = tracks.map((track, index) => {
     const row = playlistRow(track, () => start("play_playlist", { id: opened, index }, track));
@@ -35,6 +68,7 @@ function showRows() {
     return row;
   });
   element("playlist-tracks").replaceChildren(...rows);
+  showDownload();
 }
 
 /** Reads the playlist again, and leaves the page of one that is gone. */
@@ -61,7 +95,9 @@ async function load() {
 export function openPlaylist(id) {
   opened = id;
   tracks = [];
+  delete element("playlist-download").dataset.sure;
   element("playlist-tracks").replaceChildren();
+  showDownload();
   showPage("playlist");
   load();
 }
@@ -92,6 +128,7 @@ export function openPlaylistPage() {
     showPage("search");
     element("query").focus();
   });
+  element("playlist-download").addEventListener("click", pressDownload);
   element("playlist-play").addEventListener("click", () =>
     start("play_playlist", { id: opened, index: 0 }),
   );
