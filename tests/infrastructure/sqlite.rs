@@ -2,7 +2,10 @@ use std::path::PathBuf;
 use std::time::Duration;
 use std::{env, fs, process};
 
-use orpheus_domain::{HistoryError, LibraryError, Listen, ListeningHistory, Volume, VolumeMemory};
+use orpheus_domain::{
+    HistoryError, LibraryError, Listen, ListeningHistory, PlaylistId, PlaylistLibrary,
+    PlaylistName, Volume, VolumeMemory,
+};
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::track;
 
@@ -56,5 +59,27 @@ fn keeps_the_chosen_volume_between_launches() -> Result<(), LibraryError> {
     open()?.remember_volume(Volume::new(40))?;
 
     assert_eq!(Some(Volume::new(40)), open()?.remembered_volume()?);
+    Ok(())
+}
+
+#[test]
+fn keeps_playlists_and_their_tracks_between_launches() -> Result<(), LibraryError> {
+    let path = database("playlists");
+    let open = || SqliteLibrary::open(&path).map_err(|error| LibraryError(error.0));
+    let name = PlaylistName::new("Evening").map_err(|error| LibraryError(error.to_string()))?;
+    let evening = open()?.create_playlist(&name)?;
+    open()?.add_to_playlist(&evening, &track("a"))?;
+    open()?.add_to_playlist(&evening, &track("b"))?;
+    open()?.add_to_playlist(&evening, &track("a"))?;
+    open()?.remove_from_playlist(&evening, &track("b").id)?;
+    open()?.add_to_playlist(&PlaylistId::liked(), &track("b"))?;
+
+    let library = open()?;
+
+    assert_eq!(vec![track("a")], library.playlist_tracks(&evening)?);
+    let listed = library.playlists()?;
+    assert_eq!(2, listed.len());
+    assert_eq!((None, 1), (listed[0].name.clone(), listed[0].size));
+    assert_eq!((Some(name), 1), (listed[1].name.clone(), listed[1].size));
     Ok(())
 }

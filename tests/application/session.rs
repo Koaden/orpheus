@@ -1,7 +1,7 @@
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::{PlayQueueError, Session, SessionError};
+use orpheus_application::{Origin, PlayQueueError, Session, SessionError};
 use orpheus_domain::{Track, Volume, VolumeControl};
 use orpheus_tests::{AlwaysFirst, track};
 
@@ -52,7 +52,7 @@ fn remembers_the_search_the_queue_was_started_from() -> Result<(), SessionError>
         .map_err(PlayQueueError::from)?;
     session.add(1)?;
 
-    assert_eq!(Some("query"), session.source());
+    assert_eq!(Some(&Origin::Search("query".to_owned())), session.source());
     Ok(())
 }
 
@@ -188,5 +188,23 @@ fn starts_again_at_the_volume_chosen_before() -> Result<(), SessionError> {
     after.restore_volume()?;
 
     assert_eq!(Volume::new(30), player.volume());
+    Ok(())
+}
+
+#[test]
+fn plays_a_playlist_from_the_chosen_track() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+    let id = session.playlists.create("Evening")?;
+    session.add_to_playlist(&id, &track("a").id.to_string())?;
+    session.add_to_playlist(&id, &track("b").id.to_string())?;
+
+    session.play_playlist(&id, 1)?;
+
+    assert_eq!(1, session.queue().position());
+    assert!(matches!(
+        session.source(),
+        Some(Origin::Playlist(Some(name))) if name.as_str() == "Evening"
+    ));
     Ok(())
 }

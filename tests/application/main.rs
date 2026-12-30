@@ -1,3 +1,4 @@
+mod edit_playlists;
 mod fakes;
 mod log_listens;
 mod play_queue;

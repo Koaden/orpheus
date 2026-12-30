@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::ytdlp::video_cover;
 
+mod playlists;
+
 /// An event is identified by its device and its number there.
 const SCHEMA: &str = "
     BEGIN;
@@ -33,6 +35,13 @@ const SCHEMA: &str = "
         payload TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS playlists (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS playlist_tracks (
+        playlist TEXT NOT NULL,
+        track TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (playlist, track)
+    );
     PRAGMA user_version = 1;
     COMMIT;
 ";
@@ -55,40 +64,55 @@ const RECENT: &str = "
     LIMIT ?1
 ";
 
-/// The payload of a `listened` event.
+/// A track as the database keeps it.
 #[derive(Serialize, Deserialize)]
-struct Listened {
+struct StoredTrack {
     video_id: String,
     title: String,
     artist: String,
     seconds: Option<u64>,
-    listened_ms: u64,
     /// Missing from the events written before covers were kept.
     cover: Option<String>,
 }
 
-impl From<&Listen> for Listened {
-    fn from(listen: &Listen) -> Self {
-        let Source::YouTube { video_id } = &listen.track.source;
+impl From<&Track> for StoredTrack {
+    fn from(track: &Track) -> Self {
+        let Source::YouTube { video_id } = &track.source;
         Self {
             video_id: video_id.clone(),
-            title: listen.track.title.clone(),
-            artist: listen.track.artist.clone(),
-            seconds: listen.track.duration.map(|duration| duration.as_secs()),
-            listened_ms: u64::try_from(listen.listened.as_millis()).unwrap_or(u64::MAX),
-            cover: listen.track.cover.clone(),
+            title: track.title.clone(),
+            artist: track.artist.clone(),
+            seconds: track.duration.map(|duration| duration.as_secs()),
+            cover: track.cover.clone(),
         }
     }
 }
 
-impl From<Listened> for Track {
-    fn from(listened: Listened) -> Self {
+impl From<StoredTrack> for Track {
+    fn from(stored: StoredTrack) -> Self {
         let source = Source::YouTube {
-            video_id: listened.video_id,
+            video_id: stored.video_id,
         };
-        let duration = listened.seconds.map(Duration::from_secs);
-        let cover = listened.cover.unwrap_or_else(|| video_cover(&source));
-        Self::new(listened.title, listened.artist, duration, source).with_cover(cover)
+        let duration = stored.seconds.map(Duration::from_secs);
+        let cover = stored.cover.unwrap_or_else(|| video_cover(&source));
+        Self::new(stored.title, stored.artist, duration, source).with_cover(cover)
+    }
+}
+
+/// The payload of a `listened` event.
+#[derive(Serialize, Deserialize)]
+struct Listened {
+    #[serde(flatten)]
+    track: StoredTrack,
+    listened_ms: u64,
+}
+
+impl From<&Listen> for Listened {
+    fn from(listen: &Listen) -> Self {
+        Self {
+            track: (&listen.track).into(),
+            listened_ms: u64::try_from(listen.listened.as_millis()).unwrap_or(u64::MAX),
+        }
     }
 }
 
@@ -157,7 +181,7 @@ impl ListeningHistory for SqliteLibrary {
             .map(|payload| {
                 let listened: Listened =
                     serde_json::from_str(&payload.map_err(failed)?).map_err(failed)?;
-                Ok(listened.into())
+                Ok(listened.track.into())
             })
             .collect()
     }

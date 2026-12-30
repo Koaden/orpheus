@@ -11,6 +11,14 @@ const drawings = {
     '<path d="M6 9L12 15L18 9"/>',
   "chevron-right":
     '<path d="M9 6L15 12L9 18"/>',
+  circle: '<circle cx="12" cy="12" r="10"/>',
+  "circle-check":
+    '<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M8 12.5l2.8 2.8L16.5 9.5" stroke="var(--color-on-accent)"/>',
+  "circle-plus": '<circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/>',
+  heart:
+    '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+  library: '<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
   home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6a2 2 0 0 1 .7 1.5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   "list-plus":
     '<path d="M11 12L3 12M16 6L3 6M16 18L3 18M18 9L18 15M21 12L15 12"/>',

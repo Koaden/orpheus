@@ -20,8 +20,9 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `Randomness` | shuffle | fastrand |
 | `ListeningHistory` | keep what was listened to | SQLite |
 | `VolumeMemory` | keep the chosen volume | SQLite |
+| `PlaylistLibrary` | keep the playlists and their tracks | SQLite |
 
-Later milestones add their own ports (library storage, downloads, sync transport) when they start.
+Later milestones add their own ports (downloads, sync transport) when they start.
 
 ## Design
 - One file per model, port and error. All tests live in the root `tests/` crate, one folder per layer, and only use public APIs.
@@ -53,6 +54,8 @@ flowchart TD
     Session --> SearchTracks
     Session --> PlayQueue
     Session --> LogListens
+    Session --> EditPlaylists
+    EditPlaylists --> PlaylistLibrary
     LogListens --> ListeningHistory
     PlayQueue -->|starts a track| PlayTrack
     PlayQueue --> Queue
@@ -65,6 +68,7 @@ flowchart TD
 | Use case | Does |
 |---|---|
 | `SearchTracks` | searches the catalog |
+| `EditPlaylists` | creates and deletes playlists, adds and removes their tracks. Liked songs is one that stays |
 | `LogListens` | looks at the player regularly and puts what was heard into the history |
 | `PlayQueue` | chooses which track: play, add, next, previous, end of track, shuffle, repeat, radio |
 | `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |

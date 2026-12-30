@@ -4,11 +4,14 @@ mod errors;
 mod models;
 mod ports;
 
-pub use errors::{CatalogError, HistoryError, LibraryError, PlayerError, QueueError, ResolveError};
+pub use errors::{
+    CatalogError, HistoryError, LibraryError, PlayerError, PlaylistError, QueueError, ResolveError,
+};
 pub use models::{
-    AfterFailure, FailureStreak, Listen, Queue, Repeat, Source, StreamUrl, Track, TrackId, Volume,
+    AfterFailure, FailureStreak, Listen, Playlist, PlaylistId, PlaylistName, Queue, Repeat, Source,
+    StreamUrl, Track, TrackId, Volume,
 };
 pub use ports::{
-    AudioPlayer, ListeningHistory, PlayerStatus, Randomness, StreamNeed, StreamResolver,
-    TrackCatalog, VolumeControl, VolumeMemory,
+    AudioPlayer, ListeningHistory, PlayerStatus, PlaylistLibrary, Randomness, StreamNeed,
+    StreamResolver, TrackCatalog, VolumeControl, VolumeMemory,
 };

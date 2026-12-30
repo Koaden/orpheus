@@ -24,6 +24,14 @@ pub fn run() {
             commands::set_volume,
             commands::set_shuffle,
             commands::set_repeat,
+            commands::playlists,
+            commands::playlist,
+            commands::create_playlist,
+            commands::delete_playlist,
+            commands::set_in_playlist,
+            commands::like,
+            commands::add_track,
+            commands::play_playlist,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Orpheus app");
