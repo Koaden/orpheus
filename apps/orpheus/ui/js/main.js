@@ -1,4 +1,5 @@
 import { element } from "./dom.js";
+import { drawIcons } from "./icons.js";
 import { openPlayer } from "./player.js";
 import { follow, onRender, refresh, run, view } from "./session.js";
 import { text, translate } from "./texts.js";
@@ -48,6 +49,7 @@ element("search").addEventListener("submit", (event) => {
 });
 
 translate(document);
+drawIcons(document);
 onRender(showLists);
 openPlayer();
 follow();

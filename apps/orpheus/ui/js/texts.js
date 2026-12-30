@@ -11,7 +11,6 @@ const texts = {
   "queue.add": "Add to queue",
   "queue.added": "Added to queue",
   "queue.over": "End of the queue",
-  "results.playFrom": "Play the results from here",
   "player.loading": "Loading…",
   "player.nothing": "Nothing playing",
   "player.position": "Position in the track",

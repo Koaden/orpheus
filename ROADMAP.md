@@ -20,7 +20,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 - [x] Search in YouTube Music's ranking
 - [x] Stream without downloading, through yt-dlp
 - [x] Play, pause, stop, next, previous
-- [x] Play queue: add a track, play the results from a track
+- [x] Play queue: add a track
 - [x] Shuffle and repeat one
 - [x] End of queue setting: radio, stop or repeat
 - [x] Radio from a track
