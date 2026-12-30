@@ -7,7 +7,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 | M1 | Search and play | done |
 | M2 | Desktop and Android apps | done, experimental |
 | M3 | Front-end foundations | done |
-| M4 | Library | in progress |
+| M4 | Library | done |
 | M5 | Lyrics | planned |
 | M6 | Languages | planned |
 | M7 | Sync between devices | later |
@@ -53,11 +53,17 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 
 - [x] SQLite storage and event log
 - [x] Listening history
-- [ ] Volume kept between launches
-- [ ] Personal playlists
-- [ ] Liked songs, a default playlist filled by a quick add button
-- [ ] Downloads, a downloaded track is always played locally
-- [ ] Artist pages and albums
+- [x] Volume kept between launches
+- [x] Personal playlists, renamed, reordered and given a cover
+- [x] Liked songs, a default playlist filled by a quick add button
+- [x] Downloads, a downloaded track is always played locally
+- [x] A playlist or an album kept on the device, with what is added to it
+- [x] Offline, what is on the device plays
+- [x] Artist pages and albums, reached from any track
+- [x] Queue reordered, emptied of a track or skipped ahead
+- [x] Last track resumed where it stopped
+- [x] Covers, and a player tinted with them
+- [x] Desktop layout
 
 ## M5: Lyrics
 
