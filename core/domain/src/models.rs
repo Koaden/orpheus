@@ -2,10 +2,12 @@ mod album;
 mod artist;
 mod failure_streak;
 mod listen;
+mod lyrics;
 mod playlist;
 mod queue;
 mod resume_point;
 mod search_results;
+mod song_name;
 mod stream_url;
 mod track;
 mod volume;
@@ -14,12 +16,14 @@ pub use album::{Album, AlbumId, AlbumPage};
 pub use artist::{Artist, ArtistId, ArtistPage};
 pub use failure_streak::{AfterFailure, FailureStreak};
 pub use listen::Listen;
+pub use lyrics::{LyricLine, Lyrics, LyricsCandidate, PlainLyrics, SyncedLyrics};
 pub use playlist::{
     Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
 };
 pub use queue::{Queue, Repeat};
 pub use resume_point::ResumePoint;
 pub use search_results::SearchResults;
+pub use song_name::{SongName, Version};
 pub use stream_url::StreamUrl;
 pub use track::{Credit, Source, Track, TrackId};
 pub use volume::Volume;
