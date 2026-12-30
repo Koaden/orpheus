@@ -65,6 +65,7 @@ pub struct RecordingPlayer {
     pub finished: Rc<RefCell<bool>>,
     pub failed: Rc<RefCell<bool>>,
     pub idle: Rc<RefCell<bool>>,
+    pub paused: Rc<RefCell<bool>>,
     /// Whether the player was stopped for good since it last played.
     pub stopped: Rc<RefCell<bool>>,
     /// Where the player says it is, moved by seeking.
@@ -80,11 +81,18 @@ impl AudioPlayer for RecordingPlayer {
         *self.failed.borrow_mut() = false;
         *self.idle.borrow_mut() = false;
         *self.stopped.borrow_mut() = false;
+        *self.paused.borrow_mut() = false;
         Ok(())
     }
 
     fn toggle_pause(&mut self) -> Result<(), PlayerError> {
+        let paused = *self.paused.borrow();
+        *self.paused.borrow_mut() = !paused;
         Ok(())
+    }
+
+    fn paused(&self) -> Option<bool> {
+        Some(*self.paused.borrow())
     }
 
     fn stop(&mut self) {

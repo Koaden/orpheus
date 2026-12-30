@@ -95,6 +95,21 @@ fn asks_the_running_track_how_far_it_is() -> Result<(), PlayerError> {
 }
 
 #[test]
+fn asks_the_running_track_whether_it_is_paused() -> Result<(), PlayerError> {
+    let player = playing("answers true")?;
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut paused = None;
+    while paused.is_none() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(20));
+        paused = player.paused();
+    }
+
+    assert_eq!(Some(true), paused);
+    Ok(())
+}
+
+#[test]
 fn does_not_wait_for_an_mpv_that_stopped_answering() -> Result<(), PlayerError> {
     let mut player = playing("silent")?;
 

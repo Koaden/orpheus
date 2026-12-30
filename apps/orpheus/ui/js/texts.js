@@ -1,5 +1,7 @@
 /** Every text of the interface, so that another language only has to replace this file. */
 const texts = {
+  "nav.label": "Main",
+  "nav.search": "Search",
   "search.placeholder": "Title, artist…",
   "search.label": "Search",
   "search.submit": "Search",
@@ -21,7 +23,8 @@ const texts = {
   "player.nothing": "Nothing playing",
   "player.position": "Position in the track",
   "player.previous": "Previous track",
-  "player.pause": "Pause or resume",
+  "player.play": "Play",
+  "player.pause": "Pause",
   "player.next": "Next track",
   "player.stop": "Stop",
   "player.shuffle": "Shuffle",

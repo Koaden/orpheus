@@ -108,6 +108,7 @@ struct Position {
 #[derive(Deserialize)]
 struct Status {
     status: String,
+    paused: bool,
 }
 
 impl AudioPlayer for ExoAudioPlayer {
@@ -118,6 +119,11 @@ impl AudioPlayer for ExoAudioPlayer {
 
     fn toggle_pause(&mut self) -> Result<(), PlayerError> {
         self.send("togglePause", json!({}))
+    }
+
+    fn paused(&self) -> Option<bool> {
+        let status: Status = self.0.call("status", json!({})).ok()?;
+        Some(status.paused)
     }
 
     fn stop(&mut self) {
@@ -131,7 +137,7 @@ impl AudioPlayer for ExoAudioPlayer {
 
     fn status(&mut self) -> PlayerStatus {
         match self.0.call::<Status>("status", json!({})) {
-            Ok(Status { status }) => match status.as_str() {
+            Ok(Status { status, .. }) => match status.as_str() {
                 "playing" => PlayerStatus::Playing,
                 "finished" => PlayerStatus::Finished,
                 "failed" => PlayerStatus::Failed,

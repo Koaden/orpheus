@@ -14,6 +14,8 @@ pub trait AudioPlayer {
     /// The track is what a player can show of the stream it is given.
     fn play(&mut self, track: &Track, url: &StreamUrl) -> Result<(), PlayerError>;
     fn toggle_pause(&mut self) -> Result<(), PlayerError>;
+    /// Also true when paused from outside the app. None while the player cannot tell.
+    fn paused(&self) -> Option<bool>;
     fn stop(&mut self);
     /// Silences a track that another one is about to replace.
     fn interrupt(&mut self) {

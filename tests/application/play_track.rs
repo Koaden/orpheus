@@ -37,6 +37,28 @@ fn retries_a_refused_track_once_with_a_reliable_stream() -> Result<(), Box<dyn E
 }
 
 #[test]
+fn says_whether_the_current_track_is_paused() -> Result<(), Box<dyn Error>> {
+    let mut session = searched(vec![track("a")], &RecordingPlayer::default())?;
+    session.play(0)?;
+
+    session.play_track.toggle_pause()?;
+
+    assert_eq!(Some(true), session.play_track.paused());
+    Ok(())
+}
+
+#[test]
+fn has_nothing_paused_once_stopped() -> Result<(), Box<dyn Error>> {
+    let mut session = searched(vec![track("a")], &RecordingPlayer::default())?;
+    session.play(0)?;
+
+    session.play_track.stop();
+
+    assert_eq!(None, session.play_track.paused());
+    Ok(())
+}
+
+#[test]
 fn seeks_within_the_current_track() -> Result<(), Box<dyn Error>> {
     let mut session = searched(vec![track("a")], &RecordingPlayer::default())?;
     session.play(0)?;

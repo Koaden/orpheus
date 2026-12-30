@@ -2,6 +2,7 @@
   --color-background: #121212;
   --color-surface: #1c1c1f;
   --color-surface-raised: #28282d;
+  --color-track: #3a3a41;
   --color-text: #f2f2f3;
   --color-text-muted: #a7a7ae;
   --color-accent: #8fa8ff;
@@ -26,6 +27,7 @@
   --font-2xl: 2rem;
 
   --touch-target: 48px;
+  --motion: 0.25s;
 
   color-scheme: dark;
 }

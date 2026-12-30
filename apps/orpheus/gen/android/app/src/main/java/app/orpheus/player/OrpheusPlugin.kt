@@ -109,7 +109,7 @@ class OrpheusPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun status(invoke: Invoke) {
         activity.runOnUiThread {
-            invoke.resolve(JSObject().put("status", music.status()))
+            invoke.resolve(JSObject().put("status", music.status()).put("paused", music.paused()))
         }
     }
 
