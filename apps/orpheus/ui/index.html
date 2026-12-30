@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/screens.css" />
+    <link rel="stylesheet" href="css/desktop.css" />
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
@@ -22,6 +23,7 @@
 
     <main>
       <p id="empty" class="empty" data-text="search.empty"></p>
+      <h2 id="results-heading" class="desktop-only" data-text="search.songs" hidden></h2>
       <ul id="results"></ul>
     </main>
 
@@ -34,7 +36,8 @@
     </section>
 
     <nav class="tab-bar" data-label="nav.label">
-      <button type="button" id="tab-search" class="tab" aria-current="page" data-icon="search">
+      <button type="button" id="toggle-sidebar" class="icon-button desktop-only"></button>
+      <button type="button" id="tab-search" class="tab" aria-current="page" data-icon="search" data-label="nav.search">
         <span data-text="nav.search"></span>
       </button>
     </nav>
@@ -65,7 +68,7 @@
           <h1 id="now-title"></h1>
           <p id="now-artist"></p>
         </div>
-        <div>
+        <div class="progress">
           <input type="range" id="seek" min="0" value="0" step="1" data-label="player.position" disabled />
           <div class="times">
             <span id="elapsed">0:00</span>
@@ -79,26 +82,30 @@
           <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
           <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat" data-label="player.repeatOne"></button>
         </div>
-        <div class="next-up">
-          <button type="button" id="open-queue" class="icon-button" data-icon="queue" data-label="queue.open"></button>
-          <button type="button" id="next-up" class="track" data-action="next">
-            <span class="track-names"><small data-text="queue.nextUp"></small><span id="next-title"></span></span>
-            <span data-icon="chevron-right"></span>
-          </button>
+        <div class="extras">
+          <div class="next-up">
+            <button type="button" id="open-queue" class="icon-button toggle" data-icon="queue" data-label="queue.open"></button>
+            <button type="button" id="next-up" class="track" data-action="next">
+              <span class="track-names"><small data-text="queue.nextUp"></small><span id="next-title"></span></span>
+              <span data-icon="chevron-right"></span>
+            </button>
+          </div>
+          <label id="volume-control" hidden>
+            <span class="mobile-only" data-text="player.volume"></span>
+            <span class="desktop-only" data-icon="volume"></span>
+            <input type="range" id="volume" min="0" max="100" step="1" data-label="player.volume" />
+          </label>
         </div>
-        <label id="volume-control" hidden>
-          <span data-text="player.volume"></span>
-          <input type="range" id="volume" min="0" max="100" step="1" />
-        </label>
       </div>
     </dialog>
 
     <dialog id="queue" class="screen" aria-labelledby="queue-heading">
       <div class="screen-header">
-        <button type="button" class="icon-button" data-close data-icon="chevron-down" data-label="queue.back"></button>
+        <button type="button" class="icon-button mobile-only" data-close data-icon="chevron-down" data-label="queue.back"></button>
         <h1 id="queue-heading" data-text="queue.title"></h1>
         <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
         <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat" data-label="player.repeatOne"></button>
+        <button type="button" class="icon-button desktop-only" data-close data-icon="x" data-label="queue.close"></button>
       </div>
       <p class="message" role="status" hidden></p>
       <div class="screen-body">

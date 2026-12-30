@@ -34,15 +34,18 @@ export function resultRow(track, index) {
   play.type = "button";
   play.addEventListener("click", () => start("play", { index }));
   const more = iconButton("more", text("track.menu", { title: track.title }), () =>
-    openMenu(track, () => add(index)),
+    openMenu(track, () => add(index), more),
   );
+  // Stands for the swipe where there is a mouse.
+  const queue = iconButton("list-plus", text("queue.add"), () => add(index));
+  queue.classList.add("row-add", "desktop-only");
   // Uncovered as the row slides away, to say what releasing does.
   const reveal = document.createElement("span");
   const body = document.createElement("div");
   reveal.className = "swipe-reveal";
   reveal.append(icon("list-plus"));
   body.className = "row-body";
-  body.append(play, more);
+  body.append(play, queue, more);
   row.className = "swipeable";
   row.append(reveal, body);
   onSwipeRight(body, () => add(index));

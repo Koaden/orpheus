@@ -1,13 +1,24 @@
-import { element } from "./dom.js";
+import { desktop, element } from "./dom.js";
 
 let addToQueue = () => {};
 
-/** The actions on one track, in a sheet at the bottom of the screen. */
-export function openMenu(track, add) {
+/** Under the button that opened it, or above when the window ends there. */
+function place(menu, anchor) {
+  const { top, bottom, right } = anchor.getBoundingClientRect();
+  const below = bottom + menu.offsetHeight <= innerHeight;
+  menu.style.top = `${below ? bottom : top - menu.offsetHeight}px`;
+  menu.style.left = `${right - menu.offsetWidth}px`;
+}
+
+/** The actions on one track: a sheet, or on a computer a popover by its button. */
+export function openMenu(track, add, anchor) {
   addToQueue = add;
   element("menu-title").textContent = track.title;
   element("menu-artist").textContent = track.artist;
-  element("track-menu").showModal();
+  const menu = element("track-menu");
+  menu.removeAttribute("style");
+  menu.showModal();
+  if (desktop.matches) place(menu, anchor);
 }
 
 export function listenToMenu() {

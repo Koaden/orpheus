@@ -21,6 +21,10 @@ const drawings = {
     '<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>',
   play:
     '<path d="M7 5.5C7 3.9 8.6 3.1 9.9 3.9L19.2 10.3C20.4 11.1 20.4 12.9 19.2 13.7L9.9 20.1C8.6 20.9 7 20.1 7 18.5Z" fill="currentColor" stroke="none"/>',
+  "panel-left-close":
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M16 15l-3-3 3-3"/>',
+  "panel-left-open":
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M14 9l3 3-3 3"/>',
   previous:
     '<path d="M20 6.4C20 5.2,18.7 4.5,17.7 5.1L9.2 10.7C8.2 11.3,8.2 12.7,9.2 13.3L17.7 18.9C18.7 19.5,20 18.8,20 17.6Z" fill="currentColor" stroke="none"/><rect x="4" y="5" width="2.8" height="14" rx="1.4" fill="currentColor" stroke="none"/>',
   queue:
@@ -33,6 +37,9 @@ const drawings = {
     '<circle cx="11" cy="11" r="8"/><path d="M21 21L16.7 16.7"/>',
   shuffle:
     '<path d="M18 14L22 18L18 22M18 2L22 6L18 10M2 18L3.4 18C4.7 18,5.9 17.4,6.7 16.3L12.8 7.7C13.5 6.6,14.8 6,16.1 6L22 6M2 6L4 6C5.5 6,6.9 6.9,7.6 8.2M22 18L16 18C14.7 18,13.5 17.3,12.7 16.2L12.2 15.4"/>',
+  volume:
+    '<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
 };
 
 export function icon(name) {

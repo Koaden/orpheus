@@ -58,7 +58,10 @@ function show({ now, queue, following, can_skip, shuffle, repeat_one, source, vo
   element("now-title").textContent = now ? now.title : text("player.nothing");
   element("now-artist").textContent = now?.artist ?? "";
   // The queue outlives a stop, and the mini player is the way back to it.
-  element("mini-player").hidden = !now && queue.length === 0;
+  const idle = !now && queue.length === 0;
+  element("mini-player").hidden = idle;
+  // The bar at the bottom of a computer.
+  element("player").hidden = idle;
   element("mini-title").textContent = now?.title ?? text("player.nothing");
   element("mini-artist").textContent = now?.artist ?? "";
   // A track starts playing: the last one may have been left paused.
@@ -172,6 +175,8 @@ function listenToButtons() {
 }
 
 export function openPlayer() {
+  // Shown from the first answer, with the mini player.
+  element("player").hidden = true;
   element("open-player").addEventListener("click", () => element("player").showModal());
   element("volume").addEventListener("input", sendVolume);
   listenToButtons();

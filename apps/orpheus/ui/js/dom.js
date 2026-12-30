@@ -1,3 +1,6 @@
+/** Where the pages take their computer layout, as in `desktop.css`. */
+export const desktop = matchMedia("(min-width: 800px) and (pointer: fine)");
+
 export const element = (id) => document.getElementById(id);
 
 export function duration(seconds) {
