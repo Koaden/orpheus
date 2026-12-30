@@ -210,7 +210,7 @@ impl VolumeMemory for SqliteLibrary {
             )
             .optional()
             .map_err(unkept)?;
-        Ok(percent.and_then(|value| value.parse().ok().map(Volume::new)))
+        Ok(percent.and_then(|value| readable("volume", value.parse()).map(Volume::new)))
     }
 
     fn remember_volume(&mut self, volume: Volume) -> Result<(), LibraryError> {
@@ -235,7 +235,8 @@ impl ResumeMemory for SqliteLibrary {
             )
             .optional()
             .map_err(unkept)?;
-        let resumed = kept.and_then(|value| serde_json::from_str::<Resumed>(&value).ok());
+        let resumed = kept
+            .and_then(|value| readable("resume point", serde_json::from_str::<Resumed>(&value)));
         Ok(resumed.map(|resumed| {
             ResumePoint::new(
                 resumed.track.into(),
@@ -258,6 +259,12 @@ impl ResumeMemory for SqliteLibrary {
             .map_err(unkept)?;
         Ok(())
     }
+}
+
+/// A stored value this app cannot read is as good as none.
+fn readable<T, E: std::fmt::Display>(what: &str, read: Result<T, E>) -> Option<T> {
+    read.map_err(|error| log::warn!("unreadable {what}: {error}"))
+        .ok()
 }
 
 fn payload(listen: &Listen) -> Result<String, HistoryError> {

@@ -5,7 +5,7 @@ use orpheus_domain::{
 use rusqlite::{Transaction, params};
 use serde_json::json;
 
-use super::{SqliteLibrary, StoredTrack, unkept};
+use super::{SqliteLibrary, StoredTrack, readable, unkept};
 
 /// The liked songs have no row of their own, being always there.
 const LIST: &str = "
@@ -71,12 +71,13 @@ impl PlaylistLibrary for SqliteLibrary {
             .map_err(unkept)?;
         rows.map(|row| {
             let (id, name, size, picture, shuffled) = row.map_err(unkept)?;
-            let picture = picture.and_then(|url| PlaylistPicture::new(url).ok());
+            let picture =
+                picture.and_then(|url| readable("playlist picture", PlaylistPicture::new(url)));
             let covers = covers
                 .query_map([&id], |row| row.get::<_, String>(0))
                 .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
                 .map_err(unkept)?;
-            let name = name.and_then(|name| PlaylistName::new(&name).ok());
+            let name = name.and_then(|name| readable("playlist name", PlaylistName::new(&name)));
             Ok(Playlist {
                 id: playlist_id(id)?,
                 name,

@@ -52,7 +52,9 @@ impl Shared {
 /// Makes the session available to the commands and keeps chaining its tracks.
 pub fn open<R: Runtime>(app: &AppHandle<R>, mut session: Session) {
     // Nothing to resume is no reason not to start.
-    let _ = session.restore_resume_point();
+    if let Err(error) = session.restore_resume_point() {
+        log::warn!("resume point not restored: {error}");
+    }
     app.manage(Shared(Mutex::new(session)));
     app.manage(ShownLyrics::default());
     let app = app.clone();
@@ -64,6 +66,13 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, mut session: Session) {
     });
 }
 
+/// Emitting fails only while the page is gone, and it asks for the state when back.
+pub fn emit<R: Runtime>(app: &AppHandle<R>, event: &str, payload: impl Serialize + Clone) {
+    if let Err(error) = app.emit(event, payload) {
+        log::debug!("{event} not told to the page: {error}");
+    }
+}
+
 fn tick<R: Runtime>(app: &AppHandle<R>) {
     drive(app, Session::advance_if_finished);
     log_listen(app);
@@ -73,7 +82,7 @@ fn tick<R: Runtime>(app: &AppHandle<R>) {
 fn keep_resume_point<R: Runtime>(app: &AppHandle<R>) {
     let kept = app.state::<Shared>().lock().keep_resume_point();
     if let Err(error) = kept {
-        let _ = app.emit("problem", Failure::of(error));
+        emit(app, "problem", Failure::of(error));
     }
 }
 
@@ -81,11 +90,11 @@ fn log_listen<R: Runtime>(app: &AppHandle<R>) {
     let logged = app.state::<Shared>().lock().log_listen();
     match logged {
         Ok(true) => {
-            let _ = app.emit("history", ());
+            emit(app, "history", ());
         }
         Ok(false) => {}
         Err(error) => {
-            let _ = app.emit("problem", Failure::of(error));
+            emit(app, "problem", Failure::of(error));
         }
     }
 }
@@ -100,12 +109,11 @@ pub fn drive<R: Runtime, T>(
     // Compared without what is read from the library, as this runs at every tick.
     let before = Stage::from(&*session);
     let done = action(&mut session);
-    // Emitting fails only while the page is gone, and it asks for the state when back.
     if Stage::from(&*session) != before {
-        let _ = app.emit("changed", View::from(&*session));
+        emit(app, "changed", View::from(&*session));
     }
     if let Err(error) = done {
-        let _ = app.emit("problem", Failure::of(error));
+        emit(app, "problem", Failure::of(error));
     }
 }
 
@@ -619,7 +627,7 @@ fn keep_in_background<R: Runtime>(app: &AppHandle<R>, track: Option<Track>) {
     let app = app.clone();
     thread::spawn(move || {
         if let Err(error) = keep(&app, downloads, &[track]) {
-            let _ = app.emit("problem", error);
+            emit(&app, "problem", error);
         }
     });
 }
@@ -640,5 +648,5 @@ fn show_moved<R: Runtime>(app: &AppHandle<R>, track: &Track) {
     let shared = app.state::<Shared>();
     let mut session = shared.lock();
     session.download_moved(track.id());
-    let _ = app.emit("changed", View::from(&*session));
+    emit(app, "changed", View::from(&*session));
 }

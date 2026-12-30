@@ -110,7 +110,7 @@ impl<R: StreamResolver + Send + Sync + 'static> StreamCache<R> {
                     if cache.shared.batch.load(Ordering::SeqCst) != batch {
                         break;
                     }
-                    let _ = cache.get(track);
+                    cache.try_get(track);
                 }
             })
         };
@@ -121,8 +121,15 @@ impl<R: StreamResolver + Send + Sync + 'static> StreamCache<R> {
         let cache = self.clone();
         let track = track.clone();
         thread::spawn(move || {
-            let _ = cache.get(&track);
+            cache.try_get(&track);
         });
+    }
+
+    /// Ahead of time, so the failure is reported when the track is asked for.
+    fn try_get(&self, track: &Track) {
+        if let Err(error) = self.get(track) {
+            log::debug!("{} not preloaded: {error}", track.title);
+        }
     }
 
     pub fn forget(&self, id: &TrackId) {

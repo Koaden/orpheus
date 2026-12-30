@@ -144,3 +144,9 @@ The log is there since M4, the exchange between devices is M7 of the [roadmap](.
 - `PlaybackService` (Media3) keeps the app in the foreground and shows the notification and lock screen controls. Play and pause act on the player; next and previous are sent back to Rust, which holds the queue.
 - Between two tracks the player keeps the previous one, paused, so that the notification stays.
 - Swiping the app away from the recent apps ends the music.
+
+## Errors
+
+An error is returned to whoever can act on it. One that stops there is logged, through the
+`log` facade in Application and Infrastructure: the Domain only returns. The app writes the
+log to a file and to the system output, and every failure told to the page is in it.

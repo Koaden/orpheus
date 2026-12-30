@@ -7,7 +7,13 @@ mod view;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // First, so that what the other plugins do at setup is already logged.
+    let logs = tauri_plugin_log::Builder::new()
+        .level(log::LevelFilter::Info)
+        .max_file_size(1_000_000)
+        .build();
     let run = tauri::Builder::default()
+        .plugin(logs)
         .plugin(platform::plugin())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![

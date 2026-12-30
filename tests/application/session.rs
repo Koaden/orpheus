@@ -303,7 +303,8 @@ struct Asked(Sender<String>);
 
 impl StreamResolver for Asked {
     fn resolve(&self, track: &Track, _need: StreamNeed) -> Result<StreamUrl, ResolveError> {
-        let _ = self.0.send(track.title.clone());
+        // The test may be over before a lane is done.
+        self.0.send(track.title.clone()).ok();
         Ok(StreamUrl(track.id().to_string()))
     }
 }

@@ -216,7 +216,9 @@ where
         self.play_track.forget_stream(track);
         if self.play_track.offline() {
             // A library that cannot be read leaves what was known.
-            let _ = self.set_online(false);
+            if let Err(error) = self.set_online(false) {
+                log::warn!("downloads not read: {error}");
+            }
         }
     }
 

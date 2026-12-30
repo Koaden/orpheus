@@ -24,7 +24,11 @@ impl<A: LyricsSource, B: LyricsSource> LyricsSource for FallbackLyrics<A, B> {
         }
         match self.second.candidates(track) {
             Ok(second) if !second.is_empty() => Ok(second),
-            _ => first,
+            Ok(_) => first,
+            Err(error) => {
+                log::info!("second lyrics source failed: {error}");
+                first
+            }
         }
     }
 }

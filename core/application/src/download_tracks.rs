@@ -58,7 +58,9 @@ where
                 break;
             }
             // Not found now, they are asked for again when read.
-            let _ = self.lyrics.read(track);
+            if let Err(error) = self.lyrics.read(track) {
+                log::info!("no lyrics yet for {}: {error}", track.title);
+            }
         }
         Ok(())
     }
