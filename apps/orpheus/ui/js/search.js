@@ -1,6 +1,5 @@
 import { element } from "./dom.js";
 import { onRender, run } from "./session.js";
-import { text } from "./texts.js";
 import { resultRow } from "./tracks.js";
 
 function show({ results, now }) {
@@ -14,13 +13,20 @@ function show({ results, now }) {
   element("empty").hidden = results.length > 0;
 }
 
+let pending = 0;
+
 export function openSearch() {
-  element("search").addEventListener("submit", (event) => {
+  element("search").addEventListener("submit", async (event) => {
     event.preventDefault();
     const query = element("query").value.trim();
     if (!query) return;
     element("query").blur();
-    run("search", { query }, text("search.waiting"));
+    const field = element("search");
+    pending += 1;
+    field.classList.add("searching");
+    await run("search", { query });
+    pending -= 1;
+    field.classList.toggle("searching", pending > 0);
   });
   onRender(show);
 }

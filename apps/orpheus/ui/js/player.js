@@ -25,6 +25,11 @@ function paintProgress() {
   element("mini-elapsed").style.setProperty("--played", played);
 }
 
+function paintVolume() {
+  const bar = element("volume");
+  bar.style.setProperty("--level", bar.value / bar.max);
+}
+
 function showPosition(seconds) {
   element("seek").value = seconds;
   element("elapsed").textContent = duration(seconds);
@@ -65,7 +70,10 @@ function show({ now, queue, following, can_skip, shuffle, repeat_one, source, vo
   element("mini-title").textContent = now?.title ?? text("player.nothing");
   element("mini-artist").textContent = now?.artist ?? "";
   // A track starts playing: the last one may have been left paused.
-  if (now?.id !== shownTrack) showPaused(false);
+  if (now?.id !== shownTrack) {
+    showPaused(false);
+    showPosition(0);
+  }
   shownTrack = now?.id;
   showToggles({ shuffle, repeat_one });
   element("next-up").hidden = !following;
@@ -73,7 +81,10 @@ function show({ now, queue, following, can_skip, shuffle, repeat_one, source, vo
   offer("pause", Boolean(now));
   offer("next", can_skip);
   element("volume-control").hidden = volume === null;
-  if (volume !== null && wantedVolume === null) element("volume").value = volume;
+  if (volume !== null && wantedVolume === null) {
+    element("volume").value = volume;
+    paintVolume();
+  }
   showLength(now);
 }
 
@@ -151,6 +162,8 @@ function listenToSeek() {
 const actions = {
   previous: () => start("previous"),
   pause: () => {
+    // The keyboard reaches the button while a track is still starting.
+    if (document.body.classList.contains("loading")) return;
     // Shown at once: what the player says follows.
     toggles += 1;
     showPaused(!paused);
@@ -178,6 +191,7 @@ export function openPlayer() {
   // Shown from the first answer, with the mini player.
   element("player").hidden = true;
   element("open-player").addEventListener("click", () => element("player").showModal());
+  element("volume").addEventListener("input", paintVolume);
   element("volume").addEventListener("input", sendVolume);
   listenToButtons();
   listenToSeek();
