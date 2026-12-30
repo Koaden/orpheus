@@ -53,7 +53,7 @@ The same word in every layer.
 `YtDlp` fills two ports with one process, so it keeps its own name.
 
 ## Use cases
-`Session` is what the app drives: it ties the use cases together where one needs what another holds. The app reaches through it for what concerns one use case only (`play_track`, `browsing`, `playlists`, `collection`, `on_device`). Its code is split by subject: playing (`session/playing.rs`), what is kept between launches (`session/listening.rs`), the rest in `session.rs`. A platform names what the session is built on by implementing `Ports`.
+`Session` is what the app drives: it ties the use cases together where one needs what another holds. The app reaches through it for what concerns one use case only (`play_track`, `browsing`, `playlists`, `collection`, `on_device`, all read only but the track being heard). Its code is split by subject: playing (`session/playing.rs`), what is kept between launches (`session/listening.rs`), the rest in `session.rs`. A platform names what the session is built on by implementing `Ports`.
 
 ```mermaid
 flowchart TD

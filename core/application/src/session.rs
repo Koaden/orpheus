@@ -27,10 +27,10 @@ mod ports;
 /// What a listener does in any interface: it ties the use cases together, where one
 /// needs what another holds.
 pub struct Session<P: Ports> {
-    pub browsing: Browsing<P::Catalog>,
-    pub playlists: EditPlaylists<P::Library>,
-    pub collection: EditCollection<P::Library>,
-    pub on_device: OnDevice<P::Library>,
+    browsing: Browsing<P::Catalog>,
+    playlists: EditPlaylists<P::Library>,
+    collection: EditCollection<P::Library>,
+    on_device: OnDevice<P::Library>,
     play_queue: PlayQueue<P::Catalog, P::Resolver, P::Player, P::Randomness>,
     log_listens: LogListens<P::Library>,
     resume_point: KeepResumePoint<P::Library>,
@@ -64,6 +64,23 @@ impl<P: Ports> Session<P> {
             shuffle: false,
             opened: Vec::new(),
         }
+    }
+
+    pub fn browsing(&self) -> &Browsing<P::Catalog> {
+        &self.browsing
+    }
+
+    /// Read only, as the two below: changes go through the session.
+    pub fn playlists(&self) -> &EditPlaylists<P::Library> {
+        &self.playlists
+    }
+
+    pub fn collection(&self) -> &EditCollection<P::Library> {
+        &self.collection
+    }
+
+    pub fn on_device(&self) -> &OnDevice<P::Library> {
+        &self.on_device
     }
 
     /// The track being heard.
@@ -103,13 +120,24 @@ impl<P: Ports> Session<P> {
         Ok(page)
     }
 
-    pub fn follow_artist(&mut self, id: &ArtistId) -> Result<(), SessionError> {
+    /// Its tracks, to download or remove them.
+    pub fn album_tracks(&mut self, id: &AlbumId) -> Result<Vec<Track>, CatalogError> {
+        Ok(self.open_album(id)?.tracks.clone())
+    }
+
+    pub fn set_following(&mut self, id: &ArtistId, following: bool) -> Result<(), SessionError> {
+        if !following {
+            return Ok(self.collection.unfollow(id)?);
+        }
         let page = self.open_artist(id).map_err(PlayQueueError::from)?;
         let artist = page.artist.clone();
         Ok(self.collection.follow(&artist)?)
     }
 
-    pub fn save_album(&mut self, id: &AlbumId) -> Result<(), SessionError> {
+    pub fn set_album_saved(&mut self, id: &AlbumId, saved: bool) -> Result<(), SessionError> {
+        if !saved {
+            return Ok(self.collection.remove(id)?);
+        }
         let page = self.open_album(id).map_err(PlayQueueError::from)?;
         let album = page.album.clone();
         Ok(self.collection.save(&album)?)
@@ -128,6 +156,22 @@ impl<P: Ports> Session<P> {
         self.opened = self.playlists.tracks(playlist)?;
         self.get_ready(&self.opened);
         Ok(&self.opened)
+    }
+
+    pub fn create_playlist(&mut self, name: &str) -> Result<PlaylistId, SessionError> {
+        Ok(self.playlists.create(name)?)
+    }
+
+    pub fn delete_playlist(&mut self, playlist: &PlaylistId) -> Result<(), SessionError> {
+        Ok(self.playlists.delete(playlist)?)
+    }
+
+    pub fn set_playlist_picture(
+        &mut self,
+        playlist: &PlaylistId,
+        picture: Option<&str>,
+    ) -> Result<(), SessionError> {
+        Ok(self.playlists.set_picture(playlist, picture)?)
     }
 
     pub fn rename_playlist(
@@ -165,12 +209,18 @@ impl<P: Ports> Session<P> {
         Ok(self.on_device.download_due(&listed, track)?)
     }
 
-    pub fn remove_from_playlist(
+    /// Returns the track to download, as [`Self::add_to_playlist`] does.
+    pub fn set_in_playlist(
         &mut self,
         playlist: &PlaylistId,
         track: &TrackId,
-    ) -> Result<(), SessionError> {
-        Ok(self.playlists.remove(playlist, track)?)
+        held: bool,
+    ) -> Result<Option<Track>, SessionError> {
+        if held {
+            return self.add_to_playlist(playlist, track);
+        }
+        self.playlists.remove(playlist, track)?;
+        Ok(None)
     }
 
     /// What the quick add button does.

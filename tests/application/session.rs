@@ -197,7 +197,7 @@ fn starts_again_at_the_volume_chosen_before() -> Result<(), SessionError> {
 fn plays_a_playlist_from_the_chosen_track() -> Result<(), SessionError> {
     let player = RecordingPlayer::default();
     let mut session = searched(both(), &player)?;
-    let id = session.playlists.create("Evening")?;
+    let id = session.create_playlist("Evening")?;
     session.add_to_playlist(&id, &track_id("a"))?;
     session.add_to_playlist(&id, &track_id("b"))?;
 
@@ -230,8 +230,8 @@ fn plays_the_downloads_from_the_picked_one() -> Result<(), Box<dyn std::error::E
 #[test]
 fn shuffles_only_the_playlist_that_asks_for_it() -> Result<(), SessionError> {
     let mut session = searched(both(), &RecordingPlayer::default())?;
-    let shuffled = session.playlists.create("Shuffled")?;
-    let ordered = session.playlists.create("Ordered")?;
+    let shuffled = session.create_playlist("Shuffled")?;
+    let ordered = session.create_playlist("Ordered")?;
     for id in [&shuffled, &ordered] {
         session.add_to_playlist(id, &track_id("a"))?;
     }
@@ -348,8 +348,8 @@ fn downloads_what_is_added_to_a_playlist_on_the_device() -> Result<(), Box<dyn s
     let player = RecordingPlayer::default();
     let mut session = open_session(catalog, UrlFromId, &player, library);
     session.search("query")?;
-    let kept = session.playlists.create("Kept")?;
-    let streamed = session.playlists.create("Streamed")?;
+    let kept = session.create_playlist("Kept")?;
+    let streamed = session.create_playlist("Streamed")?;
 
     assert_eq!(None, session.add_to_playlist(&kept, &track_id("a"))?);
     assert_eq!(
@@ -418,7 +418,7 @@ fn keeps_offline_the_track_it_cannot_play_in_sight() -> Result<(), Box<dyn std::
 #[test]
 fn lists_the_playlists_with_what_their_tracks_tell() -> Result<(), SessionError> {
     let mut session = searched(both(), &RecordingPlayer::default())?;
-    let evening = session.playlists.create("Evening")?;
+    let evening = session.create_playlist("Evening")?;
     session.add_to_playlist(&evening, &track_id("a"))?;
 
     let listed = session.listed_playlists(Some(&track_id("a")))?;
