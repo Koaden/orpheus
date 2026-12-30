@@ -24,6 +24,7 @@ mod error;
 mod listening;
 mod playing;
 mod ports;
+mod searching;
 
 /// What a listener does in any interface: it ties the use cases together, where one
 /// needs what another holds.
@@ -244,10 +245,12 @@ impl<P: Ports> Session<P> {
         }
         let liked = self.playlists.tracks(&PlaylistId::liked())?;
         let downloads = self.on_device.tracks()?;
+        let picked = self.picked_tracks()?;
         self.recent_tracks()?
             .iter()
             .chain(&liked)
             .chain(&downloads)
+            .chain(&picked)
             .find(is_it)
             .cloned()
             .ok_or(SessionError::UnknownTrack)

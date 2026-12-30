@@ -5,8 +5,8 @@ use std::rc::Rc;
 use orpheus_domain::{
     Album, AlbumId, Artist, ArtistId, CollectionLibrary, DownloadLibrary, HistoryError,
     LibraryError, Listen, ListeningHistory, PlayLog, Played, Playlist, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, Track, TrackId,
-    Volume, VolumeMemory,
+    PlaylistLibrary, PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SearchLog,
+    SearchPick, Track, TrackId, Volume, VolumeMemory,
 };
 use orpheus_tests::playlist_id;
 
@@ -26,6 +26,7 @@ pub struct MemoryLibrary {
     listens: Rc<RefCell<Vec<Listen>>>,
     held: Rc<RefCell<Option<Listen>>>,
     played: Rc<RefCell<Vec<Played>>>,
+    picked: Rc<RefCell<Vec<SearchPick>>>,
     artists: Rc<RefCell<Vec<Artist>>>,
     albums: Rc<RefCell<Vec<Album>>>,
 }
@@ -81,6 +82,19 @@ impl PlayLog for MemoryLibrary {
 
     fn played(&self) -> Result<Vec<Played>, LibraryError> {
         Ok(self.played.borrow().clone())
+    }
+}
+
+impl SearchLog for MemoryLibrary {
+    fn log_picked(&mut self, pick: &SearchPick) -> Result<(), LibraryError> {
+        let mut log = self.picked.borrow_mut();
+        log.retain(|kept| kept != pick);
+        log.insert(0, pick.clone());
+        Ok(())
+    }
+
+    fn picked(&self) -> Result<Vec<SearchPick>, LibraryError> {
+        Ok(self.picked.borrow().clone())
     }
 }
 

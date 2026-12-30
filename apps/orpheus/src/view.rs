@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 
 use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
-use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage, Lyrics, PlaylistArt, Repeat, Track};
+use orpheus_domain::{
+    Album, AlbumPage, Artist, ArtistPage, Lyrics, PlaylistArt, Repeat, SearchPick, Track,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::platform::{self, Session};
@@ -359,6 +361,25 @@ impl From<RecentCollection> for RecentView {
         match recent {
             RecentCollection::Playlist(listed) => Self::Playlist(listed.into()),
             RecentCollection::Album(album) => Self::Album((&album).into()),
+        }
+    }
+}
+
+/// What was picked from a search, under the name of what it is.
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PickView {
+    Track(TrackView),
+    Artist(ArtistView),
+    Album(AlbumView),
+}
+
+impl From<&SearchPick> for PickView {
+    fn from(pick: &SearchPick) -> Self {
+        match pick {
+            SearchPick::Track(track) => Self::Track(track.into()),
+            SearchPick::Artist(artist) => Self::Artist(artist.into()),
+            SearchPick::Album(album) => Self::Album(album.into()),
         }
     }
 }

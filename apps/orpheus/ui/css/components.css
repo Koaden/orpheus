@@ -134,9 +134,7 @@ dialog .toast {
 }
 
 .loading [data-action="pause"]::after,
-.busy::after,
-.searching::after,
-.pending::after {
+.busy::after {
   content: "";
   width: 20px;
   height: 20px;
@@ -153,14 +151,32 @@ dialog .toast {
   margin: auto;
 }
 
-.searching::after {
-  flex: none;
-  margin: 0 var(--space-3);
+/* Rows to come: a cover, a title and an artist on each. */
+.pending::after {
+  --bone: var(--color-surface-raised);
+  --row: 64px;
+
+  content: "";
+  display: block;
+  height: calc(var(--row) * 6);
+  background:
+    linear-gradient(transparent 8px, var(--bone) 8px 56px, transparent 56px) 0 0 / 48px var(--row),
+    linear-gradient(transparent 18px, var(--bone) 18px 30px, transparent 30px) 60px 0 / 40% var(--row),
+    linear-gradient(transparent 38px, var(--bone) 38px 48px, transparent 48px) 60px 0 / 24% var(--row);
+  background-repeat: repeat-y;
+  animation: pulse 1.2s ease-in-out infinite alternate;
 }
 
-.pending::after {
-  display: block;
-  margin: var(--space-5) auto;
+@keyframes pulse {
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending::after {
+    animation: none;
+  }
 }
 
 /* Nothing of the last page stays while the next one is read, only the way back. */
@@ -215,6 +231,7 @@ dialog .toast {
 
 .scroll-x {
   --fade-towards: to right;
+  --fade-length: var(--fade-length-row);
 }
 
 /* The rubber band of scrolling.js stands for the stretch of the system. */
@@ -635,13 +652,15 @@ label {
 #home-albums {
   display: flex;
   gap: var(--space-3);
+  /* A button centres what it holds: stretched, a card of one line would stand lower. */
+  align-items: flex-start;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .card {
   display: block;
-  width: 140px;
+  width: var(--card-size);
   padding: 0;
   background: none;
   text-align: left;

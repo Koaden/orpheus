@@ -37,15 +37,28 @@ function row(cover, title, detail, open) {
   return item;
 }
 
-export function artistEntry({ id, name, cover }) {
+function portrait(cover) {
   const picture = coverImage(cover);
   picture.classList.add("round");
-  return row(picture, name, text("artist.kind"), () => openArtist(id));
+  return picture;
 }
 
-export function albumEntry({ id, title, artist, kind, cover }) {
-  const detail = [kind, artist].filter(Boolean).join(" · ");
-  return row(coverImage(cover), title, detail, () => openAlbum(id));
+const byArtist = ({ kind, artist }) => [kind, artist].filter(Boolean).join(" · ");
+
+export function artistEntry({ id, name, cover }, open = () => openArtist(id)) {
+  return row(portrait(cover), name, text("artist.kind"), open);
+}
+
+export function albumEntry(album, open = () => openAlbum(album.id)) {
+  return row(coverImage(album.cover), album.title, byArtist(album), open);
+}
+
+export function artistCard({ name, cover }, open) {
+  return entry("card", portrait(cover), name, text("artist.kind"), open);
+}
+
+export function foundAlbumCard(album, open) {
+  return entry("card", coverImage(album.cover), album.title, byArtist(album), open);
 }
 
 export function albumShortcut({ id, title, cover }) {

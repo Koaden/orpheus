@@ -36,6 +36,12 @@ pub fn play_recent(shared: State<'_, Shared>, track: String) -> Result<View, Fai
     act(&shared, |session| session.play_recent(&track))
 }
 
+#[tauri::command(async)]
+pub fn play_picked(shared: State<'_, Shared>, track: String) -> Result<View, Failure> {
+    let track = track_id(&track)?;
+    act(&shared, |session| session.play_picked(&track))
+}
+
 /// The tracks listened to, most recent first.
 #[tauri::command(async)]
 pub fn history(shared: State<'_, Shared>) -> Result<Vec<TrackView>, Failure> {

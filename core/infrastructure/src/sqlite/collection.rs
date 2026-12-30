@@ -9,10 +9,30 @@ const ARTIST: &str = "artist";
 const ALBUM: &str = "album";
 
 #[derive(Serialize, Deserialize)]
-struct StoredArtist {
+pub(super) struct StoredArtist {
     id: String,
     name: String,
     cover: Option<String>,
+}
+
+impl From<&Artist> for StoredArtist {
+    fn from(artist: &Artist) -> Self {
+        Self {
+            id: artist.id.to_string(),
+            name: artist.name.clone(),
+            cover: artist.cover.clone(),
+        }
+    }
+}
+
+impl StoredArtist {
+    pub(super) fn into_artist(self) -> Option<Artist> {
+        Some(Artist {
+            id: ArtistId::new(self.id)?,
+            name: self.name,
+            cover: self.cover,
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -97,22 +117,12 @@ impl CollectionLibrary for SqliteLibrary {
         let artists = self.kept::<StoredArtist>(ARTIST)?;
         Ok(artists
             .into_iter()
-            .filter_map(|stored| {
-                Some(Artist {
-                    id: ArtistId::new(stored.id)?,
-                    name: stored.name,
-                    cover: stored.cover,
-                })
-            })
+            .filter_map(StoredArtist::into_artist)
             .collect())
     }
 
     fn follow_artist(&mut self, artist: &Artist) -> Result<(), LibraryError> {
-        let stored = StoredArtist {
-            id: artist.id.to_string(),
-            name: artist.name.clone(),
-            cover: artist.cover.clone(),
-        };
+        let stored = StoredArtist::from(artist);
         self.keep(ARTIST, &stored.id, &stored, "artist_followed")
     }
 

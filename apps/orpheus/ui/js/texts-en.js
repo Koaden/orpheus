@@ -76,6 +76,8 @@ export default {
   "search.songs": "Songs",
   "search.artists": "Artists",
   "search.albums": "Albums",
+  "search.releases": "Artists and albums",
+  "search.recent": "Recent searches",
   "search.placeholder": "Title, artist…",
   "search.label": "Search",
   "search.submit": "Search",

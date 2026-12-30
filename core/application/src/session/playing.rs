@@ -1,7 +1,8 @@
 //! What the session puts in the queue, and how it moves through it.
 
 use orpheus_domain::{
-    AlbumId, ArtistId, PlayLog, Played, PlaylistId, PlaylistName, Repeat, Track, TrackId,
+    AlbumId, ArtistId, PlayLog, Played, PlaylistId, PlaylistName, Repeat, SearchPick, Track,
+    TrackId,
 };
 
 use super::{Ports, Session, SessionError};
@@ -28,8 +29,10 @@ impl<P: Ports> Session<P> {
     /// Plays one result, which the radio follows.
     pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
         let track = self.result(index)?;
-        self.play_queue.play(vec![track], Some(0), self.shuffle)?;
+        self.play_queue
+            .play(vec![track.clone()], Some(0), self.shuffle)?;
         self.source = Some(self.searched());
+        self.log_picked(&SearchPick::Track(track));
         Ok(())
     }
 

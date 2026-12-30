@@ -20,6 +20,7 @@ mod lyrics;
 mod migrations;
 mod play_log;
 mod playlists;
+mod search_log;
 
 const HOLD: &str = "INSERT OR REPLACE INTO held VALUES (1, unixepoch(), ?1)";
 

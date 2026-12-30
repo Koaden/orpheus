@@ -282,37 +282,43 @@
     margin-bottom: var(--space-4);
   }
 
-  /* Artists and albums stand as cards under the songs. */
-  #results {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, 160px);
+  /* Asked for alone, artists or albums stand as cards, not in the recent searches. */
+  /* Not a grid: its columns would stop short of the edge, and the songs with them. */
+  #results:not(.recent) {
+    display: flex;
+    flex-wrap: wrap;
     column-gap: var(--space-4);
-    align-items: start;
+    align-items: flex-start;
   }
 
-  #results > li {
-    grid-column: 1 / -1;
+  #results:not(.recent) > li {
+    flex: 0 0 100%;
+    min-width: 0;
   }
 
-  #results > li.release {
+  #results:not(.recent) > li.release {
     order: 1;
-    grid-column: auto;
-    padding-top: var(--space-4);
+    flex-basis: var(--card-size);
+    padding-bottom: var(--space-4);
   }
 
-  #results .release > .track {
+  #results:not(.recent) .release > .track {
     flex-direction: column;
     align-items: stretch;
     width: 100%;
   }
 
-  #results .release .cover {
-    width: 160px;
-    height: 160px;
+  #results:not(.recent) .release .cover {
+    width: var(--card-size);
+    height: var(--card-size);
   }
 
-  #results .release .row-mark {
+  #results:not(.recent) .release .row-mark {
     display: none;
+  }
+
+  #releases .card {
+    width: var(--card-size);
   }
 
   .hero-actions .spacer {
@@ -339,6 +345,17 @@
   }
 
   .row-body:hover {
+    background: var(--color-surface-raised);
+  }
+
+  /* An artist or an album among the songs stands and lights up as they do. */
+  #results.recent .release > .track {
+    min-height: 56px;
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-md);
+  }
+
+  #results.recent .release > .track:hover {
     background: var(--color-surface-raised);
   }
 
@@ -404,6 +421,11 @@
 
   .toast {
     bottom: 104px;
+  }
+
+  /* In line with the covers of the rows. */
+  .pending::after {
+    margin-inline: var(--space-2);
   }
 
   .row-body .track {
@@ -703,16 +725,5 @@
     grid-area: 1 / 2 / 3 / 4;
     justify-self: end;
     z-index: 2;
-  }
-
-  #recent,
-  #home-albums {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-    gap: var(--space-4);
-  }
-
-  .card {
-    width: 100%;
   }
 }

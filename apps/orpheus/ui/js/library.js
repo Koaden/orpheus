@@ -75,8 +75,8 @@ function showLibrary() {
     ...listed.map((playlist) =>
       playlistEntry(playlist, "track", text("playlist.kind", { size: sizeOf(playlist.size) })),
     ),
-    ...artists.map(artistEntry),
-    ...albums.map(albumEntry),
+    ...artists.map((artist) => artistEntry(artist)),
+    ...albums.map((album) => albumEntry(album)),
   );
   element("downloads").hidden = filter !== "downloads";
   showDownloads();
