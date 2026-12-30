@@ -1,18 +1,48 @@
+import { iconButton } from "./buttons.js";
 import { desktop, element } from "./dom.js";
-import { onRender, refresh } from "./session.js";
+import { drawRows, gripButton, isDragging } from "./reorder.js";
+import { onRender, refresh, run } from "./session.js";
+import { text } from "./texts.js";
 import { queueRow } from "./tracks.js";
 
+/** The position in the queue of the first track still to come. */
+let ahead = 0;
+
+const coming = () => [element("added"), element("upcoming")];
+
+function comingRow(track) {
+  const row = queueRow(track);
+  const remove = iconButton("x", text("queue.remove", { title: track.title }), () =>
+    run("remove_from_queue", { position: ahead + rowsBefore(row) }),
+  );
+  remove.classList.add("row-remove");
+  const grip = gripButton(track.title, coming(), (from, to) =>
+    run("move_in_queue", { from: ahead + from, to: ahead + to }),
+  );
+  row.dataset.key = track.id;
+  row.append(remove, grip);
+  return row;
+}
+
+function rowsBefore(row) {
+  return coming()
+    .flatMap((list) => [...list.children])
+    .indexOf(row);
+}
+
 function show({ queue, position, added }) {
+  if (isDragging()) return;
+  ahead = position + 1;
   const current = queue[position];
-  const byHand = queue.slice(position + 1, position + 1 + added);
-  const coming = queue.slice(position + 1 + added);
+  const byHand = queue.slice(ahead, ahead + added);
+  const rest = queue.slice(ahead + added);
   element("queue-empty").hidden = queue.length > 0;
   element("now-playing").hidden = !current;
   element("playing").replaceChildren(...(current ? [queueRow(current, true)] : []));
   element("by-hand").hidden = byHand.length === 0;
-  element("added").replaceChildren(...byHand.map((track) => queueRow(track)));
-  element("coming").hidden = coming.length === 0;
-  element("upcoming").replaceChildren(...coming.map((track) => queueRow(track)));
+  drawRows(element("added"), byHand.map(comingRow));
+  element("coming").hidden = rest.length === 0;
+  drawRows(element("upcoming"), rest.map(comingRow));
 }
 
 /** A screen over the player, or on a computer a panel beside the page. */

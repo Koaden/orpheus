@@ -220,6 +220,7 @@ pub fn playlists(
                 size: playlist.size,
                 art,
                 pictured,
+                shuffle: playlist.shuffled,
                 holds,
                 downloaded,
             })
@@ -296,11 +297,57 @@ pub fn add_track(shared: State<'_, Shared>, track: String) -> Result<(), String>
 }
 
 #[tauri::command(async)]
-pub fn play_playlist(shared: State<'_, Shared>, id: String, index: usize) -> Result<(), String> {
+pub fn play_playlist(
+    shared: State<'_, Shared>,
+    id: String,
+    index: Option<usize>,
+) -> Result<(), String> {
     shared
         .lock()
         .play_playlist(&PlaylistId::new(id), index)
         .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn rename_playlist(shared: State<'_, Shared>, id: String, name: String) -> Result<(), String> {
+    shared
+        .lock()
+        .rename_playlist(&PlaylistId::new(id), &name)
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn set_playlist_shuffle(shared: State<'_, Shared>, id: String, on: bool) -> Result<(), String> {
+    shared
+        .lock()
+        .set_playlist_shuffle(&PlaylistId::new(id), on)
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn move_in_playlist(
+    shared: State<'_, Shared>,
+    id: String,
+    track: String,
+    to: usize,
+) -> Result<(), String> {
+    shared
+        .lock()
+        .move_in_playlist(&PlaylistId::new(id), &track, to)
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn remove_from_queue(shared: State<'_, Shared>, position: usize) -> Result<(), String> {
+    shared
+        .lock()
+        .remove_from_queue(position)
+        .map_err(to_message)
+}
+
+#[tauri::command(async)]
+pub fn move_in_queue(shared: State<'_, Shared>, from: usize, to: usize) -> Result<(), String> {
+    shared.lock().move_in_queue(from, to).map_err(to_message)
 }
 
 /// The downloaded tracks, most recent first.

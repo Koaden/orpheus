@@ -139,3 +139,24 @@ fn keeps_the_followed_artists_between_launches() -> Result<(), LibraryError> {
     assert_eq!(vec![artist("second"), artist("first")], kept);
     Ok(())
 }
+
+#[test]
+fn keeps_the_order_name_and_shuffle_of_a_playlist() -> Result<(), Box<dyn std::error::Error>> {
+    let path = database("reorder");
+    let open = || SqliteLibrary::open(&path);
+    let evening = open()?.create_playlist(&PlaylistName::new("Evening")?)?;
+    for id in ["a", "b", "c"] {
+        open()?.add_to_playlist(&evening, &track(id))?;
+    }
+
+    open()?.move_in_playlist(&evening, &track("c").id, 0)?;
+    open()?.rename_playlist(&evening, &PlaylistName::new("Night")?)?;
+    open()?.set_playlist_shuffle(&evening, true)?;
+
+    let kept = open()?.playlist_tracks(&evening)?;
+    assert_eq!(vec![track("c"), track("a"), track("b")], kept);
+    let listed = &open()?.playlists()?;
+    assert_eq!(Some(PlaylistName::new("Night")?), listed[1].name.clone());
+    assert_eq!((false, true), (listed[0].shuffled, listed[1].shuffled));
+    Ok(())
+}

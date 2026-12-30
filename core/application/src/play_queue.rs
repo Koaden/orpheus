@@ -37,14 +37,19 @@ where
     pub(crate) fn play<R, P>(
         &mut self,
         tracks: Vec<Track>,
-        start: usize,
+        start: Option<usize>,
+        shuffled: bool,
         track: &mut PlayTrack<R, P>,
     ) -> Result<(), PlayQueueError>
     where
         R: StreamResolver + Send + Sync + 'static,
         P: AudioPlayer,
     {
-        self.queue.load(tracks, start, &mut self.randomness)?;
+        self.queue.set_shuffle(shuffled, &mut self.randomness);
+        match start {
+            Some(start) => self.queue.load(tracks, start, &mut self.randomness)?,
+            None => self.queue.load_whole(tracks, &mut self.randomness)?,
+        }
         self.radio.cancel();
         track.forgive_failures();
         self.start_current(track)
@@ -143,6 +148,35 @@ where
         self.queue.set_repeat(repeat);
         self.radio.cancel();
         self.prepare_next(track);
+    }
+
+    pub(crate) fn remove<R, P>(
+        &mut self,
+        position: usize,
+        track: &PlayTrack<R, P>,
+    ) -> Result<(), PlayQueueError>
+    where
+        R: StreamResolver + Send + Sync + 'static,
+        P: AudioPlayer,
+    {
+        self.queue.remove(position)?;
+        self.prepare_next(track);
+        Ok(())
+    }
+
+    pub(crate) fn move_track<R, P>(
+        &mut self,
+        from: usize,
+        to: usize,
+        track: &PlayTrack<R, P>,
+    ) -> Result<(), PlayQueueError>
+    where
+        R: StreamResolver + Send + Sync + 'static,
+        P: AudioPlayer,
+    {
+        self.queue.move_track(from, to)?;
+        self.prepare_next(track);
+        Ok(())
     }
 
     fn move_on<R, P>(

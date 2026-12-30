@@ -68,3 +68,27 @@ fn leaves_the_liked_songs_their_heart() {
         ))
     ));
 }
+
+#[test]
+fn keeps_the_name_of_the_liked_songs() {
+    let refused = playlists().rename(&PlaylistId::liked(), "Mine");
+
+    assert!(matches!(
+        refused,
+        Err(EditPlaylistsError::Playlist(
+            PlaylistError::LikedSongsKeepTheirName
+        ))
+    ));
+}
+
+#[test]
+fn renames_a_playlist() -> Result<(), EditPlaylistsError> {
+    let mut playlists = playlists();
+    let evening = playlists.create("Evening")?;
+
+    playlists.rename(&evening, " Night ")?;
+
+    let name = playlists.all()?.pop().and_then(|listed| listed.name);
+    assert_eq!(Some("Night"), name.as_ref().map(|name| name.as_str()));
+    Ok(())
+}

@@ -112,4 +112,6 @@ pub struct Playlist {
     pub name: Option<PlaylistName>,
     pub size: usize,
     pub art: PlaylistArt,
+    /// Whether it plays shuffled, whatever the others do.
+    pub shuffled: bool,
 }

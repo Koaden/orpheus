@@ -72,7 +72,7 @@
             <button type="button" id="playlist-add" class="icon-button" data-icon="plus" data-label="playlist.add"></button>
             <button type="button" id="playlist-download" class="icon-button toggle" aria-pressed="false" data-icon="download" data-label="download.add"></button>
             <span class="spacer"></span>
-            <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
+            <button type="button" class="icon-button toggle" id="playlist-shuffle" aria-pressed="false" data-icon="shuffle" data-label="playlist.shuffle"></button>
             <button type="button" id="playlist-play" class="icon-button play-button" data-icon="play" data-label="playlist.play"></button>
           </div>
         </div>
@@ -186,6 +186,9 @@
 
     <dialog id="playlist-menu" class="sheet" data-label="playlist.more">
       <div class="sheet-body">
+        <button type="button" id="playlist-rename" class="menu-action" data-icon="pencil">
+          <span data-text="playlist.rename"></span>
+        </button>
         <button type="button" id="playlist-picture" class="menu-action" data-icon="plus">
           <span data-text="playlist.picture"></span>
         </button>
@@ -280,7 +283,7 @@
         </button>
         <form id="new-playlist-form" hidden>
           <input id="new-playlist-name" data-placeholder="playlist.name" data-label="playlist.name" autocomplete="off" />
-          <button type="submit" data-text="playlist.create"></button>
+          <button type="submit" id="new-playlist-submit"></button>
         </form>
         <ul id="picker-list"></ul>
       </div>

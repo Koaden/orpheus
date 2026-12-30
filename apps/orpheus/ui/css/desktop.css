@@ -307,13 +307,16 @@
     padding-right: var(--space-3);
   }
 
-  /* Its place is kept, so nothing moves when the row is pointed at. */
-  .row-add {
+  /* Their place is kept, so nothing moves when the row is pointed at. */
+  .row-add,
+  .row-remove,
+  .grip {
     opacity: 0;
   }
 
   .row-body:hover .row-add,
-  .row-add:focus-visible {
+  li:hover :is(.row-remove, .grip),
+  :is(.row-add, .row-remove, .grip):focus-visible {
     opacity: 1;
   }
 

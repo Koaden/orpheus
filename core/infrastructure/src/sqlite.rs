@@ -39,6 +39,7 @@ const SCHEMA: &str = "
     );
     CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS playlists (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS playlist_shuffles (playlist TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS playlist_pictures (
         playlist TEXT PRIMARY KEY,
         picture TEXT NOT NULL

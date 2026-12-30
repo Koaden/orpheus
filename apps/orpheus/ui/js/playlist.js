@@ -3,6 +3,7 @@ import { tintOf } from "./cover.js";
 import { element } from "./dom.js";
 import { listDownload } from "./downloads.js";
 import { showMenu } from "./menu.js";
+import { openRenaming } from "./picker.js";
 import { shrink } from "./picture.js";
 import {
   artOf,
@@ -16,6 +17,7 @@ import {
   playlists,
   sizeOf,
 } from "./playlists.js";
+import { drawRows, gripButton, isDragging } from "./reorder.js";
 import { onRender, say, start, view } from "./session.js";
 import { back, showPage } from "./tabs.js";
 import { text } from "./texts.js";
@@ -46,19 +48,32 @@ function showArt(playlist) {
   element("playlist-art").disabled = playlist.id === LIKED;
 }
 
+const current = () => playlists.find(({ id }) => id === opened);
+
+async function moveTrack(from, to) {
+  const [track] = tracks.splice(from, 1);
+  tracks.splice(to, 0, track);
+  showRows();
+  await change("move_in_playlist", { id: opened, track: track.id, to });
+}
+
 function showRows() {
+  if (isDragging()) return;
+  const list = element("playlist-tracks");
   const rows = tracks.map((track, index) => {
     const row = playlistRow(track, () => start("play_playlist", { id: opened, index }, track));
     row.classList.toggle("playing", track.id === view.now?.id);
+    row.dataset.key = track.id;
+    row.querySelector(".row-body").append(gripButton(track.title, [list], moveTrack));
     return row;
   });
-  element("playlist-tracks").replaceChildren(...rows);
+  drawRows(list, rows);
   showDownload(opened, tracks);
 }
 
 /** Reads the playlist again, and leaves the page of one that is gone. */
 async function load() {
-  const playlist = playlists.find(({ id }) => id === opened);
+  const playlist = current();
   if (!playlist) return;
   try {
     tracks = await invoke("playlist", { id: opened });
@@ -73,6 +88,7 @@ async function load() {
   element("playlist-play").hidden = tracks.length === 0;
   element("playlist-empty").hidden = tracks.length > 0;
   element("playlist-more").hidden = opened === LIKED;
+  element("playlist-shuffle").setAttribute("aria-pressed", String(playlist.shuffle));
   showArt(playlist);
   showRows();
 }
@@ -89,7 +105,7 @@ export function openPlaylist(id) {
 function openActions() {
   element("delete-label").textContent = text("playlist.delete");
   delete element("playlist-delete").dataset.sure;
-  element("playlist-unpicture").hidden = !playlists.find(({ id }) => id === opened)?.pictured;
+  element("playlist-unpicture").hidden = !current()?.pictured;
   showMenu(element("playlist-menu"), element("playlist-more"));
 }
 
@@ -143,8 +159,15 @@ export function openPlaylistPage() {
     remove: "remove_playlist_download",
   });
   element("playlist-play").addEventListener("click", () =>
-    start("play_playlist", { id: opened, index: 0 }),
+    start("play_playlist", { id: opened }),
   );
+  element("playlist-shuffle").addEventListener("click", () =>
+    change("set_playlist_shuffle", { id: opened, on: !current().shuffle }),
+  );
+  element("playlist-rename").addEventListener("click", () => {
+    menu.close();
+    openRenaming(current());
+  });
   element("playlist-more").addEventListener("click", openActions);
   element("playlist-art").addEventListener("click", choosePicture);
   element("playlist-picture").addEventListener("click", choosePicture);

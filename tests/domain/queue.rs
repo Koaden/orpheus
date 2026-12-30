@@ -1,4 +1,4 @@
-use orpheus_domain::{Queue, QueueError, Repeat, Track};
+use orpheus_domain::{Queue, QueueError, Randomness, Repeat, Track};
 use orpheus_tests::{AlwaysFirst, track};
 
 fn playlist(start: usize) -> Queue {
@@ -199,4 +199,77 @@ fn asks_for_no_radio_while_an_added_track_waits() {
     assert!(!queue.needs_radio());
     assert_eq!(Some("x"), title(queue.skip()));
     assert!(queue.needs_radio());
+}
+
+#[test]
+fn takes_out_a_track_still_to_come() {
+    let mut queue = playlist(0);
+    queue.add(track("d"));
+
+    assert_eq!(Ok(()), queue.remove(2));
+
+    assert_eq!(vec!["a", "d", "c"], titles(&queue));
+    assert_eq!(Ok(()), queue.remove(1));
+    assert_eq!(vec!["a", "c"], titles(&queue));
+}
+
+#[test]
+fn leaves_alone_the_current_track_and_those_played() {
+    let mut queue = playlist(1);
+
+    assert_eq!(Err(QueueError::UnknownPosition), queue.remove(1));
+    assert_eq!(Err(QueueError::UnknownPosition), queue.move_track(2, 0));
+    assert_eq!(Err(QueueError::UnknownPosition), queue.remove(3));
+}
+
+#[test]
+fn keeps_a_moved_track_in_place_once_shuffle_is_toggled() {
+    let mut queue = playlist(0);
+
+    assert_eq!(Ok(()), queue.move_track(2, 1));
+    queue.set_shuffle(true, &mut AlwaysFirst);
+    queue.set_shuffle(false, &mut AlwaysFirst);
+
+    assert_eq!(vec!["a", "c", "b"], titles(&queue));
+}
+
+#[test]
+fn counts_a_track_dropped_among_those_added_as_added() {
+    let mut queue = playlist(0);
+    queue.add(track("d"));
+
+    assert_eq!(Ok(()), queue.move_track(3, 1));
+
+    assert_eq!(vec!["a", "c", "d", "b"], titles(&queue));
+    assert_eq!(2, queue.added_count());
+}
+
+#[test]
+fn no_longer_counts_a_track_moved_past_those_added() {
+    let mut queue = playlist(0);
+    queue.add(track("d"));
+
+    assert_eq!(Ok(()), queue.move_track(1, 3));
+
+    assert_eq!(vec!["a", "b", "c", "d"], titles(&queue));
+    assert_eq!(0, queue.added_count());
+}
+
+#[test]
+fn starts_a_whole_shuffled_list_anywhere() {
+    let mut queue = Queue::default();
+    queue.set_shuffle(true, &mut AlwaysLast);
+
+    let loaded = queue.load_whole(vec![track("a"), track("b")], &mut AlwaysLast);
+
+    assert_eq!(Ok(()), loaded);
+    assert_eq!(Some("b"), title(queue.current()));
+}
+
+struct AlwaysLast;
+
+impl Randomness for AlwaysLast {
+    fn below(&mut self, bound: usize) -> usize {
+        bound - 1
+    }
 }
