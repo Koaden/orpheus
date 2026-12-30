@@ -16,6 +16,7 @@
   height: 100dvh;
   max-height: 100dvh;
   border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--color-background);
   color: var(--color-text);
   flex-direction: column;
@@ -69,6 +70,27 @@
 .screen-header h1 {
   flex: 1;
   font-size: var(--font-lg);
+}
+
+/* Centred on the screen: the margin stands for the button on the other side. */
+.source {
+  flex: 1;
+  min-width: 0;
+  margin-right: calc(var(--touch-target) + var(--space-2));
+  text-align: center;
+}
+
+.source p {
+  color: var(--color-text-muted);
+  font-size: var(--font-xs);
+}
+
+.source strong {
+  display: block;
+  overflow: hidden;
+  font-size: var(--font-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .screen-body {
@@ -138,14 +160,6 @@
   height: 24px;
 }
 
-.settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 #volume {
   margin-left: var(--space-2);
   vertical-align: middle;
@@ -162,6 +176,7 @@
   color: var(--color-text);
 }
 
+.screen::backdrop,
 .sheet::backdrop {
   background: rgb(0 0 0 / 60%);
 }

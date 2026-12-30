@@ -6,7 +6,6 @@ use std::thread;
 use std::time::Duration;
 
 use orpheus_application::PlayQueueError;
-use orpheus_domain::EndOfQueue;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
 use serde::Serialize;
@@ -145,11 +144,6 @@ pub fn set_volume(shared: State<'_, Shared>, percent: u8) -> Result<(), String> 
 }
 
 #[tauri::command(async)]
-pub fn stop(shared: State<'_, Shared>) {
-    shared.lock().play_track.stop();
-}
-
-#[tauri::command(async)]
 pub fn set_shuffle(shared: State<'_, Shared>, on: bool) -> View {
     let mut session = shared.lock();
     session.set_shuffle(on);
@@ -159,16 +153,4 @@ pub fn set_shuffle(shared: State<'_, Shared>, on: bool) -> View {
 #[tauri::command(async)]
 pub fn set_repeat_one(shared: State<'_, Shared>, on: bool) {
     shared.lock().set_repeat_one(on);
-}
-
-#[tauri::command(async)]
-pub fn set_end_of_queue(shared: State<'_, Shared>, end: String) -> Result<(), String> {
-    let end_of_queue = match end.as_str() {
-        "radio" => EndOfQueue::Radio,
-        "stop" => EndOfQueue::Stop,
-        "repeat" => EndOfQueue::Repeat,
-        _ => return Err(format!("unknown end of queue: {end}")),
-    };
-    shared.lock().set_end_of_queue(end_of_queue);
-    Ok(())
 }

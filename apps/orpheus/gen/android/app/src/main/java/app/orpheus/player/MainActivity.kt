@@ -55,7 +55,12 @@ class MainActivity : TauriActivity() {
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val edges = insets.getInsets(covered)
       view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+      tellKeyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
       WindowInsetsCompat.CONSUMED
     }
+  }
+
+  private fun tellKeyboard(open: Boolean) {
+    page?.evaluateJavascript("document.body?.classList.toggle('keyboard', $open)", null)
   }
 }

@@ -1,6 +1,5 @@
 button,
-input,
-select {
+input {
   min-height: var(--touch-target);
   border: 0;
   border-radius: var(--radius-md);
@@ -16,8 +15,7 @@ button {
 }
 
 button:focus-visible,
-input:focus-visible,
-select:focus-visible {
+input:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -32,11 +30,6 @@ input[type="range"] {
   padding: 0;
   background: none;
   accent-color: var(--color-accent);
-}
-
-select {
-  margin-left: var(--space-1);
-  padding: 0 var(--space-2);
 }
 
 .icon-button {
@@ -182,10 +175,14 @@ li {
   gap: var(--space-1);
   background: var(--color-background);
   touch-action: pan-y;
-  transition: transform 0.15s ease-out;
+  transition:
+    transform 0.15s ease-out,
+    box-shadow 0s 0.15s;
 }
 
+/* The row keeps some of its background between its title and the action uncovered. */
 .row-body.swiping {
+  box-shadow: calc(-1 * var(--space-3)) 0 0 var(--color-background);
   transition: none;
 }
 
@@ -238,6 +235,11 @@ label {
   background: var(--color-surface);
 }
 
+/* The keyboard takes the bottom of the screen: nothing to navigate from while typing. */
+.keyboard .tab-bar {
+  display: none;
+}
+
 .tab {
   display: flex;
   flex: 1;
@@ -270,6 +272,16 @@ label {
 
 .search-field input {
   background: none;
+}
+
+/* The whole field is what is being typed in, not the input alone. */
+.search-field:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.search-field input:focus-visible {
+  outline: none;
 }
 
 /* The bar is thin, the input around it stays tall enough for a finger. */

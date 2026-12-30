@@ -20,20 +20,16 @@ const texts = {
   "queue.over": "End of the queue",
   "player.loading": "Loading…",
   "player.close": "Close the player",
+  "player.fromSearch": "Playing from search",
   "player.nothing": "Nothing playing",
   "player.position": "Position in the track",
   "player.previous": "Previous track",
   "player.play": "Play",
   "player.pause": "Pause",
   "player.next": "Next track",
-  "player.stop": "Stop",
   "player.shuffle": "Shuffle",
   "player.repeatOne": "Repeat the track",
   "player.volume": "Volume",
-  "player.end": "At the end",
-  "end.radio": "Radio",
-  "end.stop": "Stop",
-  "end.repeat": "Repeat",
 };
 
 export function text(key, values = {}) {

@@ -1,7 +1,7 @@
 use std::thread;
 use std::time::Duration;
 
-use orpheus_application::SessionError;
+use orpheus_application::{PlayQueueError, SessionError};
 use orpheus_domain::{EndOfQueue, Track};
 use orpheus_tests::track;
 
@@ -36,6 +36,21 @@ fn plays_the_results_as_a_playlist_from_the_picked_one() -> Result<(), SessionEr
 
     assert_eq!(vec![&track("a"), &track("b")], queued(&session));
     assert_eq!(vec!["youtube:b"], *player.played.borrow());
+    Ok(())
+}
+
+#[test]
+fn remembers_the_search_the_queue_was_started_from() -> Result<(), SessionError> {
+    let mut session = searched(both(), &RecordingPlayer::default())?;
+    assert_eq!(None, session.source());
+
+    session.play(0)?;
+    session
+        .search("another query")
+        .map_err(PlayQueueError::from)?;
+    session.add(1)?;
+
+    assert_eq!(Some("query"), session.source());
     Ok(())
 }
 

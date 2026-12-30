@@ -54,6 +54,10 @@
     <dialog id="player" class="screen" aria-labelledby="now-title">
       <div class="screen-header">
         <button type="button" class="icon-button" data-close data-icon="chevron-down" data-label="player.close"></button>
+        <div id="source" class="source">
+          <p data-text="player.fromSearch"></p>
+          <strong id="source-query"></strong>
+        </div>
       </div>
       <p class="message" role="status" hidden></p>
       <div class="screen-body player-body">
@@ -82,21 +86,10 @@
             <span data-icon="chevron-right"></span>
           </button>
         </div>
-        <div class="settings">
-          <button type="button" class="icon-button" data-action="stop" data-icon="stop" data-label="player.stop"></button>
-          <label id="volume-control" hidden>
-            <span data-text="player.volume"></span>
-            <input type="range" id="volume" min="0" max="100" step="1" />
-          </label>
-          <label>
-            <span data-text="player.end"></span>
-            <select id="end">
-              <option value="radio" data-text="end.radio"></option>
-              <option value="stop" data-text="end.stop"></option>
-              <option value="repeat" data-text="end.repeat"></option>
-            </select>
-          </label>
-        </div>
+        <label id="volume-control" hidden>
+          <span data-text="player.volume"></span>
+          <input type="range" id="volume" min="0" max="100" step="1" />
+        </label>
       </div>
     </dialog>
 

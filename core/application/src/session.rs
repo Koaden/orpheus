@@ -18,6 +18,10 @@ pub struct Session<C, R, P, N> {
     search_tracks: SearchTracks<C>,
     /// The last search, which results are picked from by position.
     results: Vec<Track>,
+    /// What the results answer.
+    query: String,
+    /// The query of the results the queue was started from.
+    source: Option<String>,
 }
 
 impl<C, R, P, N> Session<C, R, P, N>
@@ -33,11 +37,18 @@ where
             play_queue: PlayQueue::new(catalog.clone(), randomness),
             search_tracks: SearchTracks::new(catalog),
             results: Vec::new(),
+            query: String::new(),
+            source: None,
         }
     }
 
     pub fn results(&self) -> &[Track] {
         &self.results
+    }
+
+    /// The search the queue was started from, which later searches leave as it is.
+    pub fn source(&self) -> Option<&str> {
+        self.source.as_deref()
     }
 
     pub fn queue(&self) -> &Queue {
@@ -46,6 +57,7 @@ where
 
     pub fn search(&mut self, query: &str) -> Result<(), CatalogError> {
         self.results = self.search_tracks.run(query)?;
+        query.clone_into(&mut self.query);
         self.play_track.preload(&self.results);
         Ok(())
     }
@@ -54,6 +66,7 @@ where
     pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
         let track = self.result(index)?;
         self.play_queue.play(vec![track], 0, &mut self.play_track)?;
+        self.source = Some(self.query.clone());
         Ok(())
     }
 
@@ -64,13 +77,18 @@ where
         }
         let results = self.results.clone();
         self.play_queue.play(results, index, &mut self.play_track)?;
+        self.source = Some(self.query.clone());
         Ok(())
     }
 
     /// Returns whether the track started, which happens when nothing was queued.
     pub fn add(&mut self, index: usize) -> Result<bool, SessionError> {
         let track = self.result(index)?;
-        Ok(self.play_queue.add(track, &mut self.play_track)?)
+        let started = self.play_queue.add(track, &mut self.play_track)?;
+        if started {
+            self.source = Some(self.query.clone());
+        }
+        Ok(started)
     }
 
     /// Returns whether another track started.

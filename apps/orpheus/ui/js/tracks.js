@@ -40,7 +40,7 @@ export function resultRow(track, index) {
   const reveal = document.createElement("span");
   const body = document.createElement("div");
   reveal.className = "swipe-reveal";
-  reveal.append(icon("plus"));
+  reveal.append(icon("list-plus"));
   body.className = "row-body";
   body.append(play, more);
   row.className = "swipeable";
