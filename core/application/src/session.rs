@@ -1,5 +1,5 @@
 use orpheus_domain::{
-    AudioPlayer, CatalogError, EndOfQueue, Queue, Randomness, StreamResolver, Track, TrackCatalog,
+    AudioPlayer, CatalogError, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog,
 };
 
 use crate::play_queue::{PlayQueue, PlayQueueError};
@@ -62,7 +62,7 @@ where
         Ok(())
     }
 
-    /// Plays one result, followed by what the end of queue setting says.
+    /// Plays one result, which the radio follows.
     pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
         let track = self.result(index)?;
         self.play_queue.play(vec![track], 0, &mut self.play_track)?;
@@ -109,13 +109,8 @@ where
         self.play_queue.set_shuffle(shuffled, &self.play_track);
     }
 
-    pub fn set_repeat_one(&mut self, repeat_one: bool) {
-        self.play_queue.set_repeat_one(repeat_one, &self.play_track);
-    }
-
-    pub fn set_end_of_queue(&mut self, end_of_queue: EndOfQueue) {
-        self.play_queue
-            .set_end_of_queue(end_of_queue, &self.play_track);
+    pub fn set_repeat(&mut self, repeat: Repeat) {
+        self.play_queue.set_repeat(repeat, &self.play_track);
     }
 
     fn result(&self, index: usize) -> Result<Track, SessionError> {

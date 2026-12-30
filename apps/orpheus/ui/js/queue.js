@@ -2,12 +2,15 @@ import { desktop, element } from "./dom.js";
 import { onRender, refresh } from "./session.js";
 import { queueRow } from "./tracks.js";
 
-function show({ queue, position }) {
+function show({ queue, position, added }) {
   const current = queue[position];
-  const coming = queue.slice(position + 1);
+  const byHand = queue.slice(position + 1, position + 1 + added);
+  const coming = queue.slice(position + 1 + added);
   element("queue-empty").hidden = queue.length > 0;
   element("now-playing").hidden = !current;
   element("playing").replaceChildren(...(current ? [queueRow(current, true)] : []));
+  element("by-hand").hidden = byHand.length === 0;
+  element("added").replaceChildren(...byHand.map((track) => queueRow(track)));
   element("coming").hidden = coming.length === 0;
   element("upcoming").replaceChildren(...coming.map((track) => queueRow(track)));
 }

@@ -1,5 +1,5 @@
 use orpheus_domain::{
-    AudioPlayer, CatalogError, EndOfQueue, Queue, Randomness, StreamResolver, Track, TrackCatalog,
+    AudioPlayer, CatalogError, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog,
 };
 
 use crate::play_track::{PlayTrack, Progress};
@@ -135,24 +135,12 @@ where
         self.prepare_next(track);
     }
 
-    pub(crate) fn set_repeat_one<R, P>(&mut self, repeat_one: bool, track: &PlayTrack<R, P>)
+    pub(crate) fn set_repeat<R, P>(&mut self, repeat: Repeat, track: &PlayTrack<R, P>)
     where
         R: StreamResolver + Send + Sync + 'static,
         P: AudioPlayer,
     {
-        self.queue.set_repeat_one(repeat_one);
-        self.prepare_next(track);
-    }
-
-    pub(crate) fn set_end_of_queue<R, P>(
-        &mut self,
-        end_of_queue: EndOfQueue,
-        track: &PlayTrack<R, P>,
-    ) where
-        R: StreamResolver + Send + Sync + 'static,
-        P: AudioPlayer,
-    {
-        self.queue.set_end_of_queue(end_of_queue);
+        self.queue.set_repeat(repeat);
         self.radio.cancel();
         self.prepare_next(track);
     }

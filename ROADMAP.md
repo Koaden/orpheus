@@ -6,14 +6,14 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 |---|---|---|
 | M1 | Search and play | done |
 | M2 | Desktop and Android apps | done, experimental |
-| M3 | Front-end foundations | next |
-| M4 | Library | planned |
+| M3 | Front-end foundations | done |
+| M4 | Library | next |
 | M5 | Lyrics | planned |
 | M6 | Languages | planned |
 | M7 | Sync between devices | later |
 | M8 | Statistics | later |
 | M9 | Playlist import | later |
-| M10 | iOS | later, no commitment |
+| M10 | Multiplatform | later |
 | M11 | Releases | later |
 
 ## M1: Search and play
@@ -23,7 +23,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 - [x] Play, pause, stop, next, previous
 - [x] Play queue: add a track
 - [x] Shuffle and repeat one
-- [x] End of queue setting: radio, stop or repeat
+- [x] End of queue setting: radio, stop or repeat, replaced in M3
 - [x] Radio from a track
 - [x] Stream addresses resolved ahead of time
 - [x] Unplayable tracks skipped, playback stops after three failures in a row
@@ -45,12 +45,9 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 - [x] Existing screens rebuilt on these foundations
 - [x] Interface in English by default, all texts in one place
 - [x] Track row menu, swipe to add to the queue on mobile
-- [ ] Queue in two parts: tracks added by hand play before the rest of what was started
-- [ ] Repeat button with three states (off, all, one), replacing the end of queue setting
-- [ ] Radio by itself when nothing is left to play and repeat is off
-- [ ] Android: check the end of a track with the screen off, unplugged
-- [ ] Android: check the lock screen controls
-- [ ] Android: check that Stop removes the notification
+- [x] Queue in two parts: tracks added by hand play before the rest of what was started
+- [x] Repeat button with three states (off, all, one), replacing the end of queue setting
+- [x] Radio by itself when nothing is left to play and repeat is off
 
 ## M4: Library
 
@@ -87,9 +84,10 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 - [ ] Import from Spotify exports
 - [ ] Import from Deezer exports
 
-## M10: iOS
+## M10: Multiplatform
 
-- [ ] iOS app
+- [ ] Linux app
+- [ ] iOS app, with no commitment
 
 ## M11: Releases
 

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use orpheus_application::{PlayQueueError, Session, SessionError};
-use orpheus_domain::{CatalogError, EndOfQueue, Track, TrackCatalog};
+use orpheus_domain::{CatalogError, Repeat, Track, TrackCatalog};
 use orpheus_tests::{AlwaysFirst, track};
 
 use crate::fakes::{RecordingPlayer, UrlFromId, searched, with_radio};
@@ -38,7 +38,6 @@ fn does_not_stop_the_player_between_two_tracks() -> Result<(), SessionError> {
 fn stops_the_player_once_the_queue_is_over() -> Result<(), SessionError> {
     let player = RecordingPlayer::default();
     let mut session = searched(vec![track("a")], &player)?;
-    session.set_end_of_queue(EndOfQueue::Stop);
     session.play(0)?;
 
     *player.finished.borrow_mut() = true;
@@ -130,7 +129,7 @@ fn drops_the_pending_radio_when_it_is_no_longer_wanted() -> Result<(), SessionEr
     let mut session = with_radio(vec![track("a")], vec![track("radio")], &player)?;
     session.play(0)?;
 
-    session.set_end_of_queue(EndOfQueue::Stop);
+    session.set_repeat(Repeat::One);
 
     assert!(!session.play_next()?);
     assert_eq!(1, session.queue().tracks().count());

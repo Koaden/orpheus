@@ -1,4 +1,4 @@
-use orpheus_domain::{EndOfQueue, Queue, QueueError, Track};
+use orpheus_domain::{Queue, QueueError, Repeat, Track};
 use orpheus_tests::{AlwaysFirst, track};
 
 fn playlist(start: usize) -> Queue {
@@ -42,26 +42,18 @@ fn asks_for_a_radio_on_the_last_track_by_default() {
 }
 
 #[test]
-fn ends_after_the_last_track_when_set_to_stop() {
+fn starts_over_without_a_radio_when_repeating_all() {
     let mut queue = playlist(2);
-    queue.set_end_of_queue(EndOfQueue::Stop);
+    queue.set_repeat(Repeat::All);
 
-    assert_eq!(None, title(queue.finish_current()));
     assert!(!queue.needs_radio());
-}
-
-#[test]
-fn starts_over_when_set_to_repeat() {
-    let mut queue = playlist(2);
-    queue.set_end_of_queue(EndOfQueue::Repeat);
-
     assert_eq!(Some("a"), title(queue.finish_current()));
 }
 
 #[test]
 fn replays_a_repeated_track_until_the_user_skips_it() {
     let mut queue = playlist(0);
-    queue.set_repeat_one(true);
+    queue.set_repeat(Repeat::One);
 
     assert_eq!(Some("a"), title(queue.finish_current()));
     assert_eq!(Some("b"), title(queue.skip()));
@@ -118,7 +110,7 @@ fn announces_the_track_that_follows() {
     let mut queue = playlist(0);
     assert_eq!(Some("b"), title(queue.upcoming()));
 
-    queue.set_repeat_one(true);
+    queue.set_repeat(Repeat::One);
 
     assert_eq!(Some("a"), title(queue.upcoming()));
 }
@@ -127,7 +119,7 @@ fn announces_the_track_that_follows() {
 fn needs_no_radio_while_a_track_is_repeated() {
     let mut queue = playlist(2);
 
-    queue.set_repeat_one(true);
+    queue.set_repeat(Repeat::One);
 
     assert!(!queue.needs_radio());
 }
@@ -138,11 +130,73 @@ fn skipping_leads_past_the_last_track_only_when_something_follows() {
     assert_eq!(None, title(queue.following()));
     assert!(queue.can_skip(), "the radio is still to come");
 
-    queue.set_end_of_queue(EndOfQueue::Stop);
+    queue.set_repeat(Repeat::One);
     assert!(!queue.can_skip());
 
-    queue.set_end_of_queue(EndOfQueue::Repeat);
-    queue.set_repeat_one(true);
+    queue.set_repeat(Repeat::All);
     assert_eq!(Some("a"), title(queue.following()));
     assert!(queue.can_skip());
+}
+
+#[test]
+fn plays_the_tracks_added_by_hand_before_the_rest_in_the_order_added() {
+    let mut queue = playlist(0);
+
+    queue.add(track("x"));
+    queue.add(track("y"));
+
+    assert_eq!(vec!["a", "x", "y", "b", "c"], titles(&queue));
+    assert_eq!(Some("x"), title(queue.upcoming()));
+    assert_eq!(Some("x"), title(queue.finish_current()));
+    assert_eq!(Some("y"), title(queue.finish_current()));
+    assert_eq!(Some("b"), title(queue.finish_current()));
+    assert_eq!(0, queue.added_count());
+}
+
+#[test]
+fn keeps_the_tracks_added_by_hand_when_something_else_is_started() {
+    let mut queue = playlist(0);
+    queue.add(track("x"));
+
+    assert_eq!(
+        Ok(()),
+        queue.load(vec![track("d"), track("e")], 0, &mut AlwaysFirst)
+    );
+
+    assert_eq!(vec!["d", "x", "e"], titles(&queue));
+}
+
+#[test]
+fn leaves_the_tracks_added_by_hand_out_of_the_shuffle() {
+    let mut queue = playlist(0);
+    queue.add(track("x"));
+    queue.add(track("y"));
+
+    queue.set_shuffle(true, &mut AlwaysFirst);
+
+    assert_eq!(vec!["a", "x", "y", "c", "b"], titles(&queue));
+}
+
+#[test]
+fn keeps_a_played_added_track_in_place_when_shuffle_is_turned_off() {
+    let mut queue = playlist(1);
+    queue.set_shuffle(true, &mut AlwaysFirst);
+    queue.add(track("x"));
+    queue.skip();
+
+    queue.set_shuffle(false, &mut AlwaysFirst);
+
+    assert_eq!(vec!["a", "b", "x", "c"], titles(&queue));
+    assert_eq!(Some("x"), title(queue.current()));
+}
+
+#[test]
+fn asks_for_no_radio_while_an_added_track_waits() {
+    let mut queue = playlist(2);
+
+    queue.add(track("x"));
+
+    assert!(!queue.needs_radio());
+    assert_eq!(Some("x"), title(queue.skip()));
+    assert!(queue.needs_radio());
 }

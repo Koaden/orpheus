@@ -77,7 +77,7 @@
           <button type="button" class="icon-button" data-action="previous" data-icon="previous" data-label="player.previous"></button>
           <button type="button" class="icon-button play-button" data-action="pause" data-icon="pause" data-label="player.pause"></button>
           <button type="button" class="icon-button" data-action="next" data-icon="next" data-label="player.next"></button>
-          <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat" data-label="player.repeatOne"></button>
+          <button type="button" class="icon-button toggle" data-toggle="repeat" aria-pressed="false" data-icon="repeat" data-label="player.repeat.off"></button>
         </div>
         <div class="extras">
           <div class="next-up">
@@ -101,7 +101,7 @@
         <button type="button" class="icon-button mobile-only" data-close data-icon="chevron-down" data-label="queue.back"></button>
         <h1 id="queue-heading" data-text="queue.title"></h1>
         <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
-        <button type="button" class="icon-button toggle" data-toggle="repeat_one" aria-pressed="false" data-icon="repeat" data-label="player.repeatOne"></button>
+        <button type="button" class="icon-button toggle" data-toggle="repeat" aria-pressed="false" data-icon="repeat" data-label="player.repeat.off"></button>
         <button type="button" class="icon-button desktop-only" data-close data-icon="x" data-label="queue.close"></button>
       </div>
       <div class="screen-body">
@@ -109,6 +109,10 @@
         <section id="now-playing">
           <h2 data-text="queue.nowPlaying"></h2>
           <ul id="playing"></ul>
+        </section>
+        <section id="by-hand">
+          <h2 data-text="queue.byHand"></h2>
+          <ol id="added"></ol>
         </section>
         <section id="coming">
           <h2 data-text="queue.coming"></h2>

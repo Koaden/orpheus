@@ -21,7 +21,7 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             commands::set_volume,
             commands::set_shuffle,
-            commands::set_repeat_one,
+            commands::set_repeat,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Orpheus app");

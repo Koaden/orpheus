@@ -12,7 +12,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 use crate::platform::Session;
-use crate::view::View;
+use crate::view::{RepeatMode, View};
 
 const TICK: Duration = Duration::from_millis(500);
 
@@ -151,6 +151,8 @@ pub fn set_shuffle(shared: State<'_, Shared>, on: bool) -> View {
 }
 
 #[tauri::command(async)]
-pub fn set_repeat_one(shared: State<'_, Shared>, on: bool) {
-    shared.lock().set_repeat_one(on);
+pub fn set_repeat(shared: State<'_, Shared>, mode: RepeatMode) -> View {
+    let mut session = shared.lock();
+    session.set_repeat(mode.into());
+    View::from(&*session)
 }

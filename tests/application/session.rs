@@ -2,7 +2,7 @@ use std::thread;
 use std::time::Duration;
 
 use orpheus_application::{PlayQueueError, SessionError};
-use orpheus_domain::{EndOfQueue, Track};
+use orpheus_domain::Track;
 use orpheus_tests::track;
 
 use crate::fakes::{Listener, RecordingPlayer, searched, with_radio};
@@ -123,7 +123,6 @@ fn plays_nothing_once_stopped() -> Result<(), SessionError> {
 fn plays_nothing_once_the_queue_is_over() -> Result<(), SessionError> {
     let player = RecordingPlayer::default();
     let mut session = searched(both(), &player)?;
-    session.set_end_of_queue(EndOfQueue::Stop);
     session.play(0)?;
 
     *player.finished.borrow_mut() = true;

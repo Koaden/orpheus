@@ -1,11 +1,14 @@
+use std::collections::VecDeque;
+
 use crate::{QueueError, Randomness, Track};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum EndOfQueue {
+pub enum Repeat {
+    /// Nothing is repeated: the radio follows the last track.
     #[default]
-    Radio,
-    Stop,
-    Repeat,
+    Off,
+    All,
+    One,
 }
 
 #[derive(Debug, Default)]
@@ -15,12 +18,14 @@ pub struct Queue {
     order: Vec<usize>,
     position: usize,
     shuffled: bool,
-    repeat_one: bool,
-    end_of_queue: EndOfQueue,
+    repeat: Repeat,
+    /// Added by hand and waiting: they play before the rest of `order`.
+    added: VecDeque<Track>,
 }
 
 impl Queue {
-    /// Replaces the queue. Shuffling, once chosen, applies to it too.
+    /// Replaces what was started, keeping the tracks added by hand. Shuffling, once
+    /// chosen, applies to it too.
     pub fn load(
         &mut self,
         tracks: Vec<Track>,
@@ -37,16 +42,21 @@ impl Queue {
         Ok(())
     }
 
+    /// Plays after the tracks already added by hand, or at once when nothing is queued.
     pub fn add(&mut self, track: Track) {
-        self.order.push(self.tracks.len());
-        self.tracks.push(track);
+        if self.order.is_empty() {
+            self.append(track);
+        } else {
+            self.added.push_back(track);
+        }
     }
 
     /// Appends the tracks that are not queued yet.
     pub fn extend_unique(&mut self, tracks: Vec<Track>) {
         for track in tracks {
-            if !self.tracks.iter().any(|queued| queued.id == track.id) {
-                self.add(track);
+            let mut queued = self.tracks.iter().chain(&self.added);
+            if !queued.any(|queued| queued.id == track.id) {
+                self.append(track);
             }
         }
     }
@@ -57,7 +67,19 @@ impl Queue {
 
     /// The queued tracks, in playing order.
     pub fn tracks(&self) -> impl Iterator<Item = &Track> {
-        self.order.iter().map(|&index| &self.tracks[index])
+        let started = self.order.len().min(self.position + 1);
+        let (played, rest) = self.order.split_at(started);
+        let track = |&index: &usize| &self.tracks[index];
+        played
+            .iter()
+            .map(track)
+            .chain(&self.added)
+            .chain(rest.iter().map(track))
+    }
+
+    /// How many tracks added by hand are waiting, right after the current one.
+    pub fn added_count(&self) -> usize {
+        self.added.len()
     }
 
     pub fn position(&self) -> usize {
@@ -68,35 +90,33 @@ impl Queue {
         self.shuffled
     }
 
-    pub fn is_repeating_one(&self) -> bool {
-        self.repeat_one
-    }
-
-    pub fn end_of_queue(&self) -> EndOfQueue {
-        self.end_of_queue
+    pub fn repeat(&self) -> Repeat {
+        self.repeat
     }
 
     /// The track that follows when the current one ends.
     pub fn upcoming(&self) -> Option<&Track> {
-        if self.repeat_one {
+        if self.repeat == Repeat::One {
             return self.current();
         }
-        self.at(self.next_position()?)
+        self.following()
     }
 
     /// The track `skip` moves to.
     pub fn following(&self) -> Option<&Track> {
-        self.at(self.next_position()?)
+        self.added
+            .front()
+            .or_else(|| self.at(self.next_position()?))
     }
 
     /// Whether `skip` can lead anywhere, counting the radio still to come.
     pub fn can_skip(&self) -> bool {
-        self.next_position().is_some() || self.needs_radio()
+        self.following().is_some() || self.needs_radio()
     }
 
     /// The current track played until its end.
     pub fn finish_current(&mut self) -> Option<&Track> {
-        if self.repeat_one {
+        if self.repeat == Repeat::One {
             return self.current();
         }
         self.skip()
@@ -104,7 +124,10 @@ impl Queue {
 
     /// Moves to the next track, even when the current one is repeated.
     pub fn skip(&mut self) -> Option<&Track> {
-        self.position = self.next_position()?;
+        match self.added.pop_front() {
+            Some(track) => self.insert_next(track),
+            None => self.position = self.next_position()?,
+        }
         self.current()
     }
 
@@ -114,8 +137,8 @@ impl Queue {
     }
 
     pub fn needs_radio(&self) -> bool {
-        self.end_of_queue == EndOfQueue::Radio
-            && !self.repeat_one
+        self.repeat == Repeat::Off
+            && self.added.is_empty()
             && !self.tracks.is_empty()
             && self.position + 1 == self.order.len()
     }
@@ -137,12 +160,26 @@ impl Queue {
         self.position = 0;
     }
 
-    pub fn set_repeat_one(&mut self, repeat_one: bool) {
-        self.repeat_one = repeat_one;
+    pub fn set_repeat(&mut self, repeat: Repeat) {
+        self.repeat = repeat;
     }
 
-    pub fn set_end_of_queue(&mut self, end_of_queue: EndOfQueue) {
-        self.end_of_queue = end_of_queue;
+    fn append(&mut self, track: Track) {
+        self.order.push(self.tracks.len());
+        self.tracks.push(track);
+    }
+
+    /// Makes a track current, leaving it after the previous one once shuffle is off.
+    fn insert_next(&mut self, track: Track) {
+        let index = self.order[self.position] + 1;
+        self.tracks.insert(index, track);
+        for queued in &mut self.order {
+            if *queued >= index {
+                *queued += 1;
+            }
+        }
+        self.position += 1;
+        self.order.insert(self.position, index);
     }
 
     fn at(&self, position: usize) -> Option<&Track> {
@@ -154,6 +191,6 @@ impl Queue {
         if next < self.order.len() {
             return Some(next);
         }
-        (self.end_of_queue == EndOfQueue::Repeat && !self.order.is_empty()).then_some(0)
+        (self.repeat == Repeat::All && !self.order.is_empty()).then_some(0)
     }
 }
