@@ -1959,16 +1959,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "orpheus-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "orpheus-application",
- "orpheus-domain",
- "orpheus-infrastructure",
-]
-
-[[package]]
 name = "orpheus-domain"
 version = "0.1.0"
 dependencies = [
@@ -1990,7 +1980,6 @@ name = "orpheus-tests"
 version = "0.1.0"
 dependencies = [
  "orpheus-application",
- "orpheus-cli",
  "orpheus-domain",
  "orpheus-infrastructure",
  "serde_json",

@@ -1,4 +1,4 @@
-//! Same adapters as the CLI: yt-dlp processes and mpv.
+//! Desktop adapters: yt-dlp processes and mpv.
 
 use orpheus_application::Session as ApplicationSession;
 use orpheus_infrastructure::{MpvAudioPlayer, SystemRandomness, YtDlp};
