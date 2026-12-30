@@ -33,7 +33,7 @@ pub type Downloads = DownloadTracks<DownloadFolder, LyricsSources, SqliteLibrary
 pub type LyricsReader = ReadLyrics<LyricsSources, SqliteLibrary>;
 
 pub fn volume(session: &Session) -> Option<u8> {
-    Some(session.play_track.volume().percent())
+    Some(session.play_track().volume().percent())
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {

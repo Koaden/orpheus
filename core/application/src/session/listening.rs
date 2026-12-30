@@ -25,24 +25,24 @@ where
     pub fn restore_resume_point(&mut self) -> Result<(), SessionError> {
         if let Some(point) = self.resume_point.remembered()? {
             let (track, position) = point.into_parts();
-            self.play_queue.cue(track, position, &mut self.play_track)?;
+            self.play_queue.cue(track, position)?;
         }
         Ok(())
     }
 
     /// To call regularly, so that the next launch starts where this one stops.
     pub fn keep_resume_point(&mut self) -> Result<(), LibraryError> {
-        let position = self.play_track.position();
+        let position = self.play_queue.track_mut().position();
         self.resume_point
-            .observe(self.play_track.current(), position)
+            .observe(self.play_queue.track().current(), position)
     }
 
     /// To call regularly, so that what is heard gets into the history. Returns whether
     /// the recent tracks changed.
     pub fn log_listen(&mut self) -> Result<bool, HistoryError> {
-        let position = self.play_track.position();
+        let position = self.play_queue.track_mut().position();
         self.log_listens
-            .observe(self.play_track.current_play(), position)
+            .observe(self.play_queue.track().current_play(), position)
     }
 
     /// Stops for good, recording what was being heard.
@@ -52,7 +52,7 @@ where
         if let Err(error) = self.keep_resume_point() {
             log::warn!("resume point not kept: {error}");
         }
-        self.play_track.stop();
+        self.play_queue.track_mut().stop();
         logged?;
         self.log_listens.finish().map(drop)
     }
@@ -65,19 +65,21 @@ where
 /// Where the player has a volume of its own.
 impl<C, R, P: VolumeControl, N, L: VolumeMemory> Session<C, R, P, N, L>
 where
+    C: TrackCatalog + Clone + Send + 'static,
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
+    N: Randomness,
 {
     /// To call once at launch.
     pub fn restore_volume(&mut self) -> Result<(), SessionError> {
         if let Some(volume) = self.library.remembered_volume()? {
-            self.play_track.set_volume(volume)?;
+            self.play_queue.track_mut().set_volume(volume)?;
         }
         Ok(())
     }
 
     pub fn set_volume(&mut self, volume: Volume) -> Result<(), SessionError> {
-        self.play_track.set_volume(volume)?;
+        self.play_queue.track_mut().set_volume(volume)?;
         Ok(self.library.remember_volume(volume)?)
     }
 }

@@ -123,7 +123,7 @@ impl From<&Session> for Stage {
             queue: session.queue().tracks().map(TrackView::from).collect(),
             position: session.queue().position(),
             added: session.queue().added_count(),
-            now: session.play_track.current().map(TrackView::from),
+            now: session.play_track().current().map(TrackView::from),
             following: session.queue().following().map(TrackView::from),
             can_skip: session.queue().can_skip(),
             shuffle: session.queue().is_shuffled(),

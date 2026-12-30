@@ -26,12 +26,11 @@ mod playing;
 /// What a listener does in any interface: it ties the use cases together, where one
 /// needs what another holds.
 pub struct Session<C, R, P, N, L> {
-    pub play_track: PlayTrack<R, P>,
     pub browsing: Browsing<C>,
     pub playlists: EditPlaylists<L>,
     pub collection: EditCollection<L>,
     pub on_device: OnDevice<L>,
-    play_queue: PlayQueue<C, N>,
+    play_queue: PlayQueue<C, R, P, N>,
     log_listens: LogListens<L>,
     resume_point: KeepResumePoint<L>,
     /// What is kept between launches.
@@ -58,12 +57,11 @@ where
 {
     pub fn new(catalog: C, resolver: R, player: P, randomness: N, library: L) -> Self {
         Self {
-            play_track: PlayTrack::new(resolver, player),
             browsing: Browsing::new(catalog.clone()),
             playlists: EditPlaylists::new(library.clone()),
             collection: EditCollection::new(library.clone()),
             on_device: OnDevice::new(library.clone()),
-            play_queue: PlayQueue::new(catalog, randomness),
+            play_queue: PlayQueue::new(catalog, PlayTrack::new(resolver, player), randomness),
             log_listens: LogListens::new(library.clone()),
             resume_point: KeepResumePoint::new(library.clone()),
             library,
@@ -71,6 +69,16 @@ where
             shuffle: false,
             opened: Vec::new(),
         }
+    }
+
+    /// The track being heard.
+    pub fn play_track(&self) -> &PlayTrack<R, P> {
+        self.play_queue.track()
+    }
+
+    /// To seek or stop without moving in the queue.
+    pub fn play_track_mut(&mut self) -> &mut PlayTrack<R, P> {
+        self.play_queue.track_mut()
     }
 
     /// Later searches leave it as it is.
@@ -84,19 +92,19 @@ where
 
     pub fn search(&mut self, query: &str) -> Result<(), CatalogError> {
         let results = self.browsing.search(query)?;
-        self.play_track.preload(results);
+        self.play_queue.track().preload(results);
         Ok(())
     }
 
     pub fn open_artist(&mut self, id: &ArtistId) -> Result<&ArtistPage, CatalogError> {
         let page = self.browsing.artist(id)?;
-        get_ready(&self.play_track, &page.tracks);
+        get_ready(self.play_queue.track(), &page.tracks);
         Ok(page)
     }
 
     pub fn open_album(&mut self, id: &AlbumId) -> Result<&AlbumPage, CatalogError> {
         let page = self.browsing.album(id)?;
-        get_ready(&self.play_track, &page.tracks);
+        get_ready(self.play_queue.track(), &page.tracks);
         Ok(page)
     }
 
@@ -183,7 +191,7 @@ where
             .iter()
             .chain(self.browsing.shown())
             .chain(self.queue().tracks())
-            .chain(self.play_track.current())
+            .chain(self.play_track().current())
             .find(is_it);
         if let Some(track) = shown {
             return Ok(track.clone());
@@ -206,15 +214,15 @@ where
         } else {
             Some(self.on_device.ids()?)
         };
-        self.play_track.limit_to(on_device);
+        self.play_track_mut().limit_to(on_device);
         Ok(())
     }
 
     /// To call once a track was downloaded or removed: it is played from elsewhere.
     pub fn download_moved(&mut self, track: &TrackId) {
         self.on_device.arrived(track);
-        self.play_track.forget_stream(track);
-        if self.play_track.offline() {
+        self.play_track_mut().forget_stream(track);
+        if self.play_track().offline() {
             // A library that cannot be read leaves what was known.
             if let Err(error) = self.set_online(false) {
                 log::warn!("downloads not read: {error}");
@@ -224,7 +232,7 @@ where
 
     /// Resolves the first tracks of a list shown, so that they start at once.
     pub fn get_ready(&self, tracks: &[Track]) {
-        get_ready(&self.play_track, tracks);
+        get_ready(self.play_queue.track(), tracks);
     }
 }
 
