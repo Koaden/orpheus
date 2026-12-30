@@ -842,3 +842,16 @@ label {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+
+/* Without the network, what is not on the device cannot be played. */
+.offline li:not(.current) > .row-body > .track:has([data-kept]:not(.kept)),
+.offline li:not(.current) > .track:has([data-kept]:not(.kept)),
+.offline .card[data-kept]:not(.kept) {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* A picture without an address shows its background, not the mark of a broken one. */
+img.cover:not([src]) {
+  content: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+}

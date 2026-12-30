@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
 use orpheus_domain::{
@@ -34,6 +35,8 @@ pub struct PlayTrack<R, P> {
     /// How many tracks were started, which numbers the current one.
     plays: u64,
     failures: FailureStreak,
+    /// Offline, the only tracks that can be heard. None while online.
+    on_device: Option<HashSet<TrackId>>,
 }
 
 impl<R, P> PlayTrack<R, P>
@@ -50,7 +53,21 @@ where
             cued: false,
             plays: 0,
             failures: FailureStreak::default(),
+            on_device: None,
         }
+    }
+
+    pub(crate) fn limit_to(&mut self, on_device: Option<HashSet<TrackId>>) {
+        self.on_device = on_device;
+    }
+
+    pub(crate) fn offline(&self) -> bool {
+        self.on_device.is_some()
+    }
+
+    pub(crate) fn can_play(&self, track: &Track) -> bool {
+        let kept = self.on_device.as_ref();
+        kept.is_none_or(|kept| kept.contains(&track.id))
     }
 
     /// To call when where a track is played from has changed.

@@ -45,6 +45,7 @@ export function say(message, isError = false) {
 
 /** What a failure says, and the words shown instead. The first that matches. */
 const FAILURES = [
+  ["not on this device", "error.offline"],
   ["no artist page", "error.noArtist"],
   ["catalog unavailable", "error.catalog"],
   ["cannot get an audio stream", "error.stream"],

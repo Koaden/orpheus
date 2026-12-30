@@ -1,6 +1,6 @@
 use std::fmt;
 
-use crate::PlaylistError;
+use crate::{PlaylistError, Track, TrackId};
 
 /// Chosen by whoever keeps the playlists, except for the one every listener has.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -114,4 +114,9 @@ pub struct Playlist {
     pub art: PlaylistArt,
     /// Whether it plays shuffled, whatever the others do.
     pub shuffled: bool,
+}
+
+/// A list is on the device when every one of its tracks is. An empty one is not.
+pub fn is_on_device(tracks: &[Track], kept: impl Fn(&TrackId) -> bool) -> bool {
+    !tracks.is_empty() && tracks.iter().all(|track| kept(&track.id))
 }

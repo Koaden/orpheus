@@ -7,6 +7,7 @@ import { followDownloads } from "./downloads.js";
 import { drawIcons } from "./icons.js";
 import { openLibrary } from "./library.js";
 import { turnLongLines } from "./marquee.js";
+import { followNetwork } from "./network.js";
 import { listenToMenu } from "./menu.js";
 import { listenToPicker } from "./picker.js";
 import { openPlayer } from "./player.js";
@@ -49,6 +50,7 @@ openArtistPage();
 openAlbumPage();
 openPlayer();
 openQueue();
+followNetwork();
 follow().then(reloadPlaylists);
 
 // Android's back button, forwarded by the activity.

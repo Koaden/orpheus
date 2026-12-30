@@ -332,3 +332,76 @@ fn gets_the_first_tracks_of_an_opened_playlist_ready() -> Result<(), SessionErro
     assert!(resolved.recv_timeout(Duration::from_millis(100)).is_err());
     Ok(())
 }
+
+#[test]
+fn downloads_what_is_added_to_a_playlist_on_the_device() -> Result<(), Box<dyn std::error::Error>> {
+    let mut library = MemoryLibrary::default();
+    library.keep_download(&track("a"), "a.webm".as_ref())?;
+    let catalog = FixedCatalog {
+        found: vec![track("a"), track("b"), track("c"), track("d")],
+        ..FixedCatalog::default()
+    };
+    let player = RecordingPlayer::default();
+    let mut session = Session::new(catalog, UrlFromId, player, AlwaysFirst, library);
+    session.search("query")?;
+    let kept = session.playlists.create("Kept")?;
+    let streamed = session.playlists.create("Streamed")?;
+    let id = |name: &str| track(name).id.to_string();
+
+    assert_eq!(None, session.add_to_playlist(&kept, &id("a"))?);
+    assert_eq!(Some(track("b")), session.add_to_playlist(&kept, &id("b"))?);
+    // While the previous one is still on its way.
+    assert_eq!(Some(track("c")), session.add_to_playlist(&kept, &id("c"))?);
+    assert_eq!(None, session.add_to_playlist(&streamed, &id("d"))?);
+    assert_eq!(None, session.add_to_playlist(&streamed, &id("b"))?);
+    Ok(())
+}
+
+/// Offline, with these tracks on the device, among three found.
+fn offline(
+    kept: &[&str],
+    player: &RecordingPlayer,
+) -> Result<Listener, Box<dyn std::error::Error>> {
+    let mut library = MemoryLibrary::default();
+    for name in kept {
+        library.keep_download(&track(name), "kept.webm".as_ref())?;
+    }
+    let catalog = FixedCatalog {
+        found: vec![track("a"), track("b"), track("c")],
+        ..FixedCatalog::default()
+    };
+    let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library);
+    session.search("query")?;
+    session.set_online(false)?;
+    Ok(session)
+}
+
+#[test]
+fn skips_offline_what_is_not_on_the_device() -> Result<(), Box<dyn std::error::Error>> {
+    let player = RecordingPlayer::default();
+    let mut session = offline(&["c"], &player)?;
+
+    session.play_from(0)?;
+
+    assert_eq!(Some(&track("c")), session.play_track.current());
+    assert_eq!(1, player.played.borrow().len());
+    Ok(())
+}
+
+#[test]
+fn keeps_offline_the_track_it_cannot_play_in_sight() -> Result<(), Box<dyn std::error::Error>> {
+    let player = RecordingPlayer::default();
+    let mut session = offline(&[], &player)?;
+
+    assert!(session.play(1).is_err());
+    assert!(session.toggle_pause().is_err());
+    assert_eq!(Some(&track("b")), session.play_track.current());
+    assert_eq!(Some(true), session.play_track.paused());
+    assert!(player.played.borrow().is_empty());
+
+    session.set_online(true)?;
+    session.toggle_pause()?;
+
+    assert_eq!(1, player.played.borrow().len());
+    Ok(())
+}

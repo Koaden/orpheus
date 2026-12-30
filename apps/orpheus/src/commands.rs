@@ -8,7 +8,9 @@ use std::time::Duration;
 use orpheus_application::PlayQueueError;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
-use orpheus_domain::{AlbumId, ArtistId, Discography, PlaylistArt, PlaylistId, Track};
+use orpheus_domain::{
+    AlbumId, ArtistId, Discography, PlaylistArt, PlaylistId, Track, is_on_device,
+};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
@@ -187,6 +189,11 @@ pub fn set_volume(shared: State<'_, Shared>, percent: u8) -> Result<(), String> 
 }
 
 #[tauri::command(async)]
+pub fn set_online(shared: State<'_, Shared>, online: bool) -> Result<(), String> {
+    shared.lock().set_online(online).map_err(to_message)
+}
+
+#[tauri::command(async)]
 pub fn set_shuffle(shared: State<'_, Shared>, on: bool) -> View {
     let mut session = shared.lock();
     session.set_shuffle(on);
@@ -216,10 +223,7 @@ pub fn playlists(
             let holds = track
                 .as_ref()
                 .is_some_and(|asked| tracks.iter().any(|held| held.id.to_string() == *asked));
-            let downloaded = !tracks.is_empty()
-                && tracks
-                    .iter()
-                    .all(|held| kept.iter().any(|kept| kept.id == held.id));
+            let downloaded = is_on_device(&tracks, |id| kept.iter().any(|kept| kept.id == *id));
             let pictured = matches!(playlist.art, PlaylistArt::Picture(_));
             let art = match playlist.art {
                 PlaylistArt::Picture(picture) => vec![picture.as_str().to_owned()],
@@ -279,25 +283,35 @@ pub fn set_playlist_picture(
 }
 
 #[tauri::command(async)]
-pub fn set_in_playlist(
+pub fn set_in_playlist<R: Runtime>(
+    app: AppHandle<R>,
     shared: State<'_, Shared>,
     id: String,
     track: String,
     held: bool,
 ) -> Result<(), String> {
-    let mut session = shared.lock();
     let id = PlaylistId::new(id);
-    if held {
-        session.add_to_playlist(&id, &track)
-    } else {
-        session.remove_from_playlist(&id, &track)
-    }
-    .map_err(to_message)
+    let added = {
+        let mut session = shared.lock();
+        if held {
+            session.add_to_playlist(&id, &track)
+        } else {
+            session.remove_from_playlist(&id, &track).map(|()| None)
+        }
+    };
+    keep_in_background(&app, added.map_err(to_message)?);
+    Ok(())
 }
 
 #[tauri::command(async)]
-pub fn like(shared: State<'_, Shared>, track: String) -> Result<(), String> {
-    shared.lock().like(&track).map_err(to_message)
+pub fn like<R: Runtime>(
+    app: AppHandle<R>,
+    shared: State<'_, Shared>,
+    track: String,
+) -> Result<(), String> {
+    let added = shared.lock().like(&track);
+    keep_in_background(&app, added.map_err(to_message)?);
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -547,6 +561,18 @@ fn keep<R: Runtime>(
     Ok(())
 }
 
+/// Adding to a playlist does not wait for the download it brings.
+fn keep_in_background<R: Runtime>(app: &AppHandle<R>, track: Option<Track>) {
+    let Some(track) = track else { return };
+    let downloads = app.state::<Downloads>().inner().clone();
+    let app = app.clone();
+    thread::spawn(move || {
+        if let Err(error) = keep(&app, downloads, &[track]) {
+            let _ = app.emit("problem", error);
+        }
+    });
+}
+
 fn discard<R: Runtime>(
     app: &AppHandle<R>,
     mut downloads: Downloads,
@@ -561,8 +587,8 @@ fn discard<R: Runtime>(
 
 fn show_moved<R: Runtime>(app: &AppHandle<R>, track: &Track) {
     let shared = app.state::<Shared>();
-    let session = shared.lock();
-    session.forget_stream(&track.id);
+    let mut session = shared.lock();
+    session.download_moved(&track.id);
     let _ = app.emit("changed", View::from(&*session));
 }
 

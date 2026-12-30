@@ -8,6 +8,8 @@ const texts = {
   "error.blankName": "Give the playlist a name",
   "error.picture": "This picture cannot be used, or is too large",
   "error.gone": "This track is not there anymore",
+  "error.offline": "Not on this device. Connect to play it",
+  "network.offline": "Offline: only downloaded songs play",
   "error.other": "Something went wrong. Try again",
   "nav.label": "Main",
   "nav.home": "Home",
