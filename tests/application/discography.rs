@@ -73,10 +73,10 @@ fn plays_an_album_under_its_title() -> Result<(), SessionError> {
 fn keeps_the_artist_followed_and_the_album_saved_from_their_pages() -> Result<(), SessionError> {
     let mut session = browsing(&RecordingPlayer::default());
 
-    session.follow_artist(&artist().id)?;
-    session.save_album(&album().id)?;
+    session.set_following(&artist().id, true)?;
+    session.set_album_saved(&album().id, true)?;
 
-    assert_eq!(vec![artist()], session.collection.artists()?);
-    assert_eq!(vec![album()], session.collection.albums()?);
+    assert_eq!(vec![artist()], session.collection().artists()?);
+    assert_eq!(vec![album()], session.collection().albums()?);
     Ok(())
 }

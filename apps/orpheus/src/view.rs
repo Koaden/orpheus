@@ -107,7 +107,7 @@ impl From<&Session> for View {
 
 impl From<&Session> for Stage {
     fn from(session: &Session) -> Self {
-        let browsing = &session.browsing;
+        let browsing = session.browsing();
         Self {
             results: browsing.results().iter().map(TrackView::from).collect(),
             artists: browsing
@@ -139,28 +139,28 @@ impl From<&Session> for Marks {
     fn from(session: &Session) -> Self {
         Self {
             followed: session
-                .collection
+                .collection()
                 .artists()
                 .unwrap_or_default()
                 .iter()
                 .map(|artist| artist.id.to_string())
                 .collect(),
             kept_albums: session
-                .collection
+                .collection()
                 .albums()
                 .unwrap_or_default()
                 .iter()
                 .map(|album| album.id.to_string())
                 .collect(),
             saved: session
-                .playlists
+                .playlists()
                 .saved()
                 .unwrap_or_default()
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
             downloaded: session
-                .on_device
+                .on_device()
                 .ids()
                 .unwrap_or_default()
                 .iter()

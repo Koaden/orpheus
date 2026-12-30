@@ -280,7 +280,7 @@ pub fn playlist(shared: State<'_, Shared>, id: String) -> Result<Vec<TrackView>,
 
 #[tauri::command(async)]
 pub fn create_playlist(shared: State<'_, Shared>, name: String) -> Result<String, Failure> {
-    let id = shared.lock().playlists.create(&name).map_err(Failure::of)?;
+    let id = shared.lock().create_playlist(&name).map_err(Failure::of)?;
     Ok(id.to_string())
 }
 
@@ -288,8 +288,7 @@ pub fn create_playlist(shared: State<'_, Shared>, name: String) -> Result<String
 pub fn delete_playlist(shared: State<'_, Shared>, id: String) -> Result<(), Failure> {
     shared
         .lock()
-        .playlists
-        .delete(&playlist_id(id)?)
+        .delete_playlist(&playlist_id(id)?)
         .map_err(Failure::of)
 }
 
@@ -301,8 +300,7 @@ pub fn set_playlist_picture(
 ) -> Result<(), Failure> {
     shared
         .lock()
-        .playlists
-        .set_picture(&playlist_id(id)?, picture.as_deref())
+        .set_playlist_picture(&playlist_id(id)?, picture.as_deref())
         .map_err(Failure::of)
 }
 
@@ -316,14 +314,7 @@ pub fn set_in_playlist<R: Runtime>(
 ) -> Result<(), Failure> {
     let id = playlist_id(id)?;
     let track = track_id(&track)?;
-    let added = {
-        let mut session = shared.lock();
-        if held {
-            session.add_to_playlist(&id, &track)
-        } else {
-            session.remove_from_playlist(&id, &track).map(|()| None)
-        }
-    };
+    let added = shared.lock().set_in_playlist(&id, &track, held);
     keep_in_background(&app, added.map_err(Failure::of)?);
     Ok(())
 }
@@ -414,7 +405,7 @@ pub fn move_in_queue(shared: State<'_, Shared>, from: usize, to: usize) -> Resul
 /// The downloaded tracks, most recent first.
 #[tauri::command(async)]
 pub fn downloads(shared: State<'_, Shared>) -> Result<Vec<TrackView>, Failure> {
-    let tracks = shared.lock().on_device.tracks().map_err(Failure::of)?;
+    let tracks = shared.lock().on_device().tracks().map_err(Failure::of)?;
     Ok(tracks.iter().map(TrackView::from).collect())
 }
 
@@ -542,31 +533,27 @@ pub fn set_following(
     id: String,
     following: bool,
 ) -> Result<(), Failure> {
-    let mut session = shared.lock();
     let id = artist_id(id)?;
-    if following {
-        session.follow_artist(&id).map_err(Failure::of)
-    } else {
-        session.collection.unfollow(&id).map_err(Failure::of)
-    }
+    shared
+        .lock()
+        .set_following(&id, following)
+        .map_err(Failure::of)
 }
 
 #[tauri::command(async)]
 pub fn set_album_saved(shared: State<'_, Shared>, id: String, saved: bool) -> Result<(), Failure> {
-    let mut session = shared.lock();
     let id = album_id(id)?;
-    if saved {
-        session.save_album(&id).map_err(Failure::of)
-    } else {
-        session.collection.remove(&id).map_err(Failure::of)
-    }
+    shared
+        .lock()
+        .set_album_saved(&id, saved)
+        .map_err(Failure::of)
 }
 
 #[tauri::command(async)]
 pub fn collection(shared: State<'_, Shared>) -> Result<CollectionView, Failure> {
     let session = shared.lock();
-    let artists = session.collection.artists().map_err(Failure::of)?;
-    let albums = session.collection.albums().map_err(Failure::of)?;
+    let artists = session.collection().artists().map_err(Failure::of)?;
+    let albums = session.collection().albums().map_err(Failure::of)?;
     Ok(CollectionView {
         artists: artists.iter().map(ArtistView::from).collect(),
         albums: albums.iter().map(AlbumView::from).collect(),
@@ -596,15 +583,15 @@ pub fn remove_album_download<R: Runtime>(
 fn tracks_of_album<R: Runtime>(app: &AppHandle<R>, album: String) -> Result<Vec<Track>, Failure> {
     let shared = app.state::<Shared>();
     let mut session = shared.lock();
-    let page = session.open_album(&album_id(album)?);
-    page.map(|page| page.tracks.clone()).map_err(Failure::of)
+    let tracks = session.album_tracks(&album_id(album)?);
+    tracks.map_err(Failure::of)
 }
 
 fn tracks_of<R: Runtime>(app: &AppHandle<R>, playlist: String) -> Result<Vec<Track>, Failure> {
     let shared = app.state::<Shared>();
     let session = shared.lock();
     session
-        .playlists
+        .playlists()
         .tracks(&playlist_id(playlist)?)
         .map_err(Failure::of)
 }
