@@ -2,6 +2,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "core/infrastructure/src/ytdlp"))
 
@@ -249,6 +250,79 @@ class RadioTest(unittest.TestCase):
         self.assertEqual(["UCqueen", "UCbowie"], [c["artist_id"] for c in first["credits"]])
         self.assertEqual(3723, first["duration"])
         self.assertEqual("MPREb_hot", first["album"])
+
+
+class LyricsTest(unittest.TestCase):
+    def ask(self, path, params, agent):
+        self.asked.append(path)
+        return self.answers[path]
+
+    def lyrics(self, seconds, **answers):
+        self.asked, self.answers = [], answers
+        songs = [{"title": "Song", "artist": "Artist"}]
+        return worker.lyrics(songs, seconds, "Orpheus/1", ask=self.ask)["matches"]
+
+    def test_stops_at_the_exact_match_that_has_the_timing(self):
+        exact = {"syncedLyrics": "[00:01.00] one"}
+
+        self.assertEqual([exact], self.lyrics(200, get=exact))
+        self.assertEqual(["get"], self.asked)
+
+    def test_searches_for_the_timing_the_exact_match_lacks(self):
+        exact, other = {"plainLyrics": "one"}, {"syncedLyrics": "[00:01.00] one"}
+
+        self.assertEqual([exact, other], self.lyrics(200, get=exact, search=[other]))
+
+    def test_keeps_the_exact_match_when_the_search_fails(self):
+        exact = {"plainLyrics": "one"}
+
+        def ask(path, params, agent):
+            if path == "search":
+                raise OSError("timed out")
+            return exact
+
+        songs = [{"title": "Song", "artist": "Artist"}]
+
+        self.assertEqual([exact], worker.lyrics(songs, 200, "Orpheus/1", ask=ask)["matches"])
+
+    def test_searches_without_a_length_lrclib_accepts(self):
+        self.assertEqual([], self.lyrics(None, search=[]))
+        self.assertEqual(["search"], self.asked)
+
+    def test_tries_the_next_name_when_nothing_is_known_by_the_first(self):
+        asked = []
+
+        def ask(path, params, agent):
+            asked.append(params["track_name"])
+            return [{"plainLyrics": "one"}] if params["track_name"] == "Song" else []
+
+        songs = [{"title": "Song (Live)", "artist": "A"}, {"title": "Song", "artist": "A"}]
+
+        self.assertEqual(1, len(worker.lyrics(songs, None, "Orpheus/1", ask=ask)["matches"]))
+        self.assertEqual(["Song (Live)", "Song"], asked)
+
+
+class VideoLyricsTest(unittest.TestCase):
+    def shown(self, browse_id, found=None):
+        catalog = mock.Mock()
+        catalog.get_watch_playlist.return_value = {"lyrics": browse_id}
+        catalog.get_lyrics.return_value = found
+        return worker.video_lyrics("abc", catalog=catalog)
+
+    def test_gives_the_timing_when_youtube_music_has_it(self):
+        lines = [mock.Mock(start_time=1000, text="one"), mock.Mock(start_time=2000, text="\u266a")]
+
+        shown = self.shown("MPLY", {"hasTimestamps": True, "lyrics": lines})
+
+        self.assertEqual([[1000, "one"], [2000, ""]], shown["synced"])
+
+    def test_gives_the_words_alone_without_timing(self):
+        shown = self.shown("MPLY", {"hasTimestamps": False, "lyrics": "one"})
+
+        self.assertEqual({"synced": None, "plain": "one"}, shown)
+
+    def test_has_nothing_for_a_video_without_lyrics(self):
+        self.assertEqual({"synced": None, "plain": None}, self.shown(None))
 
 
 class PageTest(unittest.TestCase):

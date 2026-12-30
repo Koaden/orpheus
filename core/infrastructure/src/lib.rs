@@ -9,6 +9,6 @@ pub use mpv::MpvAudioPlayer;
 pub use random::SystemRandomness;
 pub use sqlite::SqliteLibrary;
 pub use ytdlp::{
-    DownloadFolder, Workers, YtDlp, YtDlpBridge, parse_album, parse_artist, parse_search,
-    parse_tracks, read_answer,
+    DownloadFolder, LrclibLyricsSource, Workers, YouTubeLyricsSource, YtDlp, YtDlpBridge,
+    parse_album, parse_artist, parse_search, parse_tracks, read_answer,
 };

@@ -16,6 +16,7 @@ use crate::ytdlp::video_cover;
 
 mod collection;
 mod downloads;
+mod lyrics;
 mod playlists;
 
 /// An event is identified by its device and its number there.
@@ -55,6 +56,7 @@ const SCHEMA: &str = "
         payload TEXT NOT NULL,
         file TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS lyrics (track TEXT PRIMARY KEY, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS collection (
         kind TEXT NOT NULL,
         id TEXT NOT NULL,

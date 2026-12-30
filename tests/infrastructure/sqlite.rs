@@ -4,11 +4,11 @@ use std::{env, fs, process};
 
 use orpheus_domain::{
     Artist, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError, Listen,
-    ListeningHistory, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture,
-    ResumeMemory, ResumePoint, Volume, VolumeMemory,
+    ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlaylistArt, PlaylistId, PlaylistLibrary,
+    PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SyncedLyrics, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
-use orpheus_tests::{artist_id, track};
+use orpheus_tests::{artist_id, track, track_id};
 
 fn database(name: &str) -> PathBuf {
     let path = env::temp_dir().join(format!("orpheus-{}-{name}.db", process::id()));
@@ -192,5 +192,32 @@ fn keeps_the_order_name_and_shuffle_of_a_playlist() -> Result<(), Box<dyn std::e
     let listed = &open()?.playlists()?;
     assert_eq!(Some(PlaylistName::new("Night")?), listed[1].name.clone());
     assert_eq!((false, true), (listed[0].shuffled, listed[1].shuffled));
+    Ok(())
+}
+
+#[test]
+fn keeps_lyrics_between_launches_until_forgotten() -> Result<(), Box<dyn std::error::Error>> {
+    let path = database("lyrics");
+    let synced = SyncedLyrics::parse("[00:01.50] one\n[00:04.00]").map(Lyrics::Synced);
+    let plain = PlainLyrics::new("one\n\ntwo").map(Lyrics::Plain);
+    let kept = [
+        ("a", synced),
+        ("b", plain),
+        ("c", Some(Lyrics::Instrumental)),
+    ];
+    let mut library = SqliteLibrary::open(&path)?;
+    for (video_id, lyrics) in &kept {
+        let lyrics = lyrics.as_ref().ok_or("a test writes its lyrics")?;
+        library.keep_lyrics(&track_id(video_id), lyrics)?;
+    }
+    drop(library);
+
+    let mut library = SqliteLibrary::open(&path)?;
+
+    for (video_id, lyrics) in kept {
+        assert_eq!(lyrics, library.lyrics(&track_id(video_id))?);
+    }
+    library.forget_lyrics(&track_id("a"))?;
+    assert_eq!(None, library.lyrics(&track_id("a"))?);
     Ok(())
 }
