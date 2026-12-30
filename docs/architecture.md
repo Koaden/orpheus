@@ -32,7 +32,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 Later milestones add their own ports (sync transport) when they start.
 
 ## Design
-- One file per model, port and error. All tests live in the root `tests/` crate, one folder per layer, and only use public APIs.
+- One file per model, port and error. The tests of the three layers live in the root `tests/` crate, one folder per layer, and only use public APIs. What the app sends the page is private to it, and tested next to it (`view/tests.rs`, `failure/tests.rs`).
 - A use case is a struct receiving its ports. No bus. It may have several methods when they share a state.
 - Ports are traits, used through generics. `dyn` only when the implementation is chosen at run time.
 - Synchronous code, threads for what runs aside. `async`, if sync needs it, stays inside its adapter.

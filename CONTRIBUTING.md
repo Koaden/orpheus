@@ -55,7 +55,7 @@ Get-ChildItem apps/orpheus/ui/js/*.js | ForEach-Object { Get-Content -Raw $_ | n
 Read the [architecture](docs/architecture.md) first. In short:
 
 - Dependencies point inwards: the domain depends on nothing, adapters stay in their layer.
-- One test per business rule, in the root `tests/` crate, through public APIs only.
+- One test per business rule, in the root `tests/` crate, through public APIs only. The one exception is what the app sends the page, tested in `apps/orpheus`.
 - A new port comes with its in-memory fake.
 - No `unwrap`, no `unsafe`.
 - Code, documentation and commit messages are in English. Commits follow `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` or `ci:`.

@@ -382,3 +382,6 @@ impl From<Option<&Lyrics>> for LyricsView {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

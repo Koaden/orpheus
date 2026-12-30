@@ -1,0 +1,143 @@
+//! The names and shapes the page reads. It has no types to check them against.
+
+use std::time::Duration;
+
+use orpheus_application::{ListedPlaylist, Origin};
+use orpheus_domain::{
+    Album, AlbumPage, LyricLine, Lyrics, PlainLyrics, Playlist, PlaylistArt, PlaylistId,
+    PlaylistName, Source, SyncedLyrics, Track,
+};
+use orpheus_tests::{album_id, artist_id};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use super::{AlbumPageView, LyricsView, OriginView, PlaylistView, TrackView};
+
+fn sent(view: impl Serialize) -> Value {
+    serde_json::to_value(view).expect("a view is JSON")
+}
+
+fn song(video_id: &str, seconds: Option<u64>) -> Track {
+    let source = Source::YouTube {
+        video_id: video_id.into(),
+    };
+    Track::new("Title", "Artist", seconds.map(Duration::from_secs), source)
+}
+
+#[test]
+fn a_track() {
+    let track = song("a", Some(90))
+        .with_cover("cover.jpg")
+        .with_artist(artist_id("artist-1"))
+        .with_album(album_id("album-1"));
+
+    let expected = json!({
+        "id": "youtube:a",
+        "title": "Title",
+        "artist": "Artist",
+        "seconds": 90,
+        "cover": "cover.jpg",
+        "artist_id": "artist-1",
+        "credits": [],
+        "album": "album-1",
+    });
+    assert_eq!(expected, sent(TrackView::from(&track)));
+}
+
+#[test]
+fn a_playlist() {
+    let listed = ListedPlaylist {
+        playlist: Playlist {
+            id: PlaylistId::liked(),
+            name: None,
+            size: 1,
+            art: PlaylistArt::Cover("cover.jpg".into()),
+            shuffled: true,
+        },
+        holds: true,
+        downloaded: false,
+    };
+
+    let expected = json!({
+        "id": "liked",
+        "liked": true,
+        "name": null,
+        "size": 1,
+        "art": ["cover.jpg"],
+        "pictured": false,
+        "shuffle": true,
+        "holds": true,
+        "downloaded": false,
+    });
+    assert_eq!(expected, sent(PlaylistView::from(listed)));
+}
+
+#[test]
+fn an_album_page_lasts_as_long_as_its_tracks() {
+    let page = AlbumPage {
+        album: Album {
+            id: album_id("album-1"),
+            title: "Record".into(),
+            artist: "Artist".into(),
+            kind: "EP".into(),
+            year: None,
+            cover: None,
+        },
+        artist_id: None,
+        tracks: vec![song("a", Some(60)), song("b", Some(30))],
+    };
+
+    let sent = sent(AlbumPageView::from(&page));
+
+    assert_eq!(json!(90), sent["seconds"]);
+    let album = json!({
+        "id": "album-1",
+        "title": "Record",
+        "artist": "Artist",
+        "kind": "EP",
+        "year": null,
+        "cover": null,
+    });
+    assert_eq!(album, sent["album"]);
+}
+
+#[test]
+fn where_the_queue_comes_from() {
+    let playlist = Origin::Playlist {
+        id: PlaylistId::liked(),
+        name: PlaylistName::new("Evening").ok(),
+    };
+
+    assert_eq!(
+        json!({ "kind": "playlist", "name": "Evening" }),
+        sent(OriginView::from(&playlist))
+    );
+    assert_eq!(
+        json!({ "kind": "downloads" }),
+        sent(OriginView::from(&Origin::Downloads))
+    );
+}
+
+#[test]
+fn lyrics_of_each_kind() {
+    let line = LyricLine {
+        at: Duration::from_millis(1500),
+        text: "words".into(),
+    };
+    let synced = SyncedLyrics::new(vec![line]).map(Lyrics::Synced);
+    let plain = PlainLyrics::new("words").map(Lyrics::Plain);
+
+    assert_eq!(
+        json!({ "kind": "synced", "lines": [{ "milliseconds": 1500, "text": "words" }] }),
+        sent(LyricsView::from(synced.as_ref()))
+    );
+    assert_eq!(
+        json!({ "kind": "plain", "text": "words" }),
+        sent(LyricsView::from(plain.as_ref()))
+    );
+    assert_eq!(
+        json!({ "kind": "instrumental" }),
+        sent(LyricsView::from(Some(&Lyrics::Instrumental)))
+    );
+    assert_eq!(json!({ "kind": "none" }), sent(LyricsView::from(None)));
+}
