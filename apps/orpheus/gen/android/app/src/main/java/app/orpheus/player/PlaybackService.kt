@@ -1,6 +1,7 @@
 package app.orpheus.player
 
 import android.content.Intent
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -8,6 +9,11 @@ import androidx.media3.session.MediaSessionService
 class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply {
+                setSmallIcon(R.drawable.ic_notification)
+            },
+        )
         addSession(Music.of(this).session)
     }
 

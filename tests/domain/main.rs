@@ -4,5 +4,6 @@ mod failure_streak;
 mod listen;
 mod playlist;
 mod queue;
+mod resume_point;
 mod track;
 mod volume;

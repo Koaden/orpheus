@@ -273,3 +273,23 @@ impl Randomness for AlwaysLast {
         bound - 1
     }
 }
+
+#[test]
+fn skips_ahead_to_a_track_still_to_come_and_follows_from_there() {
+    let mut queue = playlist(0);
+    queue.add(track("d"));
+
+    assert_eq!(Ok(()), queue.skip_to(2));
+
+    assert_eq!(Some("b"), title(queue.current()));
+    assert_eq!(Some("c"), title(queue.following()));
+    assert_eq!(0, queue.added_count());
+}
+
+#[test]
+fn does_not_skip_ahead_to_the_current_track_or_past_the_last_one() {
+    let mut queue = playlist(1);
+
+    assert_eq!(Err(QueueError::UnknownPosition), queue.skip_to(1));
+    assert_eq!(Err(QueueError::UnknownPosition), queue.skip_to(3));
+}

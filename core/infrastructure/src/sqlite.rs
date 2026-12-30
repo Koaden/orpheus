@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use orpheus_domain::{
-    AlbumId, ArtistId, Credit, HistoryError, LibraryError, Listen, ListeningHistory, Source, Track,
-    Volume, VolumeMemory,
+    AlbumId, ArtistId, Credit, HistoryError, LibraryError, Listen, ListeningHistory, ResumeMemory,
+    ResumePoint, Source, Track, Volume, VolumeMemory,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -166,6 +166,13 @@ impl From<&Listen> for Listened {
     }
 }
 
+#[derive(Serialize, Deserialize)]
+struct Resumed {
+    #[serde(flatten)]
+    track: StoredTrack,
+    position_ms: u64,
+}
+
 /// Everything kept between launches. Clones share the one connection.
 #[derive(Clone)]
 pub struct SqliteLibrary {
@@ -256,6 +263,42 @@ impl VolumeMemory for SqliteLibrary {
             .execute(
                 "INSERT OR REPLACE INTO settings VALUES ('volume', ?1)",
                 [volume.percent().to_string()],
+            )
+            .map_err(unkept)?;
+        Ok(())
+    }
+}
+
+impl ResumeMemory for SqliteLibrary {
+    fn remembered_resume_point(&self) -> Result<Option<ResumePoint>, LibraryError> {
+        let kept = self
+            .database()
+            .query_row(
+                "SELECT value FROM settings WHERE name = 'resume'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(unkept)?;
+        let resumed = kept.and_then(|value| serde_json::from_str::<Resumed>(&value).ok());
+        Ok(resumed.map(|resumed| {
+            ResumePoint::new(
+                resumed.track.into(),
+                Duration::from_millis(resumed.position_ms),
+            )
+        }))
+    }
+
+    fn remember_resume_point(&mut self, point: &ResumePoint) -> Result<(), LibraryError> {
+        let resumed = Resumed {
+            track: (&point.track).into(),
+            position_ms: u64::try_from(point.position.as_millis()).unwrap_or(u64::MAX),
+        };
+        let value = serde_json::to_string(&resumed).map_err(unkept)?;
+        self.database()
+            .execute(
+                "INSERT OR REPLACE INTO settings VALUES ('resume', ?1)",
+                [value],
             )
             .map_err(unkept)?;
         Ok(())

@@ -41,7 +41,7 @@ fn says_whether_the_current_track_is_paused() -> Result<(), Box<dyn Error>> {
     let mut session = searched(vec![track("a")], &RecordingPlayer::default())?;
     session.play(0)?;
 
-    session.play_track.toggle_pause()?;
+    session.toggle_pause()?;
 
     assert_eq!(Some(true), session.play_track.paused());
     Ok(())

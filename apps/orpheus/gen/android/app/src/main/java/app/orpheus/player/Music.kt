@@ -51,14 +51,15 @@ class Music private constructor(private val context: Context) {
 
     private var interrupted = false
 
-    fun play(url: String, title: String, artist: String, cover: String?) {
+    fun play(url: String, title: String, artist: String, cover: String?, from: Long) {
         resume()
         val shown = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setArtworkUri(cover?.let(Uri::parse))
             .build()
-        player.setMediaItem(MediaItem.Builder().setUri(url).setMediaMetadata(shown).build())
+        val item = MediaItem.Builder().setUri(url).setMediaMetadata(shown).build()
+        player.setMediaItem(item, from)
         player.prepare()
         player.play()
         try {

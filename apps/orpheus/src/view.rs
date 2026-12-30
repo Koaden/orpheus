@@ -243,7 +243,7 @@ impl From<&Album> for AlbumView {
 #[derive(Serialize)]
 pub struct ArtistPageView {
     artist: ArtistView,
-    subscribers: Option<String>,
+    album_count: Option<u32>,
     tracks: Vec<TrackView>,
     albums: Vec<AlbumView>,
 }
@@ -252,7 +252,7 @@ impl From<&ArtistPage> for ArtistPageView {
     fn from(page: &ArtistPage) -> Self {
         Self {
             artist: (&page.artist).into(),
-            subscribers: page.subscribers.clone(),
+            album_count: page.album_count,
             tracks: page.tracks.iter().map(TrackView::from).collect(),
             albums: page.albums.iter().map(AlbumView::from).collect(),
         }

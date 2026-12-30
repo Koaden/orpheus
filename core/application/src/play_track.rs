@@ -27,6 +27,10 @@ pub struct PlayTrack<R, P> {
     player: P,
     /// The track handed to the player and not stopped since.
     current: Option<Track>,
+    /// Where the current track was asked to start.
+    from: Duration,
+    /// The current track waits at that place to be resumed: the player has nothing.
+    cued: bool,
     /// How many tracks were started, which numbers the current one.
     plays: u64,
     failures: FailureStreak,
@@ -42,6 +46,8 @@ where
             streams: StreamCache::new(resolver, STREAM_LIFETIME),
             player,
             current: None,
+            from: Duration::ZERO,
+            cued: false,
             plays: 0,
             failures: FailureStreak::default(),
         }
@@ -59,22 +65,30 @@ where
 
     /// The current track, numbered so that playing it again can be told apart.
     pub(crate) fn current_play(&self) -> Option<(u64, &Track)> {
-        self.current.as_ref().map(|track| (self.plays, track))
+        let started = self.current.as_ref().filter(|_| !self.cued);
+        started.map(|track| (self.plays, track))
     }
 
-    pub fn toggle_pause(&mut self) -> Result<(), PlayTrackError> {
+    pub(crate) fn cued_at(&self) -> Option<Duration> {
+        self.cued.then_some(self.from)
+    }
+
+    pub(crate) fn toggle_pause(&mut self) -> Result<(), PlayTrackError> {
         Ok(self.player.toggle_pause()?)
     }
 
     pub fn paused(&self) -> Option<bool> {
         self.current.as_ref()?;
+        if self.cued {
+            return Some(true);
+        }
         self.player.paused()
     }
 
     /// How far into the current track it is.
     pub fn position(&mut self) -> Option<Duration> {
         self.current.as_ref()?;
-        self.player.position()
+        self.cued_at().or_else(|| self.player.position())
     }
 
     /// Moves within a track. Ignored once another one took over, as the position was
@@ -86,7 +100,12 @@ where
         if track.id.to_string() != track_id {
             return Ok(());
         }
-        Ok(self.player.seek(track.reachable_position(position))?)
+        let position = track.reachable_position(position);
+        if self.cued {
+            self.from = position;
+            return Ok(());
+        }
+        Ok(self.player.seek(position)?)
     }
 
     pub fn stop(&mut self) {
@@ -94,12 +113,30 @@ where
         self.halt();
     }
 
-    pub(crate) fn start(&mut self, track: &Track) -> Result<(), PlayTrackError> {
+    /// Makes a track current without playing it, and gets its stream ready.
+    pub(crate) fn cue(&mut self, track: &Track, from: Duration) {
         self.silence();
+        self.preload_one(track);
+        self.current = Some(track.clone());
+        self.from = from;
+        self.cued = true;
+    }
+
+    pub(crate) fn start(&mut self, track: &Track) -> Result<(), PlayTrackError> {
+        self.start_from(track, Duration::ZERO)
+    }
+
+    pub(crate) fn start_from(
+        &mut self,
+        track: &Track,
+        from: Duration,
+    ) -> Result<(), PlayTrackError> {
+        self.silence();
+        self.from = from;
         self.plays += 1;
         self.failures.next_track();
         let url = self.streams.get(track).map_err(PlayTrackError::from);
-        let started = url.and_then(|url| Ok(self.player.play(track, &url)?));
+        let started = url.and_then(|url| Ok(self.player.play(track, &url, from)?));
         match &started {
             Ok(()) => self.current = Some(track.clone()),
             Err(_) => self.give_up(),
@@ -129,6 +166,7 @@ where
     pub(crate) fn silence(&mut self) {
         self.player.interrupt();
         self.current = None;
+        self.cued = false;
         self.failures.cancel_skip();
     }
 
@@ -136,6 +174,7 @@ where
     pub(crate) fn halt(&mut self) {
         self.player.stop();
         self.current = None;
+        self.cued = false;
     }
 
     /// Resolves the tracks in the background, so that picking one starts at once.
@@ -162,7 +201,7 @@ where
             .streams
             .get_reliable(&track)
             .map_err(PlayTrackError::from);
-        let started = url.and_then(|url| Ok(self.player.play(&track, &url)?));
+        let started = url.and_then(|url| Ok(self.player.play(&track, &url, self.from)?));
         match &started {
             Ok(()) => self.current = Some(track),
             Err(_) => self.give_up(),

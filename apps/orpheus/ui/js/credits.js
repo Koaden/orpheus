@@ -2,7 +2,7 @@
 import { artistPageOf } from "./artist-pages.js";
 
 /** Who made the track, one by one, or as the single name the source gave. */
-function creditsOf({ artist, artist_id, credits }) {
+export function creditsOf({ artist, artist_id, credits }) {
   return credits?.length > 1 ? credits : [{ name: artist, artist_id }];
 }
 

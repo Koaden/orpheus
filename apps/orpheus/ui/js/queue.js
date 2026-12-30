@@ -12,7 +12,7 @@ let ahead = 0;
 const coming = () => [element("added"), element("upcoming")];
 
 function comingRow(track) {
-  const row = queueRow(track);
+  const row = queueRow(track, () => run("skip_to_in_queue", { position: ahead + rowsBefore(row) }));
   const remove = iconButton("x", text("queue.remove", { title: track.title }), () =>
     run("remove_from_queue", { position: ahead + rowsBefore(row) }),
   );
@@ -39,7 +39,7 @@ function show({ queue, position, added }) {
   const rest = queue.slice(ahead + added);
   element("queue-empty").hidden = queue.length > 0;
   element("now-playing").hidden = !current;
-  element("playing").replaceChildren(...(current ? [queueRow(current, true)] : []));
+  element("playing").replaceChildren(...(current ? [queueRow(current)] : []));
   element("by-hand").hidden = byHand.length === 0;
   drawRows(element("added"), byHand.map(comingRow));
   element("coming").hidden = rest.length === 0;

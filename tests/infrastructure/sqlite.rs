@@ -5,7 +5,7 @@ use std::{env, fs, process};
 use orpheus_domain::{
     Artist, ArtistId, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError,
     Listen, ListeningHistory, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName,
-    PlaylistPicture, Volume, VolumeMemory,
+    PlaylistPicture, ResumeMemory, ResumePoint, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::track;
@@ -78,6 +78,19 @@ fn keeps_the_chosen_volume_between_launches() -> Result<(), LibraryError> {
     open()?.remember_volume(Volume::new(40))?;
 
     assert_eq!(Some(Volume::new(40)), open()?.remembered_volume()?);
+    Ok(())
+}
+
+#[test]
+fn keeps_where_the_listening_was_left_between_launches() -> Result<(), LibraryError> {
+    let path = database("resume");
+    let open = || SqliteLibrary::open(&path).map_err(|error| LibraryError(error.0));
+    assert_eq!(None, open()?.remembered_resume_point()?);
+    let point = ResumePoint::new(track("a"), Duration::from_secs(40));
+
+    open()?.remember_resume_point(&point)?;
+
+    assert_eq!(Some(point), open()?.remembered_resume_point()?);
     Ok(())
 }
 

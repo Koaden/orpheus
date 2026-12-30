@@ -156,6 +156,14 @@ impl Queue {
             && self.position + 1 == self.order.len()
     }
 
+    /// Moves forward to a track still to come, at its place among `tracks`.
+    pub fn skip_to(&mut self, position: usize) -> Result<(), QueueError> {
+        for _ in 0..=self.coming_place(position)? {
+            self.skip();
+        }
+        Ok(())
+    }
+
     /// Takes out a track still to come, at its place among `tracks`.
     pub fn remove(&mut self, position: usize) -> Result<(), QueueError> {
         let place = self.coming_place(position)?;

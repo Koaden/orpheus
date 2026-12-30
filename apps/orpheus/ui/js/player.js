@@ -242,7 +242,8 @@ const actions = {
     // Shown at once: what the player says follows.
     toggles += 1;
     showPaused(!paused);
-    return run("toggle_pause");
+    // What was left at the last launch has its stream to find before it plays.
+    return paused ? run("toggle_pause") : start("toggle_pause");
   },
   next: async () => {
     const { answer } = await start("next");

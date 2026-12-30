@@ -22,7 +22,6 @@ FAST_STREAM = stream_options("visionos")
 FAST_ATTEMPTS = 3
 # AAC, never seen refused.
 RELIABLE_STREAM = stream_options("tv_simply")
-ENTRY_FIELDS = ("id", "title", "channel", "uploader", "duration")
 PLAYABLE_RESULTS = ("song", "video")
 SEARCHED_KINDS = ("songs", "videos", "artists", "albums")
 FOUND_ARTISTS = 3
@@ -79,12 +78,6 @@ def is_playable(stream_url):
 
 def watch_url(video_id):
     return f"https://www.youtube.com/watch?v={video_id}"
-
-
-def listing(url, limit):
-    info = extract(url, extract_flat="in_playlist", noplaylist=False, playlistend=limit)
-    entries = info.get("entries") or []
-    return {"entries": [{f: entry.get(f) for f in ENTRY_FIELDS} for entry in entries]}
 
 
 def results_or_none(lookup):
@@ -148,6 +141,33 @@ def album_entry(result, artist, kind):
     }
 
 
+def clock_seconds(length):
+    """The seconds of a length written "4:05" or "1:02:03"."""
+    if not length:
+        return None
+    seconds = 0
+    for part in length.split(":"):
+        seconds = seconds * 60 + int(part)
+    return seconds
+
+
+def radio(video_id, limit, catalog=_music):
+    """What YouTube Music plays after a track, each with its artists."""
+    mix = catalog.get_watch_playlist(video_id, playlistId=f"RD{video_id}", limit=limit)
+    entries = [
+        track_entry(
+            {
+                **track,
+                "thumbnails": track.get("thumbnail"),
+                "duration_seconds": clock_seconds(track.get("length")),
+            }
+        )
+        for track in mix["tracks"]
+        if track.get("videoId") and track.get("title")
+    ]
+    return {"entries": entries[:limit]}
+
+
 def search(query, limit, find=_music.search):
     """The results in YouTube Music's own order, the playlists left out."""
     # The unfiltered results mostly come without their details, the filtered ones have them.
@@ -194,7 +214,7 @@ def artist(artist_id, catalog=_music):
     return {
         "name": page["name"],
         "cover": cover_url(page.get("thumbnails")),
-        "subscribers": page.get("subscribers"),
+        "album_count": album_count(page, catalog),
         "entries": [track_entry(t) for t in popular if t.get("videoId")][:POPULAR_TRACKS],
         "albums": [
             album_entry(result, page["name"], kind)
@@ -202,6 +222,16 @@ def artist(artist_id, catalog=_music):
             for result in (page.get(section) or {}).get("results") or []
         ],
     }
+
+
+def album_count(page, catalog):
+    """The artist page only shows the first albums: the others are asked for."""
+    section = page.get("albums") or {}
+    if not section.get("params"):
+        return len(section.get("results") or [])
+    with contextlib.suppress(Exception):
+        return len(catalog.get_artist_albums(section["browseId"], section["params"], limit=None))
+    return None
 
 
 def has_artist_page(artist_id, catalog=_music):
@@ -281,8 +311,7 @@ def answer(request):
         case "search":
             return search(request["query"], request["limit"])
         case "radio":
-            video_id = request["video_id"]
-            return listing(f"{watch_url(video_id)}&list=RD{video_id}", request["limit"])
+            return radio(request["video_id"], request["limit"])
         case "artist":
             return artist(request["artist_id"])
         case "artist_page":

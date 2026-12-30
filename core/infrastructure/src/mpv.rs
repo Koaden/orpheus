@@ -106,13 +106,14 @@ fn is_not_ready(error: &io::Error) -> bool {
 }
 
 impl AudioPlayer for MpvAudioPlayer {
-    fn play(&mut self, _track: &Track, url: &StreamUrl) -> Result<(), PlayerError> {
+    fn play(&mut self, _track: &Track, url: &StreamUrl, from: Duration) -> Result<(), PlayerError> {
         self.stop();
         let process = Command::new(&self.program)
             .args(&self.leading_args)
             .args(["--no-video", "--no-terminal", "--ytdl=no"])
             .arg(format!("--input-ipc-server={}", self.pipe))
             .arg(format!("--volume={}", self.volume.percent()))
+            .arg(format!("--start={}", from.as_secs_f64()))
             .arg("--")
             .arg(&url.0)
             .stdin(Stdio::null())

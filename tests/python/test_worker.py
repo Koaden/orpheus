@@ -196,6 +196,22 @@ class ArtistLinkTest(unittest.TestCase):
             worker.track_entry(song)["credits"],
         )
 
+    def test_counts_the_albums_the_artist_page_leaves_out(self):
+        class Prolific(Catalog):
+            def get_artist(self, artist_id):
+                albums = {"browseId": "all", "params": "more", "results": [{}]}
+                return {"name": "Band", "albums": albums}
+
+            def get_artist_albums(self, browse_id, params, limit):
+                return [{}] * 12
+
+        self.assertEqual(12, worker.album_count(Prolific().get_artist("artist"), Prolific()))
+
+    def test_does_not_count_albums_it_cannot_all_see(self):
+        page = {"albums": {"browseId": "all", "params": "more", "results": [{}]}}
+
+        self.assertIsNone(worker.album_count(page, Catalog()))
+
     def test_says_that_a_channel_has_no_artist_page(self):
         class Channel:
             def get_artist(self, artist_id):
@@ -211,6 +227,29 @@ class ArtistLinkTest(unittest.TestCase):
 
         self.assertEqual({"found": False}, worker.has_artist_page("channel", catalog=Channel()))
         self.assertEqual({"found": True}, worker.has_artist_page("artist", catalog=Catalog()))
+
+
+class RadioTest(unittest.TestCase):
+    class Mix:
+        def get_watch_playlist(self, video_id, playlistId, limit):
+            queen = {"name": "Queen", "id": "UCqueen"}
+            bowie = {"name": "David Bowie", "id": "UCbowie"}
+            track = {
+                "videoId": "abc",
+                "title": "Under Pressure",
+                "length": "1:02:03",
+                "artists": [queen, bowie],
+                "album": {"id": "MPREb_hot", "name": "Hot Space"},
+            }
+            return {"tracks": [track, {**track, "videoId": "def"}]}
+
+    def test_names_each_artist_of_the_tracks_that_follow(self):
+        [first] = worker.radio(video_id="abc", limit=1, catalog=self.Mix())["entries"]
+
+        self.assertEqual("Queen, David Bowie", first["channel"])
+        self.assertEqual(["UCqueen", "UCbowie"], [c["artist_id"] for c in first["credits"]])
+        self.assertEqual(3723, first["duration"])
+        self.assertEqual("MPREb_hot", first["album"])
 
 
 class PageTest(unittest.TestCase):

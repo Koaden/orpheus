@@ -28,8 +28,8 @@ pub struct Artist {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArtistPage {
     pub artist: Artist,
-    /// As the catalog words it, such as "650K".
-    pub subscribers: Option<String>,
+    /// Unknown when the catalog did not tell them all.
+    pub album_count: Option<u32>,
     /// The popular ones.
     pub tracks: Vec<Track>,
     pub albums: Vec<Album>,
