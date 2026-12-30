@@ -29,7 +29,7 @@ const APPEND: &str = "
 ";
 
 impl SqliteLibrary {
-    fn change(
+    pub(super) fn change(
         &mut self,
         kind: &str,
         payload: &serde_json::Value,

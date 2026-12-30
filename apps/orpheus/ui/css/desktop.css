@@ -202,6 +202,26 @@
     padding: var(--space-2) var(--space-6) var(--space-3);
   }
 
+  .artist-hero {
+    min-height: 260px;
+  }
+
+  #album-art {
+    margin-left: 0;
+  }
+
+  #library .cover.round {
+    border-radius: var(--radius-full);
+  }
+
+  #library .row-mark {
+    display: none;
+  }
+
+  .shelf .card {
+    width: 160px;
+  }
+
   .hero-head .cover {
     width: 176px;
     height: 176px;

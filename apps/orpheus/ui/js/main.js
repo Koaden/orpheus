@@ -1,3 +1,5 @@
+import { openAlbumPage } from "./album.js";
+import { openArtistPage } from "./artist.js";
 import { closeOnSwipeDown } from "./drag.js";
 import { desktop, element } from "./dom.js";
 import { openHome } from "./home.js";
@@ -41,6 +43,8 @@ listenToSaveButtons();
 followDownloads();
 openLibrary();
 openPlaylistPage();
+openArtistPage();
+openAlbumPage();
 openPlayer();
 openQueue();
 follow().then(reloadPlaylists);

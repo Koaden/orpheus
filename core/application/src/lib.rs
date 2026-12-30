@@ -1,6 +1,7 @@
 //! Use cases, built on the domain ports.
 
 mod download_tracks;
+mod edit_collection;
 mod edit_playlists;
 mod local_first;
 mod log_listens;
@@ -11,6 +12,7 @@ mod session;
 mod stream_cache;
 
 pub use download_tracks::{DownloadTracks, DownloadTracksError};
+pub use edit_collection::EditCollection;
 pub use edit_playlists::{EditPlaylists, EditPlaylistsError};
 pub use local_first::LocalFirst;
 pub use log_listens::LogListens;

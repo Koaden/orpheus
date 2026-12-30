@@ -39,6 +39,12 @@ export function sizeOf(count) {
   return text(count === 1 ? "playlist.song" : "playlist.songs", { count });
 }
 
+export function lengthOf(seconds) {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return text("playlist.minutes", { minutes });
+  return text("playlist.hours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+}
+
 /** The liked songs have a heart, the others the cover of their first track. */
 export function artOf(playlist) {
   if (playlist.id !== LIKED) return coverImage(playlist.cover);

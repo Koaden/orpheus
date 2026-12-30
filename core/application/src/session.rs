@@ -1,9 +1,11 @@
 use orpheus_domain::{
-    AudioPlayer, CatalogError, DownloadLibrary, HistoryError, LibraryError, ListeningHistory,
+    Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, AudioPlayer, CatalogError,
+    CollectionLibrary, Discography, DownloadLibrary, HistoryError, LibraryError, ListeningHistory,
     PlaylistId, PlaylistLibrary, PlaylistName, Queue, Randomness, Repeat, StreamResolver, Track,
     TrackCatalog, TrackId, Volume, VolumeControl, VolumeMemory,
 };
 
+use crate::edit_collection::EditCollection;
 use crate::edit_playlists::EditPlaylists;
 use crate::log_listens::LogListens;
 use crate::play_queue::{PlayQueue, PlayQueueError};
@@ -22,6 +24,10 @@ pub enum Origin {
     /// None for the liked songs.
     Playlist(Option<PlaylistName>),
     Downloads,
+    /// The popular tracks of an artist, by name.
+    Artist(String),
+    /// The title of an album.
+    Album(String),
 }
 
 /// What a listener does in any interface: it keeps the results of the last search and
@@ -29,8 +35,10 @@ pub enum Origin {
 pub struct Session<C, R, P, N, L> {
     pub play_track: PlayTrack<R, P>,
     pub playlists: EditPlaylists<L>,
+    pub collection: EditCollection<L>,
     play_queue: PlayQueue<C, N>,
     search_tracks: SearchTracks<C>,
+    discography: C,
     log_listens: LogListens<L>,
     /// What is kept between launches.
     library: L,
@@ -41,33 +49,52 @@ pub struct Session<C, R, P, N, L> {
     source: Option<Origin>,
     /// The tracks of the list last opened, which can be picked from too.
     opened: Vec<Track>,
+    found_artists: Vec<Artist>,
+    found_albums: Vec<Album>,
+    /// The pages last opened, kept so that playing from one does not load it again.
+    artist_page: Option<ArtistPage>,
+    album_page: Option<AlbumPage>,
 }
 
 impl<C, R, P, N, L> Session<C, R, P, N, L>
 where
-    C: TrackCatalog + Clone + Send + 'static,
+    C: TrackCatalog + Discography + Clone + Send + 'static,
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
     N: Randomness,
-    L: ListeningHistory + PlaylistLibrary + DownloadLibrary + Clone,
+    L: ListeningHistory + PlaylistLibrary + DownloadLibrary + CollectionLibrary + Clone,
 {
     pub fn new(catalog: C, resolver: R, player: P, randomness: N, library: L) -> Self {
         Self {
             play_track: PlayTrack::new(resolver, player),
             playlists: EditPlaylists::new(library.clone()),
+            collection: EditCollection::new(library.clone()),
             play_queue: PlayQueue::new(catalog.clone(), randomness),
-            search_tracks: SearchTracks::new(catalog),
+            search_tracks: SearchTracks::new(catalog.clone()),
+            discography: catalog,
             log_listens: LogListens::new(library.clone()),
             library,
             results: Vec::new(),
             query: String::new(),
             source: None,
             opened: Vec::new(),
+            found_artists: Vec::new(),
+            found_albums: Vec::new(),
+            artist_page: None,
+            album_page: None,
         }
     }
 
     pub fn results(&self) -> &[Track] {
         &self.results
+    }
+
+    pub fn found_artists(&self) -> &[Artist] {
+        &self.found_artists
+    }
+
+    pub fn found_albums(&self) -> &[Album] {
+        &self.found_albums
     }
 
     /// Later searches leave it as it is.
@@ -80,7 +107,10 @@ where
     }
 
     pub fn search(&mut self, query: &str) -> Result<(), CatalogError> {
-        self.results = self.search_tracks.run(query)?;
+        let found = self.search_tracks.run(query)?;
+        self.results = found.tracks;
+        self.found_artists = found.artists;
+        self.found_albums = found.albums;
         query.clone_into(&mut self.query);
         self.play_track.preload(&self.results);
         Ok(())
@@ -133,18 +163,53 @@ where
         index: usize,
     ) -> Result<(), SessionError> {
         let tracks = self.playlists.tracks(playlist)?;
-        if index >= tracks.len() {
-            return Err(SessionError::UnknownTrack);
-        }
         let name = self
             .playlists
             .all()?
             .into_iter()
             .find(|listed| listed.id == *playlist)
             .and_then(|listed| listed.name);
-        self.play_queue.play(tracks, index, &mut self.play_track)?;
-        self.source = Some(Origin::Playlist(name));
-        Ok(())
+        self.play_list(tracks, index, Origin::Playlist(name))
+    }
+
+    pub fn open_artist(&mut self, id: &ArtistId) -> Result<&ArtistPage, CatalogError> {
+        let page = match self.artist_page.take() {
+            Some(page) if page.artist.id == *id => page,
+            _ => self.discography.artist(id)?,
+        };
+        Ok(self.artist_page.insert(page))
+    }
+
+    pub fn open_album(&mut self, id: &AlbumId) -> Result<&AlbumPage, CatalogError> {
+        let page = match self.album_page.take() {
+            Some(page) if page.album.id == *id => page,
+            _ => self.discography.album(id)?,
+        };
+        Ok(self.album_page.insert(page))
+    }
+
+    pub fn play_artist(&mut self, id: &ArtistId, index: usize) -> Result<(), SessionError> {
+        let page = self.open_artist(id).map_err(PlayQueueError::from)?;
+        let (tracks, name) = (page.tracks.clone(), page.artist.name.clone());
+        self.play_list(tracks, index, Origin::Artist(name))
+    }
+
+    pub fn play_album(&mut self, id: &AlbumId, index: usize) -> Result<(), SessionError> {
+        let page = self.open_album(id).map_err(PlayQueueError::from)?;
+        let (tracks, title) = (page.tracks.clone(), page.album.title.clone());
+        self.play_list(tracks, index, Origin::Album(title))
+    }
+
+    pub fn follow_artist(&mut self, id: &ArtistId) -> Result<(), SessionError> {
+        let page = self.open_artist(id).map_err(PlayQueueError::from)?;
+        let artist = page.artist.clone();
+        Ok(self.collection.follow(&artist)?)
+    }
+
+    pub fn save_album(&mut self, id: &AlbumId) -> Result<(), SessionError> {
+        let page = self.open_album(id).map_err(PlayQueueError::from)?;
+        let album = page.album.clone();
+        Ok(self.collection.save(&album)?)
     }
 
     /// The downloaded tracks, most recent first.
@@ -154,12 +219,7 @@ where
 
     pub fn play_downloads(&mut self, index: usize) -> Result<(), SessionError> {
         let tracks = self.library.downloads()?;
-        if index >= tracks.len() {
-            return Err(SessionError::UnknownTrack);
-        }
-        self.play_queue.play(tracks, index, &mut self.play_track)?;
-        self.source = Some(Origin::Downloads);
-        Ok(())
+        self.play_list(tracks, index, Origin::Downloads)
     }
 
     /// To call once a track was downloaded or removed: it is played from elsewhere.
@@ -193,9 +253,13 @@ where
     /// A track shown somewhere: in a list, the results, the queue or the history.
     pub fn shown_track(&self, track_id: &str) -> Result<Track, SessionError> {
         let is_it = |track: &&Track| track.id.to_string() == track_id;
+        let artist_tracks = self.artist_page.iter().flat_map(|page| &page.tracks);
+        let album_tracks = self.album_page.iter().flat_map(|page| &page.tracks);
         let shown = self
             .opened
             .iter()
+            .chain(artist_tracks)
+            .chain(album_tracks)
             .chain(&self.results)
             .chain(self.queue().tracks())
             .chain(self.play_track.current())
@@ -265,6 +329,20 @@ where
             .ok_or(SessionError::UnknownTrack)?;
         self.play_queue.play(vec![track], 0, &mut self.play_track)?;
         self.source = None;
+        Ok(())
+    }
+
+    fn play_list(
+        &mut self,
+        tracks: Vec<Track>,
+        index: usize,
+        source: Origin,
+    ) -> Result<(), SessionError> {
+        if index >= tracks.len() {
+            return Err(SessionError::UnknownTrack);
+        }
+        self.play_queue.play(tracks, index, &mut self.play_track)?;
+        self.source = Some(source);
         Ok(())
     }
 

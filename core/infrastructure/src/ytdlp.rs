@@ -3,14 +3,17 @@ use std::time::Duration;
 use std::{fs, io};
 
 use orpheus_domain::{
-    CatalogError, DownloadError, ResolveError, Source, StreamNeed, StreamResolver, StreamUrl,
-    Track, TrackCatalog, TrackFiles,
+    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, DownloadError,
+    ResolveError, SearchResults, Source, StreamNeed, StreamResolver, StreamUrl, Track,
+    TrackCatalog, TrackFiles,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+mod pages;
 mod process;
 
+pub use pages::{parse_album, parse_artist, parse_search};
 pub use process::{Workers, read_answer};
 
 /// Carries a request to `worker.py` and brings back its answer.
@@ -55,19 +58,33 @@ impl<B: YtDlpBridge> YtDlp<B> {
         }
     }
 
-    fn tracks(&self, request: Value) -> Result<Vec<Track>, CatalogError> {
-        parse_tracks(self.bridge.ask(&request).map_err(CatalogError)?)
+    fn catalog(&self, request: Value) -> Result<Value, CatalogError> {
+        self.bridge.ask(&request).map_err(CatalogError)
     }
 }
 
 impl<B: YtDlpBridge> TrackCatalog for YtDlp<B> {
-    fn search(&self, query: &str) -> Result<Vec<Track>, CatalogError> {
-        self.tracks(json!({"op": "search", "query": query, "limit": SEARCH_RESULTS}))
+    fn search(&self, query: &str) -> Result<SearchResults, CatalogError> {
+        let request = json!({"op": "search", "query": query, "limit": SEARCH_RESULTS});
+        parse_search(self.catalog(request)?)
     }
 
     fn radio(&self, seed: &Track) -> Result<Vec<Track>, CatalogError> {
         let Source::YouTube { video_id } = &seed.source;
-        self.tracks(json!({"op": "radio", "video_id": video_id, "limit": RADIO_SIZE}))
+        let request = json!({"op": "radio", "video_id": video_id, "limit": RADIO_SIZE});
+        parse_tracks(self.catalog(request)?)
+    }
+}
+
+impl<B: YtDlpBridge> Discography for YtDlp<B> {
+    fn artist(&self, id: &ArtistId) -> Result<ArtistPage, CatalogError> {
+        let request = json!({"op": "artist", "artist_id": id.to_string()});
+        parse_artist(id, self.catalog(request)?)
+    }
+
+    fn album(&self, id: &AlbumId) -> Result<AlbumPage, CatalogError> {
+        let request = json!({"op": "album", "album_id": id.to_string()});
+        parse_album(id, self.catalog(request)?)
     }
 }
 
@@ -127,6 +144,8 @@ struct Entry {
     uploader: Option<String>,
     duration: Option<f64>,
     cover: Option<String>,
+    artist_id: Option<String>,
+    album: Option<String>,
 }
 
 pub fn parse_tracks(answer: Value) -> Result<Vec<Track>, CatalogError> {
@@ -143,7 +162,10 @@ fn to_track(entry: Entry) -> Option<Track> {
         .and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
     let source = Source::YouTube { video_id: entry.id };
     let cover = entry.cover.unwrap_or_else(|| video_cover(&source));
-    Some(Track::new(entry.title?, artist, duration, source).with_cover(cover))
+    let mut track = Track::new(entry.title?, artist, duration, source).with_cover(cover);
+    track.artist_id = entry.artist_id.map(ArtistId::new);
+    track.album = entry.album.map(AlbumId::new);
+    Some(track)
 }
 
 /// The frame of the video, whose middle square is the art of a song.

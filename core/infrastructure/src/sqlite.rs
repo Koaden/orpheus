@@ -6,13 +6,15 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use orpheus_domain::{
-    HistoryError, LibraryError, Listen, ListeningHistory, Source, Track, Volume, VolumeMemory,
+    AlbumId, ArtistId, HistoryError, LibraryError, Listen, ListeningHistory, Source, Track, Volume,
+    VolumeMemory,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::ytdlp::video_cover;
 
+mod collection;
 mod downloads;
 mod playlists;
 
@@ -48,6 +50,12 @@ const SCHEMA: &str = "
         payload TEXT NOT NULL,
         file TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS collection (
+        kind TEXT NOT NULL,
+        id TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (kind, id)
+    );
     PRAGMA user_version = 1;
     COMMIT;
 ";
@@ -79,6 +87,8 @@ struct StoredTrack {
     seconds: Option<u64>,
     /// Missing from the events written before covers were kept.
     cover: Option<String>,
+    artist_id: Option<String>,
+    album: Option<String>,
 }
 
 impl From<&Track> for StoredTrack {
@@ -90,6 +100,8 @@ impl From<&Track> for StoredTrack {
             artist: track.artist.clone(),
             seconds: track.duration.map(|duration| duration.as_secs()),
             cover: track.cover.clone(),
+            artist_id: track.artist_id.as_ref().map(ToString::to_string),
+            album: track.album.as_ref().map(ToString::to_string),
         }
     }
 }
@@ -101,7 +113,10 @@ impl From<StoredTrack> for Track {
         };
         let duration = stored.seconds.map(Duration::from_secs);
         let cover = stored.cover.unwrap_or_else(|| video_cover(&source));
-        Self::new(stored.title, stored.artist, duration, source).with_cover(cover)
+        let mut track = Self::new(stored.title, stored.artist, duration, source).with_cover(cover);
+        track.artist_id = stored.artist_id.map(ArtistId::new);
+        track.album = stored.album.map(AlbumId::new);
+        track
     }
 }
 

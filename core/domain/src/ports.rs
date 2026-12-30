@@ -1,4 +1,6 @@
 mod audio_player;
+mod collection_library;
+mod discography;
 mod download_library;
 mod listening_history;
 mod playlist_library;
@@ -9,6 +11,8 @@ mod track_files;
 mod volume_memory;
 
 pub use audio_player::{AudioPlayer, PlayerStatus, VolumeControl};
+pub use collection_library::CollectionLibrary;
+pub use discography::Discography;
 pub use download_library::DownloadLibrary;
 pub use listening_history::ListeningHistory;
 pub use playlist_library::PlaylistLibrary;

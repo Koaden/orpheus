@@ -1,4 +1,4 @@
-use orpheus_domain::{CatalogError, Track, TrackCatalog};
+use orpheus_domain::{CatalogError, SearchResults, TrackCatalog};
 
 pub struct SearchTracks<C> {
     catalog: C,
@@ -9,7 +9,7 @@ impl<C: TrackCatalog> SearchTracks<C> {
         Self { catalog }
     }
 
-    pub fn run(&self, query: &str) -> Result<Vec<Track>, CatalogError> {
+    pub fn run(&self, query: &str) -> Result<SearchResults, CatalogError> {
         self.catalog.search(query)
     }
 }

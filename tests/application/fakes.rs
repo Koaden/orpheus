@@ -6,10 +6,11 @@ use std::time::Duration;
 
 use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
-    AudioPlayer, CatalogError, DownloadError, DownloadLibrary, HistoryError, LibraryError, Listen,
-    ListeningHistory, PlayerError, PlayerStatus, Playlist, PlaylistId, PlaylistLibrary,
-    PlaylistName, ResolveError, StreamNeed, StreamResolver, StreamUrl, Track, TrackCatalog,
-    TrackFiles, TrackId, Volume, VolumeControl, VolumeMemory,
+    Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, AudioPlayer, CatalogError,
+    CollectionLibrary, Discography, DownloadError, DownloadLibrary, HistoryError, LibraryError,
+    Listen, ListeningHistory, PlayerError, PlayerStatus, Playlist, PlaylistId, PlaylistLibrary,
+    PlaylistName, ResolveError, SearchResults, StreamNeed, StreamResolver, StreamUrl, Track,
+    TrackCatalog, TrackFiles, TrackId, Volume, VolumeControl, VolumeMemory,
 };
 use orpheus_tests::AlwaysFirst;
 
@@ -17,15 +18,32 @@ use orpheus_tests::AlwaysFirst;
 pub struct FixedCatalog {
     pub found: Vec<Track>,
     pub radio: Vec<Track>,
+    pub artist: Option<ArtistPage>,
+    pub album: Option<AlbumPage>,
 }
 
 impl TrackCatalog for FixedCatalog {
-    fn search(&self, _query: &str) -> Result<Vec<Track>, CatalogError> {
-        Ok(self.found.clone())
+    fn search(&self, _query: &str) -> Result<SearchResults, CatalogError> {
+        Ok(SearchResults {
+            tracks: self.found.clone(),
+            ..SearchResults::default()
+        })
     }
 
     fn radio(&self, _seed: &Track) -> Result<Vec<Track>, CatalogError> {
         Ok(self.radio.clone())
+    }
+}
+
+impl Discography for FixedCatalog {
+    fn artist(&self, _id: &ArtistId) -> Result<ArtistPage, CatalogError> {
+        let page = self.artist.clone();
+        page.ok_or_else(|| CatalogError("no such artist".into()))
+    }
+
+    fn album(&self, _id: &AlbumId) -> Result<AlbumPage, CatalogError> {
+        let page = self.album.clone();
+        page.ok_or_else(|| CatalogError("no such album".into()))
     }
 }
 
@@ -41,7 +59,11 @@ pub fn with_radio(
     radio: Vec<Track>,
     player: &RecordingPlayer,
 ) -> Result<Listener, SessionError> {
-    let catalog = FixedCatalog { found, radio };
+    let catalog = FixedCatalog {
+        found,
+        radio,
+        ..FixedCatalog::default()
+    };
     let history = MemoryLibrary::default();
     let mut session = Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, history);
     session.search("query").map_err(PlayQueueError::from)?;
@@ -152,6 +174,8 @@ pub struct MemoryLibrary {
     pub downloads: MemoryDownloads,
     listens: Rc<RefCell<Vec<Listen>>>,
     held: Rc<RefCell<Option<Listen>>>,
+    artists: Rc<RefCell<Vec<Artist>>>,
+    albums: Rc<RefCell<Vec<Album>>>,
 }
 
 impl MemoryLibrary {
@@ -288,6 +312,36 @@ impl DownloadLibrary for MemoryLibrary {
 
     fn forget_download(&mut self, track: &TrackId) -> Result<(), LibraryError> {
         self.downloads.forget_download(track)
+    }
+}
+
+impl CollectionLibrary for MemoryLibrary {
+    fn followed_artists(&self) -> Result<Vec<Artist>, LibraryError> {
+        Ok(self.artists.borrow().clone())
+    }
+
+    fn follow_artist(&mut self, artist: &Artist) -> Result<(), LibraryError> {
+        self.artists.borrow_mut().push(artist.clone());
+        Ok(())
+    }
+
+    fn unfollow_artist(&mut self, artist: &ArtistId) -> Result<(), LibraryError> {
+        self.artists.borrow_mut().retain(|kept| kept.id != *artist);
+        Ok(())
+    }
+
+    fn saved_albums(&self) -> Result<Vec<Album>, LibraryError> {
+        Ok(self.albums.borrow().clone())
+    }
+
+    fn save_album(&mut self, album: &Album) -> Result<(), LibraryError> {
+        self.albums.borrow_mut().push(album.clone());
+        Ok(())
+    }
+
+    fn remove_album(&mut self, album: &AlbumId) -> Result<(), LibraryError> {
+        self.albums.borrow_mut().retain(|kept| kept.id != *album);
+        Ok(())
     }
 }
 

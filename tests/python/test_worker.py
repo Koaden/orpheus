@@ -140,6 +140,61 @@ class SearchTest(unittest.TestCase):
 
         self.assertIsNone(self.search(ranked)[0]["cover"])
 
+    def test_lists_the_artists_and_albums_apart(self):
+        found = {
+            "artists": [{"browseId": "artist", "artist": "Band"}],
+            "albums": [{"browseId": "album", "title": "Moments", "artists": [{"name": "Band"}]}],
+        }
+
+        answer = worker.search("query", 10, find=lambda query, filter: found.get(filter, []))
+
+        self.assertEqual(["Band"], [artist["name"] for artist in answer["artists"]])
+        self.assertEqual(
+            [("Moments", "Band")], [(a["title"], a["artist"]) for a in answer["albums"]]
+        )
+
+
+class Catalog:
+    def __init__(self, has_playlist=True):
+        self.has_playlist = has_playlist
+
+    def get_artist(self, artist_id):
+        return {
+            "name": "Band",
+            "songs": {"browseId": "popular", "results": [result("song", "listed")]},
+            "singles": {"results": [{"browseId": "single", "title": "One"}]},
+        }
+
+    def get_playlist(self, playlist_id, limit):
+        if not self.has_playlist:
+            raise OSError("unreachable")
+        return {"tracks": [result("song", "timed", duration_seconds=187)]}
+
+    def get_album(self, album_id):
+        return {
+            "title": "Moments",
+            "artists": [{"id": "artist", "name": "Band"}],
+            "tracks": [result("song", "a"), result("song", "gone", isAvailable=False)],
+        }
+
+
+class PageTest(unittest.TestCase):
+    def test_takes_the_popular_tracks_with_their_durations(self):
+        page = worker.artist("artist", catalog=Catalog())
+
+        self.assertEqual(187, page["entries"][0]["duration"])
+        self.assertEqual([("One", "Single")], [(a["title"], a["kind"]) for a in page["albums"]])
+
+    def test_keeps_the_popular_tracks_without_their_playlist(self):
+        page = worker.artist("artist", catalog=Catalog(has_playlist=False))
+
+        self.assertEqual(["listed"], [entry["id"] for entry in page["entries"]])
+
+    def test_lists_the_tracks_of_an_album_that_can_be_played(self):
+        page = worker.album("album", catalog=Catalog())
+
+        self.assertEqual([("a", "album")], [(e["id"], e["album"]) for e in page["entries"]])
+
 
 if __name__ == "__main__":
     unittest.main()

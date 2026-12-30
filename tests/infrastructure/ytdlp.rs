@@ -1,8 +1,10 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
-use orpheus_domain::{CatalogError, ResolveError, Source, StreamNeed, StreamResolver, Track};
-use orpheus_infrastructure::{YtDlp, YtDlpBridge, parse_tracks};
+use orpheus_domain::{
+    AlbumId, ArtistId, CatalogError, ResolveError, Source, StreamNeed, StreamResolver, Track,
+};
+use orpheus_infrastructure::{YtDlp, YtDlpBridge, parse_album, parse_search, parse_tracks};
 use orpheus_tests::track;
 use serde_json::{Value, json};
 
@@ -90,5 +92,33 @@ fn prefers_the_art_found_by_the_catalog_to_the_frame_of_the_video() -> Result<()
     let tracks = parse_tracks(answer)?;
 
     assert_eq!(Some("https://art"), tracks[0].cover.as_deref());
+    Ok(())
+}
+
+#[test]
+fn tells_which_artist_and_album_a_found_track_comes_from() -> Result<(), CatalogError> {
+    let answer = json!({"entries": [
+        {"id": "abc", "title": "Song", "artist_id": "artist", "album": "album"}
+    ]});
+
+    let found = parse_search(answer)?;
+
+    assert_eq!(Some(ArtistId::new("artist")), found.tracks[0].artist_id);
+    assert_eq!(Some(AlbumId::new("album")), found.tracks[0].album);
+    Ok(())
+}
+
+#[test]
+fn reads_an_album_under_the_identifier_it_was_asked_with() -> Result<(), CatalogError> {
+    let answer = json!({
+        "title": "Moments", "artist": "Band", "artist_id": "artist", "kind": "Album",
+        "year": "2019", "entries": [{"id": "abc", "title": "Song"}]
+    });
+
+    let page = parse_album(&AlbumId::new("album"), answer)?;
+
+    assert_eq!("album", page.album.id.to_string());
+    assert_eq!(Some(ArtistId::new("artist")), page.artist_id);
+    assert_eq!(1, page.tracks.len());
     Ok(())
 }
