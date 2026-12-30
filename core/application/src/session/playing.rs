@@ -1,12 +1,8 @@
 //! What the session puts in the queue, and how it moves through it.
 
-use orpheus_domain::{
-    AlbumId, ArtistId, AudioPlayer, CollectionLibrary, Discography, DownloadLibrary,
-    ListeningHistory, PlaylistId, PlaylistLibrary, PlaylistName, Randomness, Repeat, ResumeMemory,
-    StreamResolver, Track, TrackCatalog, TrackId,
-};
+use orpheus_domain::{AlbumId, ArtistId, PlaylistId, PlaylistName, Repeat, Track, TrackId};
 
-use super::{Session, SessionError};
+use super::{Ports, Session, SessionError};
 use crate::play_queue::PlayQueueError;
 
 /// What the queue was started from.
@@ -26,19 +22,7 @@ pub enum Origin {
     Album(String),
 }
 
-impl<C, R, P, N, L> Session<C, R, P, N, L>
-where
-    C: TrackCatalog + Discography + Clone + Send + 'static,
-    R: StreamResolver + Send + Sync + 'static,
-    P: AudioPlayer,
-    N: Randomness,
-    L: ListeningHistory
-        + PlaylistLibrary
-        + DownloadLibrary
-        + CollectionLibrary
-        + ResumeMemory
-        + Clone,
-{
+impl<P: Ports> Session<P> {
     /// Plays one result, which the radio follows.
     pub fn play(&mut self, index: usize) -> Result<(), SessionError> {
         let track = self.result(index)?;

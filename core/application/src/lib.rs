@@ -32,5 +32,5 @@ pub use play_track::{PlayTrack, PlayTrackError};
 pub use problem::Problem;
 pub use read_lyrics::ReadLyrics;
 pub use search_tracks::SearchTracks;
-pub use session::{Origin, Session, SessionError};
+pub use session::{Library, Origin, Ports, Session, SessionError};
 pub use stream_cache::StreamCache;

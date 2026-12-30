@@ -1,8 +1,10 @@
-use orpheus_application::{Origin, Session, SessionError};
+use orpheus_application::{Origin, SessionError};
 use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage};
-use orpheus_tests::{AlwaysFirst, album_id, artist_id, track};
+use orpheus_tests::{album_id, artist_id, track};
 
-use crate::fakes::{FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId};
+use crate::fakes::{
+    FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId, open_session,
+};
 
 fn album() -> Album {
     Album {
@@ -39,7 +41,7 @@ fn browsing(player: &RecordingPlayer) -> Listener {
         ..FixedCatalog::default()
     };
     let library = MemoryLibrary::default();
-    Session::new(catalog, UrlFromId, player.clone(), AlwaysFirst, library)
+    open_session(catalog, UrlFromId, player, library)
 }
 
 #[test]

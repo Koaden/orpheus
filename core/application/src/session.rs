@@ -1,7 +1,6 @@
 use orpheus_domain::{
-    AlbumId, AlbumPage, ArtistId, ArtistPage, AudioPlayer, CatalogError, CollectionLibrary,
-    Discography, DownloadLibrary, LibraryError, ListeningHistory, PlaylistId, PlaylistLibrary,
-    PlaylistName, Queue, Randomness, ResumeMemory, StreamResolver, Track, TrackCatalog, TrackId,
+    AlbumId, AlbumPage, ArtistId, ArtistPage, AudioPlayer, CatalogError, LibraryError, PlaylistId,
+    PlaylistName, Queue, StreamResolver, Track, TrackId,
 };
 
 use crate::browsing::Browsing;
@@ -18,23 +17,25 @@ const READY_AHEAD: usize = 3;
 
 pub use error::SessionError;
 pub use playing::Origin;
+pub use ports::{Library, Ports};
 
 mod error;
 mod listening;
 mod playing;
+mod ports;
 
 /// What a listener does in any interface: it ties the use cases together, where one
 /// needs what another holds.
-pub struct Session<C, R, P, N, L> {
-    pub browsing: Browsing<C>,
-    pub playlists: EditPlaylists<L>,
-    pub collection: EditCollection<L>,
-    pub on_device: OnDevice<L>,
-    play_queue: PlayQueue<C, R, P, N>,
-    log_listens: LogListens<L>,
-    resume_point: KeepResumePoint<L>,
+pub struct Session<P: Ports> {
+    pub browsing: Browsing<P::Catalog>,
+    pub playlists: EditPlaylists<P::Library>,
+    pub collection: EditCollection<P::Library>,
+    pub on_device: OnDevice<P::Library>,
+    play_queue: PlayQueue<P::Catalog, P::Resolver, P::Player, P::Randomness>,
+    log_listens: LogListens<P::Library>,
+    resume_point: KeepResumePoint<P::Library>,
     /// What is kept between launches.
-    library: L,
+    library: P::Library,
     source: Option<Origin>,
     /// The shuffle chosen on the player, for what has no choice of its own.
     shuffle: bool,
@@ -42,20 +43,14 @@ pub struct Session<C, R, P, N, L> {
     opened: Vec<Track>,
 }
 
-impl<C, R, P, N, L> Session<C, R, P, N, L>
-where
-    C: TrackCatalog + Discography + Clone + Send + 'static,
-    R: StreamResolver + Send + Sync + 'static,
-    P: AudioPlayer,
-    N: Randomness,
-    L: ListeningHistory
-        + PlaylistLibrary
-        + DownloadLibrary
-        + CollectionLibrary
-        + ResumeMemory
-        + Clone,
-{
-    pub fn new(catalog: C, resolver: R, player: P, randomness: N, library: L) -> Self {
+impl<P: Ports> Session<P> {
+    pub fn new(
+        catalog: P::Catalog,
+        resolver: P::Resolver,
+        player: P::Player,
+        randomness: P::Randomness,
+        library: P::Library,
+    ) -> Self {
         Self {
             browsing: Browsing::new(catalog.clone()),
             playlists: EditPlaylists::new(library.clone()),
@@ -72,12 +67,12 @@ where
     }
 
     /// The track being heard.
-    pub fn play_track(&self) -> &PlayTrack<R, P> {
+    pub fn play_track(&self) -> &PlayTrack<P::Resolver, P::Player> {
         self.play_queue.track()
     }
 
     /// To seek or stop without moving in the queue.
-    pub fn play_track_mut(&mut self) -> &mut PlayTrack<R, P> {
+    pub fn play_track_mut(&mut self) -> &mut PlayTrack<P::Resolver, P::Player> {
         self.play_queue.track_mut()
     }
 
