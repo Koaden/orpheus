@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::{Workers, YtDlpBridge};
 
-/// The lyrics YouTube Music shows for the very video being played.
+/// The lyrics `YouTube` Music shows for the very video being played.
 #[derive(Clone)]
 pub struct YouTubeLyricsSource<B = Workers> {
     bridge: B,

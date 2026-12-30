@@ -1,5 +1,5 @@
 use orpheus_application::{EditPlaylists, EditPlaylistsError};
-use orpheus_domain::{PlaylistArt, PlaylistError, PlaylistId};
+use orpheus_domain::{PlaylistArt, PlaylistError, PlaylistId, PlaylistName};
 use orpheus_tests::track;
 
 use crate::fakes::MemoryLibrary;
@@ -89,6 +89,6 @@ fn renames_a_playlist() -> Result<(), EditPlaylistsError> {
     playlists.rename(&evening, " Night ")?;
 
     let name = playlists.all()?.pop().and_then(|listed| listed.name);
-    assert_eq!(Some("Night"), name.as_ref().map(|name| name.as_str()));
+    assert_eq!(Some("Night"), name.as_ref().map(PlaylistName::as_str));
     Ok(())
 }

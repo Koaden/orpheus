@@ -12,8 +12,8 @@ pub use error::PlayTrackError;
 
 mod error;
 
-/// YouTube URLs last longer than this.
-const STREAM_LIFETIME: Duration = Duration::from_secs(60 * 60);
+/// `YouTube` URLs last longer than this.
+const STREAM_LIFETIME: Duration = Duration::from_hours(1);
 
 /// What became of the track handed to the player.
 pub(crate) enum Progress {

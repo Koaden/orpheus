@@ -70,7 +70,7 @@ impl<B: YtDlpBridge> YtDlp<B> {
         LrclibLyricsSource::new(self.bridge.clone())
     }
 
-    /// The lyrics YouTube Music attaches to a video, asked through the same process.
+    /// The lyrics `YouTube` Music attaches to a video, asked through the same process.
     pub fn video_lyrics_source(&self) -> YouTubeLyricsSource<B>
     where
         B: Clone,
@@ -168,7 +168,7 @@ impl<B: YtDlpBridge> TrackFiles for DownloadFolder<B> {
 
 #[derive(Deserialize)]
 struct Playlist {
-    /// Empty when YouTube has no mix for a video.
+    /// Empty when `YouTube` has no mix for a video.
     #[serde(default)]
     entries: Vec<Entry>,
 }

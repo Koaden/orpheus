@@ -99,10 +99,7 @@ fn waits_for_a_resolution_under_way() {
     cache.preload_one(&track());
     assert!(starts.recv().is_ok());
 
-    let waiting = {
-        let cache = cache.clone();
-        thread::spawn(move || cache.get(&track()))
-    };
+    let waiting = thread::spawn(move || cache.get(&track()));
     assert!(open.send(true).is_ok());
 
     assert!(matches!(waiting.join(), Ok(Ok(_))));

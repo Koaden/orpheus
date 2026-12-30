@@ -1,4 +1,4 @@
-//! yt-dlp runs in the Python embedded by Chaquopy, audio goes through ExoPlayer.
+//! yt-dlp runs in the Python embedded by Chaquopy, audio goes through `ExoPlayer`.
 //! Both are reached through `OrpheusPlugin.kt`.
 
 use std::thread;
@@ -23,7 +23,7 @@ use crate::commands;
 use crate::failure::Failure;
 use crate::platform;
 
-/// LRCLIB, then what YouTube Music attaches to the video.
+/// LRCLIB, then what `YouTube` Music attaches to the video.
 type LyricsSources = FallbackLyrics<LrclibLyricsSource<Native>, YouTubeLyricsSource<Native>>;
 
 pub type Session = ApplicationSession<

@@ -13,7 +13,7 @@ use tauri::{Manager, RunEvent, Wry};
 use crate::commands::{self, Shared};
 use crate::platform;
 
-/// LRCLIB, then what YouTube Music attaches to the video.
+/// LRCLIB, then what `YouTube` Music attaches to the video.
 type LyricsSources = FallbackLyrics<LrclibLyricsSource, YouTubeLyricsSource>;
 
 pub type Session = ApplicationSession<

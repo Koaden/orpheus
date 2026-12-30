@@ -7,7 +7,7 @@ mod view;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let run = tauri::Builder::default()
         .plugin(platform::plugin())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
@@ -63,6 +63,8 @@ pub fn run() {
             commands::download_album,
             commands::remove_album_download,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run the Orpheus app");
+        .run(tauri::generate_context!());
+    if let Err(error) = run {
+        panic!("failed to run the Orpheus app: {error}");
+    }
 }
