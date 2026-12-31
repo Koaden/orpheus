@@ -253,7 +253,7 @@ where
     /// Adds the requested radio to the queue, waiting for it if needed.
     fn receive_radio(&mut self) -> Result<(), CatalogError> {
         let tracks = self.radio.receive()?;
-        self.queue.extend_unique(tracks);
+        self.queue.extend_radio(tracks);
         Ok(())
     }
 }

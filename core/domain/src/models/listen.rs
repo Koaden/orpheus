@@ -5,6 +5,13 @@ use crate::models::Track;
 /// The longest step between two looks at the player that still counts as listening.
 const LONGEST_STEP: Duration = Duration::from_secs(5);
 
+/// A listen of the past, as kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Heard {
+    pub track: Track,
+    pub listened: Duration,
+}
+
 /// One time a track was heard.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listen {
