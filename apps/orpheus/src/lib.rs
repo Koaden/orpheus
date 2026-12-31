@@ -76,6 +76,11 @@ pub fn run() {
             commands::collection::recent_collections,
             commands::downloads::download_album,
             commands::downloads::remove_album_download,
+            commands::suggestions::suggested_mixes,
+            commands::suggestions::suggested_albums,
+            commands::suggestions::mix,
+            commands::suggestions::play_mix,
+            commands::suggestions::keep_mix,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = run {

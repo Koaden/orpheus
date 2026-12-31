@@ -3,7 +3,13 @@ import { desktop } from "./dom.js";
 /** The pages the tab bar leads to, and those reached from them. */
 const START = "home";
 /** A page without a tab of its own lights the one it belongs to, and can be left. */
-const TAB_OF = { playlist: "library", artist: "library", album: "library", settings: "home" };
+const TAB_OF = {
+  playlist: "library",
+  artist: "library",
+  album: "library",
+  mix: "home",
+  settings: "home",
+};
 
 let current = { name: START };
 /** The pages to come back to, the latest last. */

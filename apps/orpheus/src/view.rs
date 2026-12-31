@@ -1,8 +1,11 @@
 use std::collections::BTreeSet;
 
 use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
+use std::time::Duration;
+
 use orpheus_domain::{
-    Album, AlbumPage, Artist, ArtistPage, Lyrics, PlaylistArt, Repeat, SearchPick, Track,
+    Album, AlbumPage, Artist, ArtistPage, Lyrics, MixOffer, MixSubject, PlaylistArt, Repeat,
+    SearchPick, Track,
 };
 use serde::{Deserialize, Serialize};
 
@@ -238,6 +241,8 @@ pub struct PlaylistView {
     pub holds: bool,
     /// Whether every track of it is on the device.
     pub downloaded: bool,
+    /// The artist of the mix it was kept from.
+    pub mix: Option<String>,
 }
 
 impl From<ListedPlaylist> for PlaylistView {
@@ -261,6 +266,7 @@ impl From<ListedPlaylist> for PlaylistView {
             shuffle: playlist.shuffled,
             holds: listed.holds,
             downloaded: listed.downloaded,
+            mix: playlist.mix.map(|mix| mix.subject.key()),
         }
     }
 }
@@ -348,6 +354,49 @@ impl From<&AlbumPage> for AlbumPageView {
 pub struct CollectionView {
     pub artists: Vec<ArtistView>,
     pub albums: Vec<AlbumView>,
+}
+
+/// A mix offered around an artist or a genre.
+#[derive(Serialize)]
+pub struct MixView {
+    id: String,
+    name: String,
+    cover: Option<String>,
+}
+
+impl From<&MixOffer> for MixView {
+    fn from(offer: &MixOffer) -> Self {
+        Self {
+            id: offer.subject.key(),
+            name: offer.subject.name().to_owned(),
+            cover: offer.cover.clone(),
+        }
+    }
+}
+
+/// The page of one mix.
+#[derive(Serialize)]
+pub struct MixPageView {
+    id: String,
+    name: String,
+    cover: Option<String>,
+    seconds: Option<u64>,
+    tracks: Vec<TrackView>,
+}
+
+impl MixPageView {
+    /// The cover is that of the track the mix was made from, which the catalog gives
+    /// first. The tracks are in the order they would be played.
+    pub fn new(subject: &MixSubject, cover: Option<String>, tracks: &[Track]) -> Self {
+        let durations: Option<Vec<Duration>> = tracks.iter().map(|track| track.duration).collect();
+        Self {
+            id: subject.key(),
+            name: subject.name().to_owned(),
+            cover,
+            seconds: durations.map(|all| all.iter().sum::<Duration>().as_secs()),
+            tracks: tracks.iter().map(TrackView::from).collect(),
+        }
+    }
 }
 
 /// A playlist or album played lately, under the name of which it is.

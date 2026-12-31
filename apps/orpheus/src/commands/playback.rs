@@ -3,10 +3,10 @@ use std::time::Duration;
 #[cfg(not(target_os = "android"))]
 use orpheus_domain::Volume;
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Runtime, State};
 
 use super::lyrics::ShownLyrics;
-use super::{Shared, act};
+use super::{Shared, act, emit};
 use crate::failure::{Failure, album_id, artist_id, playlist_id, track_id};
 use crate::platform::Session;
 use crate::view::{RepeatMode, TrackView, View};
@@ -111,8 +111,17 @@ pub fn set_volume(shared: State<'_, Shared>, percent: u8) -> Result<(), Failure>
 }
 
 #[tauri::command(async)]
-pub fn set_online(shared: State<'_, Shared>, online: bool) -> Result<(), Failure> {
-    shared.lock().set_online(online).map_err(Failure::of)
+pub fn set_online<R: Runtime>(
+    app: AppHandle<R>,
+    shared: State<'_, Shared>,
+    online: bool,
+) -> Result<(), Failure> {
+    shared.lock().set_online(online).map_err(Failure::of)?;
+    // None were given while offline.
+    if online {
+        emit(&app, "suggestions", ());
+    }
+    Ok(())
 }
 
 #[tauri::command(async)]
