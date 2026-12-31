@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use orpheus_domain::{
-    Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, CatalogError, Discography,
-    SearchResults, Source, Track, TrackCatalog,
+    Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, CatalogError, Discography, GenreGuide,
+    GenrePlaylist, SearchResults, Source, Track, TrackCatalog,
 };
 
 #[derive(Clone, Default)]
@@ -20,6 +20,9 @@ pub struct FixedCatalog {
     pub asked: Arc<Mutex<Vec<String>>>,
     pub artist: Option<ArtistPage>,
     pub album: Option<AlbumPage>,
+    pub genres: Vec<GenrePlaylist>,
+    pub genres_down: bool,
+    pub genre_tracks: Vec<Track>,
 }
 
 impl FixedCatalog {
@@ -50,6 +53,20 @@ impl TrackCatalog for FixedCatalog {
     fn album_radio(&self, album: &AlbumId) -> Result<Vec<Track>, CatalogError> {
         self.note(format!("album:{album}"));
         Ok(self.album_radio.clone())
+    }
+}
+
+impl GenreGuide for FixedCatalog {
+    fn genre_playlists(&self, _artists: &[String]) -> Result<Vec<GenrePlaylist>, CatalogError> {
+        if self.genres_down {
+            return Err(CatalogError::Unavailable("no genres".into()));
+        }
+        Ok(self.genres.clone())
+    }
+
+    fn genre_tracks(&self, playlist: &str) -> Result<Vec<Track>, CatalogError> {
+        self.note(format!("genre:{playlist}"));
+        Ok(self.genre_tracks.clone())
     }
 }
 

@@ -264,6 +264,41 @@ class RadioTest(unittest.TestCase):
         self.assertEqual("RDAMPLOLAK5uy", first["id"])
 
 
+class GenreTest(unittest.TestCase):
+    class Genres:
+        def get_mood_categories(self):
+            return {"Genres": [{"params": "rock"}]}
+
+        def get_mood_playlists(self, params):
+            return [
+                {"playlistId": "RD1", "title": "Hard Rock"},
+                {"playlistId": "RD2", "title": "Quiet Rock"},
+            ]
+
+        def get_playlist(self, playlist_id, limit):
+            name = "Queen" if playlist_id == "RD1" else "Nobody"
+            track = {"videoId": "abc", "title": "Song", "artists": [{"name": name, "id": "a"}]}
+            return {"tracks": [track, {**track, "videoId": None}]}
+
+    def test_keeps_the_genre_playlists_holding_artists_listened_to(self):
+        found = worker.genre_playlists(["queen"], catalog=self.Genres())["playlists"]
+
+        self.assertEqual([("Hard Rock", ["queen"])], [(p["title"], p["artists"]) for p in found])
+
+    def test_fails_rather_than_finding_nothing_when_genres_cannot_be_read(self):
+        class Down(self.Genres):
+            def get_mood_playlists(self, params):
+                raise OSError("no network")
+
+        with self.assertRaises(OSError):
+            worker.genre_playlists(["queen"], catalog=Down())
+
+    def test_gives_the_tracks_of_a_genre_playlist(self):
+        [track] = worker.genre_tracks("RD1", catalog=self.Genres())["entries"]
+
+        self.assertEqual("abc", track["id"])
+
+
 class LyricsTest(unittest.TestCase):
     def ask(self, path, params, agent):
         self.asked.append(path)
