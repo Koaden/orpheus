@@ -163,6 +163,19 @@ def clock_seconds(length):
 def radio(video_id, limit, catalog=_music):
     """What YouTube Music plays after a track, each with its artists."""
     mix = catalog.get_watch_playlist(video_id, playlistId=f"RD{video_id}", limit=limit)
+    return mix_entries(mix, limit)
+
+
+def album_radio(album_id, limit, catalog=_music):
+    """What YouTube Music plays after a whole album."""
+    playlist_id = catalog.get_album(album_id).get("audioPlaylistId")
+    if not playlist_id:
+        return {"entries": []}
+    mix = catalog.get_watch_playlist(playlistId=f"RDAMPL{playlist_id}", limit=limit)
+    return mix_entries(mix, limit)
+
+
+def mix_entries(mix, limit):
     entries = [
         track_entry(
             {
@@ -373,6 +386,8 @@ def answer(request):
             return search(request["query"], request["limit"])
         case "radio":
             return radio(request["video_id"], request["limit"])
+        case "album_radio":
+            return album_radio(request["album_id"], request["limit"])
         case "artist":
             return artist(request["artist_id"])
         case "artist_page":

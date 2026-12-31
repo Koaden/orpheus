@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use orpheus_domain::{
-    AlbumId, ArtistId, Credit, HistoryError, LibraryError, Listen, ListeningHistory, QueueSnapshot,
-    ResumeMemory, ResumePoint, Source, Track, TrackId, Volume, VolumeMemory,
+    AlbumId, ArtistId, Credit, Heard, HistoryError, LibraryError, Listen, ListeningHistory,
+    QueueSnapshot, ResumeMemory, ResumePoint, Source, Track, TrackId, Volume, VolumeMemory,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,13 @@ const RECENT: &str = "
     WHERE kind = 'listened'
     GROUP BY payload ->> 'video_id'
     ORDER BY last DESC
+    LIMIT ?1
+";
+
+const LISTENS: &str = "
+    SELECT payload FROM events
+    WHERE kind = 'listened'
+    ORDER BY rowid DESC
     LIMIT ?1
 ";
 
@@ -195,18 +202,36 @@ impl ListeningHistory for SqliteLibrary {
     }
 
     fn recent_tracks(&self, limit: usize) -> Result<Vec<Track>, HistoryError> {
+        let listened = self.listened(RECENT, limit)?;
+        Ok(listened
+            .into_iter()
+            .map(|listened| listened.track.into())
+            .collect())
+    }
+
+    fn listens(&self, limit: usize) -> Result<Vec<Heard>, HistoryError> {
+        let listened = self.listened(LISTENS, limit)?;
+        Ok(listened
+            .into_iter()
+            .map(|listened| Heard {
+                track: listened.track.into(),
+                listened: Duration::from_millis(listened.listened_ms),
+            })
+            .collect())
+    }
+}
+
+impl SqliteLibrary {
+    /// The payloads of a query on the `listened` events.
+    fn listened(&self, query: &str, limit: usize) -> Result<Vec<Listened>, HistoryError> {
         let database = self.database();
-        let mut statement = database.prepare(RECENT).map_err(failed)?;
+        let mut statement = database.prepare(query).map_err(failed)?;
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let payloads = statement
             .query_map([limit], |row| row.get::<_, String>(0))
             .map_err(failed)?;
         payloads
-            .map(|payload| {
-                let listened: Listened =
-                    serde_json::from_str(&payload.map_err(failed)?).map_err(failed)?;
-                Ok(listened.track.into())
-            })
+            .map(|payload| serde_json::from_str(&payload.map_err(failed)?).map_err(failed))
             .collect()
     }
 }

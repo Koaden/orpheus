@@ -251,6 +251,18 @@ class RadioTest(unittest.TestCase):
         self.assertEqual(3723, first["duration"])
         self.assertEqual("MPREb_hot", first["album"])
 
+    def test_asks_the_mix_of_an_albums_own_playlist(self):
+        class Album:
+            def get_album(self, album_id):
+                return {"audioPlaylistId": "OLAK5uy"}
+
+            def get_watch_playlist(self, playlistId, limit):
+                return {"tracks": [{"videoId": playlistId, "title": "Aerodynamic"}]}
+
+        [first] = worker.album_radio("MPREb", limit=1, catalog=Album())["entries"]
+
+        self.assertEqual("RDAMPLOLAK5uy", first["id"])
+
 
 class LyricsTest(unittest.TestCase):
     def ask(self, path, params, agent):

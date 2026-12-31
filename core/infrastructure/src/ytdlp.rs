@@ -33,8 +33,10 @@ impl YtDlpBridge for Workers {
 
 const SEARCH_RESULTS: usize = 10;
 const RADIO_SIZE: usize = 25;
-/// One for the listener, one for the radio and four for the tracks resolved ahead.
-const WARM_WORKERS: usize = 6;
+/// Larger, as the album's own tracks are in it and already queued.
+const ALBUM_RADIO_SIZE: usize = 50;
+/// One for the listener, three for the radio and four for the tracks resolved ahead.
+const WARM_WORKERS: usize = 8;
 
 #[derive(Clone)]
 pub struct YtDlp<B = Workers> {
@@ -92,6 +94,12 @@ impl<B: YtDlpBridge> TrackCatalog for YtDlp<B> {
     fn radio(&self, seed: &Track) -> Result<Vec<Track>, CatalogError> {
         let Source::YouTube { video_id } = seed.source();
         let request = json!({"op": "radio", "video_id": video_id, "limit": RADIO_SIZE});
+        parse_tracks(self.catalog(request)?)
+    }
+
+    fn album_radio(&self, album: &AlbumId) -> Result<Vec<Track>, CatalogError> {
+        let request =
+            json!({"op": "album_radio", "album_id": album.to_string(), "limit": ALBUM_RADIO_SIZE});
         parse_tracks(self.catalog(request)?)
     }
 }

@@ -1,5 +1,5 @@
 use crate::errors::HistoryError;
-use crate::models::{Listen, Track};
+use crate::models::{Heard, Listen, Track};
 
 /// What was listened to, kept between launches.
 pub trait ListeningHistory {
@@ -11,4 +11,7 @@ pub trait ListeningHistory {
 
     /// The tracks listened to, most recent first, each once.
     fn recent_tracks(&self, limit: usize) -> Result<Vec<Track>, HistoryError>;
+
+    /// The listens that are over, most recent first.
+    fn listens(&self, limit: usize) -> Result<Vec<Heard>, HistoryError>;
 }

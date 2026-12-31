@@ -159,6 +159,10 @@ impl TrackCatalog for FlakyRadio {
         }
         Err(CatalogError::Unavailable("offline".into()))
     }
+
+    fn album_radio(&self, _album: &AlbumId) -> Result<Vec<Track>, CatalogError> {
+        Err(CatalogError::Unavailable("offline".into()))
+    }
 }
 
 impl Discography for FlakyRadio {
