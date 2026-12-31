@@ -110,16 +110,12 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
         self.library.remove_from_playlist(playlist, track)
     }
 
-    /// The tracks kept in at least one playlist.
-    pub fn saved(&self) -> Result<HashSet<TrackId>, LibraryError> {
-        let mut saved = HashSet::new();
-        for playlist in self.all()? {
-            saved.extend(
-                self.tracks(&playlist.id)?
-                    .into_iter()
-                    .map(|track| track.id().clone()),
-            );
-        }
-        Ok(saved)
+    /// The tracks in the liked songs.
+    pub fn liked(&self) -> Result<HashSet<TrackId>, LibraryError> {
+        Ok(self
+            .tracks(&PlaylistId::liked())?
+            .into_iter()
+            .map(|track| track.id().clone())
+            .collect())
     }
 }

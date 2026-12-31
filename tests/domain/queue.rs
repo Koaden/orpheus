@@ -1,4 +1,4 @@
-use orpheus_domain::{Queue, QueueError, Randomness, Repeat, Track};
+use orpheus_domain::{Queue, QueueError, QueueSnapshot, Randomness, Repeat, Track};
 use orpheus_tests::{AlwaysFirst, track};
 
 fn playlist(start: usize) -> Queue {
@@ -292,4 +292,30 @@ fn does_not_skip_ahead_to_the_current_track_or_past_the_last_one() {
 
     assert_eq!(Err(QueueError::UnknownPosition), queue.skip_to(1));
     assert_eq!(Err(QueueError::UnknownPosition), queue.skip_to(3));
+}
+
+#[test]
+fn no_longer_matches_a_snapshot_once_the_queue_has_changed() {
+    let mut queue = playlist(0);
+    let kept = queue.snapshot();
+    assert!(queue.matches(&kept));
+
+    queue.add(track("d"));
+    assert!(!queue.matches(&kept));
+
+    let mut queue = playlist(0);
+    queue.finish_current();
+    assert!(!queue.matches(&kept));
+}
+
+#[test]
+fn rejects_a_snapshot_pointing_outside_its_tracks() {
+    let snapshot = QueueSnapshot {
+        position: 1,
+        ..QueueSnapshot::of(track("a"))
+    };
+
+    let error = Queue::default().restore(snapshot);
+
+    assert_eq!(Err(QueueError::UnknownPosition), error);
 }

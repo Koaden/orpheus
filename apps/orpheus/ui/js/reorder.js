@@ -86,7 +86,6 @@ export function movable(row, lists, move) {
     },
     { passive: false },
   );
-  // Neither the picture dragged away on its own nor the menu of a long press.
   // A drag ends with a click, which would otherwise play the track.
   row.addEventListener(
     "click",

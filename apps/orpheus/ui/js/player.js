@@ -6,6 +6,7 @@ import { icon } from "./icons.js";
 import { goToAlbum, goToArtist } from "./links.js";
 import { openMenu } from "./menu.js";
 import { paintSave } from "./save.js";
+import { refuseScrolls } from "./scrub.js";
 import { onRender, run, say, sayError, start, view } from "./session.js";
 import { text } from "./texts.js";
 
@@ -235,10 +236,17 @@ async function sendVolume(event) {
 }
 
 function listenToSeek(bar) {
+  const scrolledOver = refuseScrolls(bar, (seconds) => {
+    seeking = false;
+    for (const other of seekBars()) other.value = seconds;
+    showTimes("elapsed", Number(seconds));
+    paintProgress();
+  });
   for (const name of ["pointerdown", "keydown"]) {
     bar.addEventListener(name, () => (seekedTrack = view.now?.id));
   }
   bar.addEventListener("input", () => {
+    if (scrolledOver()) return;
     seeking = true;
     for (const other of seekBars()) other.value = bar.value;
     showTimes("elapsed", Number(bar.value));
@@ -249,6 +257,7 @@ function listenToSeek(bar) {
     bar.addEventListener(name, () => (seeking = false));
   }
   bar.addEventListener("change", async () => {
+    if (scrolledOver()) return;
     seeking = true;
     const track = seekedTrack ?? view.now?.id;
     seekedTrack = null;

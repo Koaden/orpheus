@@ -62,9 +62,9 @@ function songs({ results, now }) {
 }
 
 function recentRows() {
-  if (!picked.length) return [];
   // A pick is named after its kind, the chips after several of them.
   const asked = picked.filter((one) => !kind || one[KINDS[kind]]);
+  if (!asked.length) return [];
   const rows = asked.map((one) => {
     if (one.artist) return artist(one.artist);
     if (one.album) return album(one.album);
@@ -123,12 +123,13 @@ function show(next = found) {
   const nothing = results.length + artists.length + albums.length === 0;
   const blank = cleared || nothing;
   element("results").classList.toggle("recent", blank);
-  element("results").replaceChildren(...(blank ? recentRows() : rows()));
+  const recent = blank ? recentRows() : [];
+  element("results").replaceChildren(...(blank ? recent : rows()));
   const releases = blank ? [] : rail();
   element("releases").replaceChildren(...releases);
   element("found-releases").hidden = releases.length === 0;
   element("search-chips").hidden = blank && picked.length === 0;
-  element("empty").hidden = !blank || picked.length > 0;
+  element("empty").hidden = !blank || recent.length > 0;
 }
 
 function press(chip) {
