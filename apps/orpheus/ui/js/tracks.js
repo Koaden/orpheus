@@ -9,7 +9,7 @@ import { goToArtist } from "./links.js";
 import { addToQueue, openMenu } from "./menu.js";
 import { saveButton } from "./save.js";
 import { start } from "./session.js";
-import { onSwipeRight } from "./swipe.js";
+import { onSwipe } from "./swipe.js";
 import { text } from "./texts.js";
 
 /**
@@ -46,22 +46,36 @@ function moreButton(track) {
   return more;
 }
 
+/** What a swipe uncovers, to say what releasing does. */
+function revealed(name, side) {
+  const reveal = document.createElement("span");
+  reveal.className = `swipe-reveal ${side}`;
+  reveal.append(icon(name));
+  return reveal;
+}
+
+/**
+ * Lets what a row holds slide away under a finger: to the right to queue the track, to
+ * the left to `remove` it where it can be.
+ */
+export function swipeable(row, track, remove) {
+  const body = document.createElement("div");
+  body.className = "row-body";
+  body.append(...row.children);
+  row.classList.add("swipeable");
+  row.append(revealed("list-plus", "rightward"), body);
+  if (remove) row.prepend(revealed("x", "leftward"));
+  onSwipe(body, { right: () => addToQueue(track), left: remove });
+}
+
 /** A row that swipes to the queue, with its buttons after the track. */
-function trackRow(track, play, buttons) {
+function trackRow(track, play, buttons, remove) {
   const row = document.createElement("li");
   // Stands for the swipe where there is a mouse.
   const queue = iconButton("list-plus", text("queue.add"), () => addToQueue(track));
   queue.classList.add("row-add", "desktop-only");
-  // Uncovered as the row slides away, to say what releasing does.
-  const reveal = document.createElement("span");
-  const body = document.createElement("div");
-  reveal.className = "swipe-reveal";
-  reveal.append(icon("list-plus"));
-  body.className = "row-body";
-  body.append(play, queue, ...buttons);
-  row.className = "swipeable";
-  row.append(reveal, body);
-  onSwipeRight(body, () => addToQueue(track));
+  row.append(play, queue, ...buttons);
+  swipeable(row, track, remove);
   return row;
 }
 
@@ -84,19 +98,19 @@ export function resultRow(track, action) {
 }
 
 /** A row whose detail already says all there is, the length not repeated after it. */
-function detailedRow(track, action, detail, lead) {
+function detailedRow(track, action, detail, lead, remove) {
   const play = description(track, "button", detail, lead);
   play.type = "button";
   play.classList.add("detailed");
   play.addEventListener("click", action);
-  return trackRow(track, play, [saveButton(track), moreButton(track)]);
+  return trackRow(track, play, [saveButton(track), moreButton(track)], remove);
 }
 
 /** In a playlist the length goes with the artist, which leaves room for the title. */
-export function playlistRow(track, action) {
+export function playlistRow(track, action, remove) {
   const length = duration(track.seconds);
   const detail = [...artistNames(track), ...(length ? [` · ${length}`] : [])];
-  return detailedRow(track, action, detail);
+  return detailedRow(track, action, detail, undefined, remove);
 }
 
 /** On the artist's page, their name would only repeat itself. */

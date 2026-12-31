@@ -192,14 +192,9 @@
 .next-up {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
   min-height: var(--touch-target);
-}
-
-.next-up .track svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
 }
 
 #volume {
@@ -496,36 +491,8 @@
   content: "· ";
 }
 
-#library-finder:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-#library-finder .search-field {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-
-#library-finder input {
-  flex: 1;
-  min-width: 0;
-}
-
-.field-mark {
-  display: flex;
-  padding-left: var(--space-3);
-  color: var(--color-text-muted);
-}
-
-.field-mark svg {
-  width: var(--space-5);
-  height: var(--space-5);
-}
-
-[data-page="library"].finding > :is(.title-bar, .chips) {
-  display: none;
+#library-finder {
+  margin-bottom: var(--space-2);
 }
 
 .album-head {

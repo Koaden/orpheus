@@ -11,6 +11,32 @@ pub enum Repeat {
     One,
 }
 
+/// The queue as it is heard, to set it up again at the next launch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueSnapshot {
+    /// What was heard, then what follows, in playing order.
+    pub tracks: Vec<Track>,
+    /// Place of the current track in `tracks`.
+    pub position: usize,
+    /// Added by hand and waiting.
+    pub added: Vec<Track>,
+}
+
+impl QueueSnapshot {
+    /// A queue of one track.
+    pub fn of(track: Track) -> Self {
+        Self {
+            tracks: vec![track],
+            position: 0,
+            added: Vec::new(),
+        }
+    }
+
+    pub fn current(&self) -> Option<&Track> {
+        self.tracks.get(self.position)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Queue {
     tracks: Vec<Track>,
@@ -53,6 +79,37 @@ impl Queue {
             _ => 0,
         };
         self.load(tracks, start, randomness)
+    }
+
+    pub fn snapshot(&self) -> QueueSnapshot {
+        QueueSnapshot {
+            tracks: self.in_order().cloned().collect(),
+            position: self.position,
+            added: self.added.iter().cloned().collect(),
+        }
+    }
+
+    /// Whether a snapshot still says what is queued, without taking another.
+    pub fn matches(&self, snapshot: &QueueSnapshot) -> bool {
+        self.position == snapshot.position
+            && self.added.iter().eq(&snapshot.added)
+            && self.in_order().eq(&snapshot.tracks)
+    }
+
+    /// Sets up a queue kept earlier. Its order is then the one shuffling comes back to.
+    pub fn restore(&mut self, snapshot: QueueSnapshot) -> Result<(), QueueError> {
+        if snapshot.current().is_none() {
+            return Err(QueueError::UnknownPosition);
+        }
+        self.order = (0..snapshot.tracks.len()).collect();
+        self.tracks = snapshot.tracks;
+        self.position = snapshot.position;
+        self.added = snapshot.added.into();
+        Ok(())
+    }
+
+    fn in_order(&self) -> impl Iterator<Item = &Track> {
+        self.order.iter().map(|&index| &self.tracks[index])
     }
 
     /// Plays after the tracks already added by hand, or at once when nothing is queued.

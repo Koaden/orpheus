@@ -1,7 +1,10 @@
 //! What the session keeps of the listening: the history, the place left and the volume.
 
+use std::time::Duration;
+
 use orpheus_domain::{
-    Album, HistoryError, LibraryError, PlayLog, Played, Track, Volume, VolumeControl, VolumeMemory,
+    Album, HistoryError, LibraryError, PlayLog, Played, QueueSnapshot, Track, Volume,
+    VolumeControl, VolumeMemory,
 };
 
 use super::{Ports, Session, SessionError};
@@ -16,17 +19,32 @@ pub enum RecentCollection {
 }
 
 impl<P: Ports> Session<P> {
-    /// To call once at launch: what was last heard waits, paused, where it was left.
+    /// To call once at launch: what was last heard waits, paused, where it was left,
+    /// in the queue it was part of.
     pub fn restore_resume_point(&mut self) -> Result<(), SessionError> {
-        if let Some(point) = self.resume_point.remembered()? {
-            let (track, position) = point.into_parts();
-            self.play_queue.cue(track, position)?;
-        }
+        let point = self.resume_point.remembered()?;
+        let kept = self.resume_point.remembered_queue()?;
+        let Some(queue) = kept.or_else(|| {
+            let last = point.as_ref()?.track().clone();
+            Some(QueueSnapshot::of(last))
+        }) else {
+            return Ok(());
+        };
+        // The place left is only good for the track it was left in.
+        let from = point
+            .filter(|point| {
+                queue
+                    .current()
+                    .is_some_and(|current| current.id() == point.track().id())
+            })
+            .map_or(Duration::ZERO, |point| point.position());
+        self.play_queue.cue(queue, from)?;
         Ok(())
     }
 
     /// To call regularly, so that the next launch starts where this one stops.
     pub fn keep_resume_point(&mut self) -> Result<(), LibraryError> {
+        self.resume_point.observe_queue(self.play_queue.queue())?;
         let position = self.play_queue.track_mut().position();
         self.resume_point
             .observe(self.play_queue.track().current(), position)
@@ -56,11 +74,16 @@ impl<P: Ports> Session<P> {
         self.log_listens.recent_tracks()
     }
 
+    /// Every playlist and album ever played, most recent first.
+    pub fn played(&self) -> Result<Vec<Played>, LibraryError> {
+        self.library.played()
+    }
+
     /// The playlists and albums played last, most recent first. Deleted playlists
     /// and singles are left out.
     pub fn recent_collections(&self) -> Result<Vec<RecentCollection>, LibraryError> {
         let mut playlists = self.listed_playlists(None)?;
-        let played = self.library.played()?.into_iter();
+        let played = self.played()?.into_iter();
         Ok(played
             .filter_map(|played| match played {
                 Played::Playlist(id) => {

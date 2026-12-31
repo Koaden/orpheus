@@ -222,21 +222,20 @@
     max-width: 480px;
   }
 
-  [data-page="library"].finding > :is(.title-bar, .chips) {
-    display: flex;
-  }
-
-  #library-cancel {
-    display: none;
-  }
-
   .hero {
     margin: 0 calc(-1 * var(--space-6));
     padding: var(--space-2) var(--space-6) var(--space-3);
   }
 
+  /* Room for more on a computer: the way back above, the cover in the rows' column. */
+  .collapsible {
+    --covers-start: 40px;
+    --names-start: 100px;
+    --tint-end: 40%;
+  }
+
   .artist-hero {
-    min-height: 260px;
+    min-height: 316px;
   }
 
   #artist-portrait .cover {
@@ -330,6 +329,12 @@
   }
 
   .hero-actions .play-button {
+    order: -2;
+  }
+
+  /* Goes with playing: before what changes the library. */
+  .hero-actions [data-toggle="shuffle"],
+  #playlist-shuffle {
     order: -1;
   }
 
@@ -399,7 +404,25 @@
     height: calc(var(--space-6) + var(--space-2));
   }
 
+  /* A mouse does not swipe: the row lays out its buttons itself. */
+  #queue .row-body {
+    display: contents;
+  }
+
+  #queue .swipe-reveal {
+    display: none;
+  }
+
+  #queue li.swipeable {
+    display: flex;
+  }
+
+  #queue .row-body .track {
+    padding-right: 0;
+  }
+
   #queue .row-remove {
+    display: inline-grid;
     position: absolute;
     inset: 0 calc(var(--space-6) + var(--space-2)) 0 auto;
     width: calc(var(--space-6) * 2);

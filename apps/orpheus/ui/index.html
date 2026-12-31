@@ -54,16 +54,12 @@
       <section data-page="library">
         <div class="title-bar">
           <h1 class="page-title" data-text="nav.library"></h1>
-          <button type="button" id="library-search" class="icon-button" data-icon="search" data-label="library.search"></button>
           <button type="button" id="library-new" class="icon-button" data-icon="plus" data-label="playlist.new"></button>
         </div>
-        <div id="library-finder" hidden>
-          <button type="button" id="library-cancel" class="icon-button" data-icon="arrow-left" data-label="library.close"></button>
-          <div class="search-field">
-            <span class="field-mark" data-icon="search"></span>
-            <input id="library-filter" type="search" data-placeholder="library.filter" data-label="library.search" autocomplete="off" />
-          </div>
-        </div>
+        <form id="library-finder" class="search-field" role="search">
+          <button type="submit" class="icon-button" data-icon="search" data-label="library.search"></button>
+          <input id="library-filter" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="library.search" autocomplete="off" />
+        </form>
         <div class="chips scroll-x">
           <button type="button" class="chip" data-filter="playlists" aria-pressed="false" data-text="library.playlists"></button>
           <button type="button" class="chip" data-filter="artists" aria-pressed="false" data-text="library.artists"></button>
@@ -71,27 +67,28 @@
           <button type="button" class="chip" data-filter="downloads" aria-pressed="false" data-text="library.downloads"></button>
         </div>
         <ul id="library"></ul>
+        <ul id="library-songs"></ul>
         <ul id="downloads" hidden></ul>
+        <p id="library-none" class="empty" data-text="library.none" hidden></p>
         <p id="downloads-empty" class="empty" data-text="download.empty" hidden></p>
       </section>
 
       <section data-page="playlist">
-        <div id="playlist-hero" class="hero">
-          <div class="title-bar">
+        <div id="playlist-hero" class="hero collapsible">
+          <div id="playlist-bar" class="title-bar">
             <button type="button" id="playlist-back" class="icon-button" data-icon="arrow-left" data-label="playlist.back"></button>
             <span class="spacer"></span>
             <button type="button" id="playlist-more" class="icon-button" data-icon="more" data-label="playlist.more"></button>
           </div>
-          <div class="hero-head">
+          <div class="hero-head hero-names">
             <button type="button" id="playlist-art" data-label="playlist.picture"></button>
             <input type="file" id="playlist-file" accept="image/*" hidden />
             <div>
               <h1 id="playlist-name"></h1>
-              <p id="playlist-size"></p>
-              <p id="playlist-length"></p>
+              <p id="playlist-about"></p>
             </div>
           </div>
-          <div class="hero-actions">
+          <div id="playlist-actions" class="hero-actions">
             <button type="button" id="playlist-add" class="icon-button" data-icon="plus" data-label="playlist.add"></button>
             <button type="button" id="playlist-download" class="icon-button toggle" aria-pressed="false" data-icon="download" data-label="download.add"></button>
             <span class="spacer"></span>
@@ -104,23 +101,23 @@
       </section>
 
       <section data-page="artist">
-        <div id="artist-hero" class="hero artist-hero">
+        <div id="artist-hero" class="hero artist-hero collapsible">
           <div class="title-bar">
             <button type="button" id="artist-back" class="icon-button" data-icon="arrow-left" data-label="playlist.back"></button>
           </div>
-          <div class="artist-title">
+          <div class="artist-title hero-names">
             <span id="artist-portrait"></span>
             <div>
               <h1 id="artist-name"></h1>
               <p id="artist-album-count"></p>
             </div>
           </div>
-        </div>
-        <div class="hero-actions">
-          <button type="button" id="artist-follow" class="icon-button save"></button>
-          <span class="spacer"></span>
-          <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
-          <button type="button" id="artist-play" class="icon-button play-button" data-icon="play" data-label="artist.play"></button>
+          <div class="hero-actions">
+            <button type="button" id="artist-follow" class="icon-button save"></button>
+            <span class="spacer"></span>
+            <button type="button" class="icon-button toggle" data-toggle="shuffle" aria-pressed="false" data-icon="shuffle" data-label="player.shuffle"></button>
+            <button type="button" id="artist-play" class="icon-button play-button" data-icon="play" data-label="artist.play"></button>
+          </div>
         </div>
         <h2 id="artist-popular" class="list-heading" data-text="artist.popular"></h2>
         <ul id="artist-tracks"></ul>
@@ -131,11 +128,11 @@
       </section>
 
       <section data-page="album">
-        <div id="album-hero" class="hero">
+        <div id="album-hero" class="hero collapsible">
           <div class="title-bar">
             <button type="button" id="album-back" class="icon-button" data-icon="arrow-left" data-label="playlist.back"></button>
           </div>
-          <div class="album-head">
+          <div class="album-head hero-names">
             <img id="album-art" class="cover" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" />
             <div>
               <h1 id="album-title"></h1>
@@ -325,11 +322,10 @@
           <div class="extras">
             <button type="button" id="open-lyrics" class="icon-button toggle desktop-only" data-icon="lyrics" data-label="lyrics.open" hidden></button>
             <div class="next-up">
-              <button type="button" id="open-queue" class="icon-button toggle" data-icon="queue" data-label="queue.open"></button>
-              <button type="button" id="next-up" class="track" data-action="next">
+              <button type="button" id="next-up" class="track">
                 <span class="track-names"><small data-text="queue.nextUp"></small><span id="next-title"></span></span>
-                <span data-icon="chevron-right"></span>
               </button>
+              <button type="button" id="open-queue" class="icon-button toggle" data-icon="queue" data-label="queue.open"></button>
             </div>
             <label id="volume-control" hidden>
               <span class="mobile-only" data-text="player.volume"></span>

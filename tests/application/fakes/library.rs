@@ -5,8 +5,8 @@ use std::rc::Rc;
 use orpheus_domain::{
     Album, AlbumId, Artist, ArtistId, CollectionLibrary, DownloadLibrary, HistoryError,
     LibraryError, Listen, ListeningHistory, PlayLog, Played, Playlist, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SearchLog,
-    SearchPick, Track, TrackId, Volume, VolumeMemory,
+    PlaylistLibrary, PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory, ResumePoint,
+    SearchLog, SearchPick, Track, TrackId, Volume, VolumeMemory,
 };
 use orpheus_tests::playlist_id;
 
@@ -22,6 +22,7 @@ pub struct MemoryLibrary {
     shuffled: Rc<RefCell<Vec<PlaylistId>>>,
     pub volume: Rc<RefCell<Option<Volume>>>,
     pub resume: Rc<RefCell<Option<ResumePoint>>>,
+    queue: Rc<RefCell<Option<QueueSnapshot>>>,
     pub downloads: MemoryDownloads,
     listens: Rc<RefCell<Vec<Listen>>>,
     held: Rc<RefCell<Option<Listen>>>,
@@ -116,6 +117,15 @@ impl ResumeMemory for MemoryLibrary {
 
     fn remember_resume_point(&mut self, point: &ResumePoint) -> Result<(), LibraryError> {
         self.resume.replace(Some(point.clone()));
+        Ok(())
+    }
+
+    fn remembered_queue(&self) -> Result<Option<QueueSnapshot>, LibraryError> {
+        Ok(self.queue.borrow().clone())
+    }
+
+    fn remember_queue(&mut self, queue: &QueueSnapshot) -> Result<(), LibraryError> {
+        self.queue.replace(Some(queue.clone()));
         Ok(())
     }
 }

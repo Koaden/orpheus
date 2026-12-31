@@ -1,6 +1,7 @@
 /** The page of one album. */
 import { openArtist } from "./artist.js";
 import { catalogPage } from "./catalog-page.js";
+import { collapsing } from "./collapse.js";
 import { showCover, tintFrom } from "./cover.js";
 import { element } from "./dom.js";
 import { listDownload } from "./downloads.js";
@@ -72,4 +73,5 @@ export function openAlbumPage() {
     if (shown) run("set_album_saved", { id: shown.id, saved: !isSaved(shown.id) });
   });
   onRender(follow);
+  collapsing(element("album-hero"));
 }

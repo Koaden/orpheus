@@ -5,8 +5,8 @@ use std::{env, fs, process};
 use orpheus_domain::{
     Album, Artist, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError, Listen,
     ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlayLog, Played, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SearchLog,
-    SearchPick, SyncedLyrics, Volume, VolumeMemory,
+    PlaylistLibrary, PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory, ResumePoint,
+    SearchLog, SearchPick, SyncedLyrics, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::{album_id, artist_id, playlist_id, track, track_id};
@@ -92,6 +92,23 @@ fn keeps_where_the_listening_was_left_between_launches() -> Result<(), LibraryEr
     open()?.remember_resume_point(&point)?;
 
     assert_eq!(Some(point), open()?.remembered_resume_point()?);
+    Ok(())
+}
+
+#[test]
+fn keeps_the_queue_between_launches() -> Result<(), LibraryError> {
+    let path = database("queue");
+    let open = || SqliteLibrary::open(&path).map_err(|error| LibraryError(error.0));
+    assert_eq!(None, open()?.remembered_queue()?);
+    let queue = QueueSnapshot {
+        tracks: vec![track("a"), track("b")],
+        position: 1,
+        added: vec![track("c")],
+    };
+
+    open()?.remember_queue(&queue)?;
+
+    assert_eq!(Some(queue), open()?.remembered_queue()?);
     Ok(())
 }
 

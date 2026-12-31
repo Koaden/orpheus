@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onSwipeRight } from "../../apps/orpheus/ui/js/swipe.js";
+import { onSwipe } from "../../apps/orpheus/ui/js/swipe.js";
 
 /** A row as the gesture sees it, on a page where nothing is being moved. */
 function row() {
@@ -25,13 +25,40 @@ function swipe(node, distance, pointerType = "touch") {
 function swiped(distance, pointerType) {
   const node = row();
   let done = 0;
-  onSwipeRight(node, () => done++);
+  onSwipe(node, { right: () => done++ });
   swipe(node, distance, pointerType);
   return done;
 }
 
 test("a row swiped far enough runs its action", () => {
   assert.equal(swiped(100), 1);
+});
+
+test("a swipe to the left runs the other action only", () => {
+  const node = row();
+  const done = [];
+  onSwipe(node, { right: () => done.push("right"), left: () => done.push("left") });
+
+  swipe(node, -100);
+
+  assert.deepEqual(done, ["left"]);
+});
+
+test("a swipe can turn back to the other action", () => {
+  const node = row();
+  const done = [];
+  onSwipe(node, { right: () => done.push("right"), left: () => done.push("left") });
+
+  send(node, "pointerdown", { pointerType: "touch", clientX: 0 });
+  send(node, "pointermove", { clientX: -100 });
+  send(node, "pointermove", { clientX: 100 });
+  send(node, "pointerup");
+
+  assert.deepEqual(done, ["right"]);
+});
+
+test("a row with nothing to the left does not go there", () => {
+  assert.equal(swiped(-100), 0);
 });
 
 test("a short swipe runs nothing", () => {
@@ -45,7 +72,7 @@ test("a mouse does not swipe", () => {
 test("the click that ends a swipe does not play the track", () => {
   const node = row();
   let played = 0;
-  onSwipeRight(node, () => {});
+  onSwipe(node, { right() {} });
   node.addEventListener("click", () => played++);
 
   swipe(node, 100);

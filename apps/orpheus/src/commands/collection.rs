@@ -1,8 +1,9 @@
+use orpheus_domain::Played;
 use tauri::State;
 
 use super::Shared;
 use crate::failure::{Failure, album_id, artist_id};
-use crate::view::{AlbumView, ArtistView, CollectionView, RecentView};
+use crate::view::{AlbumView, ArtistView, CollectionView, RecentView, TrackView};
 
 #[tauri::command(async)]
 pub fn set_following(
@@ -35,6 +36,26 @@ pub fn recent_collections(shared: State<'_, Shared>) -> Result<Vec<RecentView>, 
         .into_iter()
         .map(RecentView::from)
         .collect())
+}
+
+/// What was played, most recent first, to order the library by.
+#[tauri::command(async)]
+pub fn played(shared: State<'_, Shared>) -> Result<Vec<String>, Failure> {
+    let played = shared.lock().played().map_err(Failure::of)?;
+    Ok(played
+        .into_iter()
+        .map(|played| match played {
+            Played::Playlist(id) => id.to_string(),
+            Played::Album(album) => album.id.to_string(),
+        })
+        .collect())
+}
+
+/// Every track of the library, to search them.
+#[tauri::command(async)]
+pub fn songs(shared: State<'_, Shared>) -> Result<Vec<TrackView>, Failure> {
+    let songs = shared.lock().library_songs().map_err(Failure::of)?;
+    Ok(songs.iter().map(TrackView::from).collect())
 }
 
 #[tauri::command(async)]

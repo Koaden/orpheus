@@ -23,7 +23,7 @@ pub use played::Played;
 pub use playlist::{
     Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
 };
-pub use queue::{Queue, Repeat};
+pub use queue::{Queue, QueueSnapshot, Repeat};
 pub use resume_point::ResumePoint;
 pub use search_pick::SearchPick;
 pub use search_results::SearchResults;

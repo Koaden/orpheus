@@ -11,6 +11,7 @@ import { text } from "./texts.js";
 import { playlistRow } from "./tracks.js";
 
 const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
 
 const TILES = 6;
 
@@ -21,6 +22,10 @@ let downloads = [];
 let readFor = "";
 let kept = { artists: [], albums: [] };
 let keptFor = "";
+/** Every track of the library, shown when their words are searched. */
+let songs = [];
+/** The playlists and albums played, most recent first. */
+let played = [];
 
 export function playlistEntry(playlist, className, detail) {
   const item = document.createElement("li");
@@ -44,26 +49,52 @@ export function playlistEntry(playlist, className, detail) {
   return item;
 }
 
-function matches(words) {
-  const wanted = element("library-filter").value.trim().toLowerCase();
-  return words.toLowerCase().includes(wanted);
-}
+const wanted = () => element("library-filter").value.trim().toLowerCase();
 
-function showDownloads() {
-  const rows = downloads
+const matches = (words) => words.toLowerCase().includes(wanted());
+
+function songRows(tracks, play) {
+  return tracks
     .map((track, index) => {
       if (!matches(`${track.title} ${track.artist}`)) return null;
-      const row = playlistRow(track, () => start("play_downloads", { index }, track));
+      const row = playlistRow(track, () => play(track, index));
       row.classList.toggle("playing", track.id === view.now?.id);
       return row;
     })
     .filter(Boolean);
-  element("downloads").replaceChildren(...rows);
+}
+
+/** Says so when a search finds nothing, an empty list having its own words. */
+function showNone() {
+  const lists = ["library", "library-songs", "downloads"].map(element);
+  const found = lists.some((list) => !list.hidden && list.children.length > 0);
+  element("library-none").hidden = !wanted() || found;
+}
+
+function showDownloads() {
+  const play = (track, index) => start("play_downloads", { index }, track);
+  element("downloads").replaceChildren(...songRows(downloads, play));
   element("downloads-empty").hidden = filter !== "downloads" || downloads.length > 0;
+  showNone();
+}
+
+function showSongs() {
+  const play = (track) => start("play_song", { track: track.id }, track);
+  const searched = filter === null && wanted();
+  element("library-songs").replaceChildren(...(searched ? songRows(songs, play) : []));
 }
 
 /** No chip pressed shows everything but the downloads, which are tracks. */
 const shows = (kind) => filter === null || filter === kind;
+
+/** What was played last comes first, the rest keeps its order. */
+function lastPlayedFirst(entries) {
+  const rank = ([id]) => {
+    const index = played.indexOf(id);
+    return index < 0 ? played.length : index;
+  };
+  return entries.sort((one, other) => rank(one) - rank(other)).map(([, item]) => item);
+}
 
 function showLibrary() {
   const listed = shows("playlists") ? playlists.filter((one) => matches(nameOf(one))) : [];
@@ -71,15 +102,28 @@ function showLibrary() {
   const albums = shows("albums")
     ? kept.albums.filter(({ title, artist }) => matches(`${title} ${artist}`))
     : [];
+  const detail = (playlist) => text("playlist.kind", { size: sizeOf(playlist.size) });
   element("library").replaceChildren(
-    ...listed.map((playlist) =>
-      playlistEntry(playlist, "track", text("playlist.kind", { size: sizeOf(playlist.size) })),
-    ),
-    ...artists.map((artist) => artistEntry(artist)),
-    ...albums.map((album) => albumEntry(album)),
+    ...lastPlayedFirst([
+      ...listed.map((one) => [one.id, playlistEntry(one, "track", detail(one))]),
+      ...artists.map((one) => [one.id, artistEntry(one)]),
+      ...albums.map((one) => [one.id, albumEntry(one)]),
+    ]),
   );
   element("downloads").hidden = filter !== "downloads";
+  showSongs();
   showDownloads();
+}
+
+/** What the library holds, and what was played. */
+async function loadContent() {
+  try {
+    [songs, played] = await Promise.all([invoke("songs"), invoke("played")]);
+  } catch (error) {
+    sayError(error);
+    return;
+  }
+  showLibrary();
 }
 
 async function loadDownloads() {
@@ -90,6 +134,8 @@ async function loadDownloads() {
     return;
   }
   showDownloads();
+  // A download outside any playlist is part of what is searched.
+  loadContent();
 }
 
 async function loadCollection() {
@@ -120,7 +166,8 @@ function followView() {
     loadDownloads();
     return;
   }
-  for (const row of element("downloads").children) {
+  const rows = [...element("library-songs").children, ...element("downloads").children];
+  for (const row of rows) {
     row.classList.toggle("playing", row.querySelector("[data-kept]").dataset.kept === view.now?.id);
   }
 }
@@ -135,24 +182,17 @@ function press(chip) {
 
 function show() {
   showLibrary();
+  loadContent();
   element("tiles").replaceChildren(
     ...playlists.slice(0, TILES).map((playlist) => playlistEntry(playlist, "tile")),
   );
 }
 
-function toggleFilter() {
-  const finder = element("library-finder");
-  const field = element("library-filter");
-  finder.hidden = !finder.hidden;
-  field.value = "";
-  finder.parentElement.classList.toggle("finding", !finder.hidden);
-  if (!finder.hidden) field.focus();
-  showLibrary();
-}
-
 export function openLibrary() {
-  element("library-search").addEventListener("click", toggleFilter);
-  element("library-cancel").addEventListener("click", toggleFilter);
+  element("library-finder").addEventListener("submit", (event) => {
+    event.preventDefault();
+    element("library-filter").blur();
+  });
   element("library-filter").addEventListener("input", showLibrary);
   element("library-new").addEventListener("click", () => openPicker());
   for (const chip of document.querySelectorAll("[data-filter]")) {
@@ -160,4 +200,6 @@ export function openLibrary() {
   }
   onPlaylists(show);
   onRender(followView);
+  // What is started is heard a moment later, which tells the history.
+  listen("history", loadContent);
 }
