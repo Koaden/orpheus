@@ -12,6 +12,7 @@ mod search_pick;
 mod search_results;
 mod song_name;
 mod stream_url;
+mod suggestions;
 mod track;
 mod volume;
 
@@ -31,5 +32,10 @@ pub use search_pick::SearchPick;
 pub use search_results::SearchResults;
 pub use song_name::{SongName, Version};
 pub use stream_url::StreamUrl;
+pub use suggestions::{
+    ALBUM_ARTISTS, ALBUMS, AlbumSuggestions, ArtistHabit, GENRE_ARTISTS, GENRE_MIX_SIZE,
+    GENRE_MIXES, GenrePlaylist, GenreSuggestions, KeptMix, MIXES, MixOffer, MixSubject, habits,
+    pick_albums, pick_genres,
+};
 pub use track::{Credit, Source, Track, TrackId};
 pub use volume::Volume;
