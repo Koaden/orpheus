@@ -433,7 +433,6 @@ li {
 
 /* Held to be moved, not to select its text. */
 .movable {
-  user-select: none;
   -webkit-touch-callout: none;
 }
 
@@ -955,6 +954,7 @@ label {
 }
 
 .collapsible.compact .title-bar,
+.collapsible.compact #playlist-art,
 .collapsible.compact #album-art,
 .collapsible.compact .hero-names > :not(div),
 .collapsible.compact .hero-names > div > :not(h1),

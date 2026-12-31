@@ -12,6 +12,37 @@
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
+    <header data-page="home">
+      <div class="title-bar">
+        <h1 class="page-title" data-text="nav.home"></h1>
+        <button type="button" id="open-settings" class="icon-button mobile-only" data-icon="settings" data-label="nav.settings"></button>
+      </div>
+    </header>
+
+    <header data-page="library">
+      <div class="title-bar">
+        <h1 class="page-title" data-text="nav.library"></h1>
+        <button type="button" id="library-new" class="icon-button" data-icon="plus" data-label="playlist.new"></button>
+      </div>
+      <form id="library-finder" class="search-field" role="search">
+        <button type="submit" class="icon-button" data-icon="search" data-label="library.search"></button>
+        <input id="library-filter" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="library.search" autocomplete="off" />
+      </form>
+      <div class="chips scroll-x">
+        <button type="button" class="chip" data-filter="playlists" aria-pressed="false" data-text="library.playlists"></button>
+        <button type="button" class="chip" data-filter="artists" aria-pressed="false" data-text="library.artists"></button>
+        <button type="button" class="chip" data-filter="albums" aria-pressed="false" data-text="library.albums"></button>
+        <button type="button" class="chip" data-filter="downloads" aria-pressed="false" data-text="library.downloads"></button>
+      </div>
+    </header>
+
+    <header data-page="settings">
+      <div class="title-bar">
+        <button type="button" id="settings-back" class="icon-button mobile-only" data-icon="arrow-left" data-label="playlist.back"></button>
+        <h1 class="page-title" data-text="nav.settings"></h1>
+      </div>
+    </header>
+
     <header data-page="search">
       <h1 class="page-title mobile-only" data-text="nav.search"></h1>
       <form id="search" class="search-field" role="search">
@@ -27,10 +58,6 @@
 
     <main class="scroll-y">
       <section data-page="home">
-        <div class="title-bar">
-          <h1 class="page-title" data-text="nav.home"></h1>
-          <button type="button" id="open-settings" class="icon-button mobile-only" data-icon="settings" data-label="nav.settings"></button>
-        </div>
         <ul id="tiles"></ul>
         <div class="mobile-only">
           <h2 id="home-recent-heading" class="list-heading" data-text="nav.recent" hidden></h2>
@@ -52,20 +79,6 @@
       </section>
 
       <section data-page="library">
-        <div class="title-bar">
-          <h1 class="page-title" data-text="nav.library"></h1>
-          <button type="button" id="library-new" class="icon-button" data-icon="plus" data-label="playlist.new"></button>
-        </div>
-        <form id="library-finder" class="search-field" role="search">
-          <button type="submit" class="icon-button" data-icon="search" data-label="library.search"></button>
-          <input id="library-filter" type="search" enterkeyhint="search" data-placeholder="search.placeholder" data-label="library.search" autocomplete="off" />
-        </form>
-        <div class="chips scroll-x">
-          <button type="button" class="chip" data-filter="playlists" aria-pressed="false" data-text="library.playlists"></button>
-          <button type="button" class="chip" data-filter="artists" aria-pressed="false" data-text="library.artists"></button>
-          <button type="button" class="chip" data-filter="albums" aria-pressed="false" data-text="library.albums"></button>
-          <button type="button" class="chip" data-filter="downloads" aria-pressed="false" data-text="library.downloads"></button>
-        </div>
         <ul id="library"></ul>
         <ul id="library-songs"></ul>
         <ul id="downloads" hidden></ul>
@@ -152,10 +165,6 @@
       </section>
 
       <section data-page="settings">
-        <div class="title-bar">
-          <button type="button" id="settings-back" class="icon-button mobile-only" data-icon="arrow-left" data-label="playlist.back"></button>
-          <h1 class="page-title" data-text="nav.settings"></h1>
-        </div>
         <div class="settings">
           <h2 id="language-heading" class="list-heading" data-text="settings.language"></h2>
           <div class="setting-group" role="radiogroup" aria-labelledby="language-heading">
@@ -169,11 +178,14 @@
 
           <h2 class="list-heading" data-text="settings.storage"></h2>
           <div class="setting-group">
-            <p class="setting">
+            <button type="button" id="show-downloads" class="setting">
               <span data-text="library.downloads"></span>
-              <span id="downloads-size" class="setting-value"></span>
-            </p>
-            <button type="button" id="remove-downloads" class="setting danger" data-icon="x" hidden>
+              <span class="setting-value">
+                <span id="downloads-size"></span>
+                <span data-icon="chevron-right"></span>
+              </span>
+            </button>
+            <button type="button" id="remove-downloads" class="setting danger" data-icon="trash" hidden>
               <span data-text="settings.removeAll"></span>
             </button>
           </div>
@@ -271,17 +283,24 @@
 
     <dialog id="playlist-menu" class="sheet" data-label="playlist.more">
       <div class="sheet-body">
+        <div class="sheet-heading">
+          <span id="playlist-menu-art"></span>
+          <div>
+            <h2 id="playlist-menu-name"></h2>
+            <p id="playlist-menu-size"></p>
+          </div>
+        </div>
         <button type="button" id="playlist-rename" class="menu-action" data-icon="pencil">
           <span data-text="playlist.rename"></span>
         </button>
-        <button type="button" id="playlist-picture" class="menu-action" data-icon="plus">
+        <button type="button" id="playlist-picture" class="menu-action" data-icon="image">
           <span data-text="playlist.picture"></span>
         </button>
         <button type="button" id="playlist-unpicture" class="menu-action" data-icon="x">
           <span data-text="playlist.unpicture"></span>
         </button>
-        <button type="button" id="playlist-delete" class="menu-action" data-icon="x">
-          <span id="delete-label"></span>
+        <button type="button" id="playlist-delete" class="menu-action danger" data-icon="trash">
+          <span data-text="playlist.delete"></span>
         </button>
       </div>
     </dialog>
@@ -414,11 +433,11 @@
     </dialog>
 
     <dialog id="removal" class="confirm" aria-labelledby="removal-title">
-      <h2 id="removal-title" data-text="settings.removeAllSure"></h2>
+      <h2 id="removal-title"></h2>
       <p id="removal-detail"></p>
       <div class="dialog-actions">
-        <button type="button" data-close data-text="settings.cancel"></button>
-        <button type="button" id="confirm-removal" data-text="settings.remove"></button>
+        <button type="button" data-close data-text="confirm.cancel"></button>
+        <button type="button" id="confirm-removal" data-text="confirm.remove"></button>
       </div>
     </dialog>
 

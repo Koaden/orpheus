@@ -7,6 +7,7 @@ import { openPicker } from "./picker.js";
 import { openPlaylist } from "./playlist.js";
 import { artOf, nameOf, onPlaylists, playlists, sizeOf } from "./playlists.js";
 import { onRender, sayError, start, view } from "./session.js";
+import { showPage } from "./tabs.js";
 import { text } from "./texts.js";
 import { playlistRow } from "./tracks.js";
 
@@ -178,6 +179,12 @@ function press(chip) {
     other.setAttribute("aria-pressed", String(other.dataset.filter === filter));
   }
   showLibrary();
+}
+
+/** The library, on its downloads. */
+export function showDownloaded() {
+  if (filter !== "downloads") press(document.querySelector('[data-filter="downloads"]'));
+  showPage("library");
 }
 
 function show() {
