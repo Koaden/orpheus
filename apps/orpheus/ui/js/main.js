@@ -1,5 +1,7 @@
 import { openAlbumPage } from "./album.js";
 import { openArtistPage } from "./artist.js";
+import { dropBrowserDefaults } from "./browser-defaults.js";
+import { listenToConfirmation } from "./confirm.js";
 import { desktop, element } from "./dom.js";
 import { followDownloads } from "./downloads.js";
 import { closeOnSwipeDown } from "./drag.js";
@@ -37,6 +39,7 @@ desktop.addEventListener("change", () => {
   for (const open of document.querySelectorAll("dialog[open]")) open.close();
 });
 
+dropBrowserDefaults();
 translate(document);
 drawIcons(document);
 turnLongLines();
@@ -48,6 +51,7 @@ openHome();
 openSearch();
 listenToMenu();
 listenToPicker();
+listenToConfirmation();
 listenToSaveButtons();
 followDownloads();
 openLibrary();

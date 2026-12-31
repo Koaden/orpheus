@@ -1,5 +1,6 @@
 /** The page of one playlist. */
 import { collapsing } from "./collapse.js";
+import { askBeforeRemoving } from "./confirm.js";
 import { tintOf } from "./cover.js";
 import { desktop, element } from "./dom.js";
 import { listDownload } from "./downloads.js";
@@ -139,9 +140,13 @@ function placeMore() {
 }
 
 function openActions() {
-  element("delete-label").textContent = text("playlist.delete");
-  delete element("playlist-delete").dataset.sure;
-  element("playlist-unpicture").hidden = !current()?.pictured;
+  const playlist = current();
+  element("playlist-menu-art").replaceChildren(artOf(playlist));
+  element("playlist-menu-name").textContent = nameOf(playlist);
+  element("playlist-menu-size").textContent = text("playlist.kind", {
+    size: sizeOf(tracks.length),
+  });
+  element("playlist-unpicture").hidden = !playlist.pictured;
   showMenu(element("playlist-menu"), element("playlist-more"));
 }
 
@@ -170,17 +175,17 @@ async function importPicture() {
   await setPicture(picture);
 }
 
-/** Asks for a second press: nothing brings a playlist back. */
-async function remove() {
-  const button = element("playlist-delete");
-  if (!button.dataset.sure) {
-    button.dataset.sure = "true";
-    element("delete-label").textContent = text("playlist.deleteSure");
-    return;
-  }
+function askToDelete() {
   element("playlist-menu").close();
-  const { failed } = await change("delete_playlist", { id: opened });
-  if (!failed) back();
+  const id = opened;
+  const question = {
+    title: text("playlist.deleteSure"),
+    detail: text("playlist.deleteDetail", { name: nameOf(current()) }),
+  };
+  askBeforeRemoving(question, async () => {
+    const { failed } = await change("delete_playlist", { id });
+    if (!failed) back();
+  });
 }
 
 export function openPlaylistPage() {
@@ -210,7 +215,7 @@ export function openPlaylistPage() {
     setPicture(null);
   });
   element("playlist-file").addEventListener("change", importPicture);
-  element("playlist-delete").addEventListener("click", remove);
+  element("playlist-delete").addEventListener("click", askToDelete);
   desktop.addEventListener("change", placeMore);
   placeMore();
   collapsing(element("playlist-hero"));

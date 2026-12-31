@@ -38,8 +38,17 @@
 
   header {
     grid-area: header;
-    max-width: 544px;
     padding: var(--space-5) var(--space-6) var(--space-3);
+  }
+
+  header[data-page="search"] {
+    max-width: 544px;
+  }
+
+  /* A title has its own space above it. */
+  header:not([data-page="search"]) {
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
   main {

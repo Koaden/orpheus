@@ -1,5 +1,7 @@
 /** The settings: the language, the room the downloads take, and what the app is. */
+import { askBeforeRemoving } from "./confirm.js";
 import { element } from "./dom.js";
+import { showDownloaded } from "./library.js";
 import { sizeOf } from "./playlists.js";
 import { run, say, sayError } from "./session.js";
 import { back, isShown, onPage, showPage } from "./tabs.js";
@@ -45,14 +47,14 @@ function followDownloads() {
 }
 
 function askRemoval() {
-  element("removal-detail").textContent = text("settings.removeAllDetail", {
-    size: sizeOf(downloaded),
-  });
-  element("removal").showModal();
+  const question = {
+    title: text("settings.removeAllSure"),
+    detail: text("settings.removeAllDetail", { size: sizeOf(downloaded) }),
+  };
+  askBeforeRemoving(question, removeDownloads);
 }
 
 async function removeDownloads() {
-  element("removal").close();
   const { failed } = await run("remove_all_downloads");
   if (!failed) say(text("settings.removeAllDone"));
   await showStorage();
@@ -74,7 +76,7 @@ export function openSettings() {
   element("open-settings").addEventListener("click", () => showPage("settings"));
   element("settings-back").addEventListener("click", back);
   element("remove-downloads").addEventListener("click", askRemoval);
-  element("confirm-removal").addEventListener("click", removeDownloads);
+  element("show-downloads").addEventListener("click", showDownloaded);
   element("source-code").addEventListener("click", () => run("open_source_code"));
   openLanguages();
   listen("changed", followDownloads);
