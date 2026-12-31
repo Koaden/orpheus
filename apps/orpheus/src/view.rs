@@ -46,8 +46,8 @@ pub struct Stage {
 pub struct Marks {
     followed: BTreeSet<String>,
     kept_albums: BTreeSet<String>,
-    /// The tracks in a playlist.
-    saved: BTreeSet<String>,
+    /// The tracks in the liked songs.
+    liked: BTreeSet<String>,
     downloaded: BTreeSet<String>,
 }
 
@@ -154,9 +154,9 @@ impl From<&Session> for Marks {
                 .iter()
                 .map(|album| album.id.to_string())
                 .collect(),
-            saved: session
+            liked: session
                 .playlists()
-                .saved()
+                .liked()
                 .unwrap_or_default()
                 .iter()
                 .map(ToString::to_string)

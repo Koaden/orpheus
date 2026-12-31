@@ -9,14 +9,16 @@ fn playlists() -> EditPlaylists<MemoryLibrary> {
 }
 
 #[test]
-fn counts_a_track_as_saved_while_a_playlist_holds_it() -> Result<(), EditPlaylistsError> {
+fn counts_a_track_as_liked_only_while_the_liked_songs_hold_it() -> Result<(), EditPlaylistsError> {
     let mut playlists = playlists();
     let evening = playlists.create("Evening")?;
     playlists.add(&evening, &track("a"))?;
+    assert!(playlists.liked()?.is_empty());
 
-    assert!(playlists.saved()?.contains(track("a").id()));
-    playlists.remove(&evening, track("a").id())?;
-    assert!(playlists.saved()?.is_empty());
+    playlists.add(&PlaylistId::liked(), &track("a"))?;
+    assert!(playlists.liked()?.contains(track("a").id()));
+    playlists.remove(&PlaylistId::liked(), track("a").id())?;
+    assert!(playlists.liked()?.is_empty());
     Ok(())
 }
 

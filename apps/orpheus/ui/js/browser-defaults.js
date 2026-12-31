@@ -11,10 +11,16 @@ export function isBrowserShortcut({ key, ctrlKey, metaKey, altKey }) {
   return (ctrlKey || metaKey) && !altKey && WITH_CONTROL.includes(key.toLowerCase());
 }
 
+/** The menu of a text field only cuts, copies and pastes. */
+export function keepsItsMenu(target) {
+  return target.matches?.("input[type='search'], input:not([type]), textarea") ?? false;
+}
+
 export function dropBrowserDefaults() {
-  for (const name of ["contextmenu", "dragstart"]) {
-    addEventListener(name, (event) => event.preventDefault());
-  }
+  addEventListener("contextmenu", (event) => {
+    if (!keepsItsMenu(event.target)) event.preventDefault();
+  });
+  addEventListener("dragstart", (event) => event.preventDefault());
   addEventListener("keydown", (event) => {
     if (isBrowserShortcut(event)) event.preventDefault();
   });

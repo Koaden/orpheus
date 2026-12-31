@@ -4,14 +4,14 @@ use std::time::Duration;
 
 use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
 use orpheus_domain::{
-    Album, AlbumPage, LyricLine, Lyrics, PlainLyrics, Playlist, PlaylistArt, PlaylistId,
-    PlaylistName, Source, SyncedLyrics, Track,
+    Album, AlbumPage, Artist, LyricLine, Lyrics, PlainLyrics, Playlist, PlaylistArt, PlaylistId,
+    PlaylistName, SearchPick, Source, SyncedLyrics, Track,
 };
 use orpheus_tests::{album_id, artist_id};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{AlbumPageView, LyricsView, OriginView, PlaylistView, RecentView, TrackView};
+use super::{AlbumPageView, LyricsView, OriginView, PickView, PlaylistView, RecentView, TrackView};
 
 fn sent(view: impl Serialize) -> Value {
     serde_json::to_value(view).expect("a view is JSON")
@@ -165,4 +165,54 @@ fn what_was_played_is_named_after_its_kind() {
         expected,
         sent(RecentView::from(RecentCollection::Album(album)))
     );
+}
+
+#[test]
+fn what_was_picked_is_named_after_its_kind() {
+    let artist = Artist {
+        id: artist_id("artist-1"),
+        name: "Artist".into(),
+        cover: None,
+    };
+    let album = Album {
+        id: album_id("album-1"),
+        title: "Record".into(),
+        artist: "Artist".into(),
+        kind: "Album".into(),
+        year: None,
+        cover: None,
+    };
+    let track = song("a", None);
+
+    assert_eq!(
+        json!({ "track": sent(TrackView::from(&track)) }),
+        sent(PickView::from(&SearchPick::Track(track)))
+    );
+    assert_eq!(
+        json!({ "artist": { "id": "artist-1", "name": "Artist", "cover": null } }),
+        sent(PickView::from(&SearchPick::Artist(artist)))
+    );
+    assert_eq!(
+        "Record",
+        sent(PickView::from(&SearchPick::Album(album)))["album"]["title"]
+    );
+}
+
+#[test]
+fn a_playlist_played_lately_is_named_after_its_kind() {
+    let listed = ListedPlaylist {
+        playlist: Playlist {
+            id: PlaylistId::liked(),
+            name: None,
+            size: 0,
+            art: PlaylistArt::of(None, []),
+            shuffled: false,
+        },
+        holds: false,
+        downloaded: false,
+    };
+
+    let view = sent(RecentView::from(RecentCollection::Playlist(listed)));
+
+    assert_eq!(true, view["playlist"]["liked"]);
 }

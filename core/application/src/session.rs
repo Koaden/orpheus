@@ -232,7 +232,6 @@ impl<P: Ports> Session<P> {
         self.add_to_playlist(&PlaylistId::liked(), track)
     }
 
-    /// A track shown somewhere: in a list, the results, the queue or the history.
     /// Every track of the playlists and of the downloads, once each.
     pub fn library_songs(&self) -> Result<Vec<Track>, LibraryError> {
         let mut known = HashSet::new();
@@ -251,6 +250,7 @@ impl<P: Ports> Session<P> {
         Ok(songs)
     }
 
+    /// A track shown somewhere: in a list, the results, the queue or the history.
     pub fn shown_track(&self, id: &TrackId) -> Result<Track, SessionError> {
         let is_it = |track: &&Track| track.id() == id;
         let shown = self

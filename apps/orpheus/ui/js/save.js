@@ -1,4 +1,4 @@
-/** The quick add button: likes a track, or once kept, says where it is kept. */
+/** The quick add button: likes a track, or once liked, says where it is kept. */
 import { iconButton } from "./buttons.js";
 import { icon } from "./icons.js";
 import { openPicker } from "./picker.js";
@@ -6,10 +6,10 @@ import { change } from "./playlists.js";
 import { onRender, say, view } from "./session.js";
 import { text } from "./texts.js";
 
-const isSaved = (track) => view.saved?.includes(track.id) ?? false;
+const isLiked = (track) => view.liked?.includes(track.id) ?? false;
 
 async function press(track) {
-  if (isSaved(track)) return openPicker(track);
+  if (isLiked(track)) return openPicker(track);
   const { failed } = await change("like", { track: track.id });
   if (!failed) say(text("playlist.likedAdded"));
 }
@@ -22,8 +22,8 @@ export function paintMark(button, marked, label) {
 }
 
 export function paintSave(button, track) {
-  const saved = Boolean(track) && isSaved(track);
-  paintMark(button, saved, text(saved ? "playlist.edit" : "playlist.like"));
+  const liked = Boolean(track) && isLiked(track);
+  paintMark(button, liked, text(liked ? "playlist.edit" : "playlist.like"));
 }
 
 export function saveButton(track) {
