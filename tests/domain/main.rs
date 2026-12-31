@@ -5,6 +5,7 @@ mod listen;
 mod lyrics;
 mod playlist;
 mod queue;
+mod radio;
 mod resume_point;
 mod track;
 mod volume;

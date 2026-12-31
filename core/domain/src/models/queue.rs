@@ -1,6 +1,19 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
-use crate::{QueueError, Randomness, Track};
+use crate::{QueueError, Randomness, Track, TrackId};
+
+/// How many tracks left to hear have the radio prepared.
+const RADIO_AHEAD: usize = 3;
+
+/// How pressing it is to add a radio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RadioNeed {
+    No,
+    /// Worth asking ahead of time.
+    Soon,
+    /// Nothing follows the current track.
+    Now,
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Repeat {
@@ -20,6 +33,8 @@ pub struct QueueSnapshot {
     pub position: usize,
     /// Added by hand and waiting.
     pub added: Vec<Track>,
+    /// Those the radio brought.
+    pub radio: HashSet<TrackId>,
 }
 
 impl QueueSnapshot {
@@ -29,6 +44,7 @@ impl QueueSnapshot {
             tracks: vec![track],
             position: 0,
             added: Vec::new(),
+            radio: HashSet::new(),
         }
     }
 
@@ -47,6 +63,10 @@ pub struct Queue {
     repeat: Repeat,
     /// Added by hand and waiting: they play before the rest of `order`.
     added: VecDeque<Track>,
+    /// Those the radio brought: the others are what the listener chose.
+    radio: HashSet<TrackId>,
+    /// Taken out by the listener: the radio does not bring them back.
+    removed: HashSet<TrackId>,
 }
 
 impl Queue {
@@ -61,6 +81,8 @@ impl Queue {
         if start >= tracks.len() {
             return Err(QueueError::UnknownPosition);
         }
+        self.radio.clear();
+        self.removed.clear();
         self.order = (0..tracks.len()).collect();
         self.tracks = tracks;
         self.position = start;
@@ -86,6 +108,7 @@ impl Queue {
             tracks: self.in_order().cloned().collect(),
             position: self.position,
             added: self.added.iter().cloned().collect(),
+            radio: self.radio.clone(),
         }
     }
 
@@ -105,6 +128,8 @@ impl Queue {
         self.tracks = snapshot.tracks;
         self.position = snapshot.position;
         self.added = snapshot.added.into();
+        self.radio = snapshot.radio;
+        self.removed.clear();
         Ok(())
     }
 
@@ -114,6 +139,8 @@ impl Queue {
 
     /// Plays after the tracks already added by hand, or at once when nothing is queued.
     pub fn add(&mut self, track: Track) {
+        self.radio.remove(track.id());
+        self.removed.remove(track.id());
         if self.order.is_empty() {
             self.append(track);
         } else {
@@ -121,14 +148,26 @@ impl Queue {
         }
     }
 
-    /// Appends the tracks that are not queued yet.
-    pub fn extend_unique(&mut self, tracks: Vec<Track>) {
+    /// Appends the tracks of a radio that are neither queued nor taken out.
+    pub fn extend_radio(&mut self, tracks: Vec<Track>) {
         for track in tracks {
             let mut queued = self.tracks.iter().chain(&self.added);
-            if !queued.any(|queued| queued.id() == track.id()) {
+            let known = queued.any(|queued| queued.id() == track.id());
+            if !known && !self.removed.contains(track.id()) {
+                self.radio.insert(track.id().clone());
                 self.append(track);
             }
         }
+    }
+
+    pub fn removed(&self) -> &HashSet<TrackId> {
+        &self.removed
+    }
+
+    /// The queued tracks the listener started or added, in playing order.
+    pub fn chosen(&self) -> impl Iterator<Item = &Track> {
+        self.tracks()
+            .filter(|track| !self.radio.contains(track.id()))
     }
 
     pub fn current(&self) -> Option<&Track> {
@@ -207,10 +246,20 @@ impl Queue {
     }
 
     pub fn needs_radio(&self) -> bool {
-        self.repeat == Repeat::Off
-            && self.added.is_empty()
-            && !self.tracks.is_empty()
-            && self.position + 1 == self.order.len()
+        self.radio_need(|_| true) == RadioNeed::Now
+    }
+
+    /// `playable` leaves out what cannot be heard for now, which counts for nothing.
+    pub fn radio_need(&self, playable: impl Fn(&Track) -> bool) -> RadioNeed {
+        if self.repeat != Repeat::Off || !self.added.is_empty() || self.tracks.is_empty() {
+            return RadioNeed::No;
+        }
+        let following = self.in_order().skip(self.position + 1);
+        match following.filter(|track| playable(track)).count() {
+            0 => RadioNeed::Now,
+            count if count < RADIO_AHEAD => RadioNeed::Soon,
+            _ => RadioNeed::No,
+        }
     }
 
     /// Moves forward to a track still to come, at its place among `tracks`.
@@ -224,11 +273,12 @@ impl Queue {
     /// Takes out a track still to come, at its place among `tracks`.
     pub fn remove(&mut self, position: usize) -> Result<(), QueueError> {
         let place = self.coming_place(position)?;
-        if place < self.added.len() {
-            self.added.remove(place);
+        let taken = if place < self.added.len() {
+            self.added.remove(place)
         } else {
-            self.take(position - self.added.len());
-        }
+            Some(self.take(position - self.added.len()))
+        };
+        self.removed.extend(taken.map(|track| track.id().clone()));
         Ok(())
     }
 

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use orpheus_domain::{
     AlbumId, ArtistId, Credit, HistoryError, LibraryError, Listen, ListeningHistory, QueueSnapshot,
-    ResumeMemory, ResumePoint, Source, Track, Volume, VolumeMemory,
+    ResumeMemory, ResumePoint, Source, Track, TrackId, Volume, VolumeMemory,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -135,6 +135,9 @@ struct Queued {
     tracks: Vec<StoredTrack>,
     position: usize,
     added: Vec<StoredTrack>,
+    /// Missing from the queues kept before the radio's tracks were told apart.
+    #[serde(default)]
+    radio: Vec<String>,
 }
 
 /// Everything kept between launches. Clones share the one connection.
@@ -287,6 +290,11 @@ impl ResumeMemory for SqliteLibrary {
             tracks: tracks(queued.tracks),
             position: queued.position,
             added: tracks(queued.added),
+            radio: queued
+                .radio
+                .iter()
+                .filter_map(|id| TrackId::parse(id))
+                .collect(),
         }))
     }
 
@@ -296,6 +304,7 @@ impl ResumeMemory for SqliteLibrary {
             tracks: stored(&queue.tracks),
             position: queue.position,
             added: stored(&queue.added),
+            radio: queue.radio.iter().map(ToString::to_string).collect(),
         };
         let value = serde_json::to_string(&queued).map_err(unkept)?;
         self.keep_setting("queue", &value)

@@ -1,4 +1,4 @@
-use orpheus_domain::{Queue, QueueError, QueueSnapshot, Randomness, Repeat, Track};
+use orpheus_domain::{Queue, QueueError, QueueSnapshot, RadioNeed, Randomness, Repeat, Track};
 use orpheus_tests::{AlwaysFirst, track};
 
 fn playlist(start: usize) -> Queue {
@@ -68,7 +68,7 @@ fn stays_on_the_first_track_when_going_back_from_it() {
 fn does_not_queue_a_radio_track_twice() {
     let mut queue = playlist(2);
 
-    queue.extend_unique(vec![track("c"), track("d"), track("d")]);
+    queue.extend_radio(vec![track("c"), track("d"), track("d")]);
 
     assert_eq!(vec!["a", "b", "c", "d"], titles(&queue));
 }
@@ -318,4 +318,48 @@ fn rejects_a_snapshot_pointing_outside_its_tracks() {
     let error = Queue::default().restore(snapshot);
 
     assert_eq!(Err(QueueError::UnknownPosition), error);
+}
+
+#[test]
+fn wants_the_radio_soon_with_three_tracks_left_to_hear() {
+    let mut queue = Queue::default();
+    let tracks = ["a", "b", "c", "d"].map(track).to_vec();
+    queue.load(tracks, 0, &mut AlwaysFirst).expect("a track");
+
+    assert_eq!(RadioNeed::No, queue.radio_need(|_| true));
+    queue.skip();
+    assert_eq!(RadioNeed::Soon, queue.radio_need(|_| true));
+    queue.skip();
+    queue.skip();
+    assert_eq!(RadioNeed::Now, queue.radio_need(|_| true));
+}
+
+#[test]
+fn counts_only_what_can_be_heard_to_want_the_radio() {
+    let queue = playlist(0);
+
+    let need = queue.radio_need(|track| track.title == "a");
+
+    assert_eq!(RadioNeed::Now, need);
+}
+
+#[test]
+fn tells_the_chosen_tracks_from_those_of_the_radio() {
+    let mut queue = playlist(2);
+    queue.extend_radio(vec![track("d"), track("e")]);
+
+    queue.add(track("e"));
+
+    let chosen: Vec<_> = queue.chosen().map(|track| track.title.as_str()).collect();
+    assert_eq!(vec!["a", "b", "c", "e", "e"], chosen);
+}
+
+#[test]
+fn does_not_let_the_radio_bring_back_a_removed_track() {
+    let mut queue = playlist(0);
+    assert_eq!(Ok(()), queue.remove(2));
+
+    queue.extend_radio(vec![track("c"), track("d")]);
+
+    assert_eq!(vec!["a", "b", "d"], titles(&queue));
 }

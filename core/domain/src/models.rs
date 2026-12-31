@@ -6,6 +6,7 @@ mod lyrics;
 mod played;
 mod playlist;
 mod queue;
+mod radio;
 mod resume_point;
 mod search_pick;
 mod search_results;
@@ -17,13 +18,14 @@ mod volume;
 pub use album::{Album, AlbumId, AlbumPage};
 pub use artist::{Artist, ArtistId, ArtistPage};
 pub use failure_streak::{AfterFailure, FailureStreak};
-pub use listen::Listen;
+pub use listen::{Heard, Listen};
 pub use lyrics::{LyricLine, Lyrics, LyricsCandidate, PlainLyrics, SyncedLyrics};
 pub use played::Played;
 pub use playlist::{
     Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
 };
-pub use queue::{Queue, QueueSnapshot, Repeat};
+pub use queue::{Queue, QueueSnapshot, RadioNeed, Repeat};
+pub use radio::{Seeds, Taste, blend, pick_downloaded};
 pub use resume_point::ResumePoint;
 pub use search_pick::SearchPick;
 pub use search_results::SearchResults;

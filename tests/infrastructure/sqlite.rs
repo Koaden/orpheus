@@ -104,6 +104,7 @@ fn keeps_the_queue_between_launches() -> Result<(), LibraryError> {
         tracks: vec![track("a"), track("b")],
         position: 1,
         added: vec![track("c")],
+        radio: [track_id("a")].into(),
     };
 
     open()?.remember_queue(&queue)?;
