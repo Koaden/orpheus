@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use orpheus_domain::{
     AlbumId, AlbumPage, ArtistId, ArtistPage, AudioPlayer, CatalogError, LibraryError, PlaylistId,
     PlaylistName, Queue, StreamResolver, Track, TrackId,
@@ -231,6 +233,24 @@ impl<P: Ports> Session<P> {
     }
 
     /// A track shown somewhere: in a list, the results, the queue or the history.
+    /// Every track of the playlists and of the downloads, once each.
+    pub fn library_songs(&self) -> Result<Vec<Track>, LibraryError> {
+        let mut known = HashSet::new();
+        let mut songs = Vec::new();
+        let mut keep = |tracks: Vec<Track>| {
+            songs.extend(
+                tracks
+                    .into_iter()
+                    .filter(|track| known.insert(track.id().clone())),
+            );
+        };
+        for playlist in self.playlists.all()? {
+            keep(self.playlists.tracks(&playlist.id)?);
+        }
+        keep(self.on_device.tracks()?);
+        Ok(songs)
+    }
+
     pub fn shown_track(&self, id: &TrackId) -> Result<Track, SessionError> {
         let is_it = |track: &&Track| track.id() == id;
         let shown = self
@@ -243,13 +263,11 @@ impl<P: Ports> Session<P> {
         if let Some(track) = shown {
             return Ok(track.clone());
         }
-        let liked = self.playlists.tracks(&PlaylistId::liked())?;
-        let downloads = self.on_device.tracks()?;
+        let songs = self.library_songs()?;
         let picked = self.picked_tracks()?;
         self.recent_tracks()?
             .iter()
-            .chain(&liked)
-            .chain(&downloads)
+            .chain(&songs)
             .chain(&picked)
             .find(is_it)
             .cloned()

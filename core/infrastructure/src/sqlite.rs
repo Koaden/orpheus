@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use orpheus_domain::{
-    AlbumId, ArtistId, Credit, HistoryError, LibraryError, Listen, ListeningHistory, ResumeMemory,
-    ResumePoint, Source, Track, Volume, VolumeMemory,
+    AlbumId, ArtistId, Credit, HistoryError, LibraryError, Listen, ListeningHistory, QueueSnapshot,
+    ResumeMemory, ResumePoint, Source, Track, Volume, VolumeMemory,
 };
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -130,6 +130,13 @@ struct Resumed {
     position_ms: u64,
 }
 
+#[derive(Serialize, Deserialize)]
+struct Queued {
+    tracks: Vec<StoredTrack>,
+    position: usize,
+    added: Vec<StoredTrack>,
+}
+
 /// Everything kept between launches. Clones share the one connection.
 #[derive(Clone)]
 pub struct SqliteLibrary {
@@ -226,18 +233,33 @@ impl VolumeMemory for SqliteLibrary {
     }
 }
 
-impl ResumeMemory for SqliteLibrary {
-    fn remembered_resume_point(&self) -> Result<Option<ResumePoint>, LibraryError> {
-        let kept = self
-            .database()
+impl SqliteLibrary {
+    fn setting(&self, name: &str) -> Result<Option<String>, LibraryError> {
+        self.database()
             .query_row(
-                "SELECT value FROM settings WHERE name = 'resume'",
-                [],
-                |row| row.get::<_, String>(0),
+                "SELECT value FROM settings WHERE name = ?1",
+                [name],
+                |row| row.get(0),
             )
             .optional()
+            .map_err(unkept)
+    }
+
+    fn keep_setting(&self, name: &str, value: &str) -> Result<(), LibraryError> {
+        self.database()
+            .execute(
+                "INSERT OR REPLACE INTO settings VALUES (?1, ?2)",
+                [name, value],
+            )
             .map_err(unkept)?;
-        let resumed = kept
+        Ok(())
+    }
+}
+
+impl ResumeMemory for SqliteLibrary {
+    fn remembered_resume_point(&self) -> Result<Option<ResumePoint>, LibraryError> {
+        let resumed = self
+            .setting("resume")?
             .and_then(|value| readable("resume point", serde_json::from_str::<Resumed>(&value)));
         Ok(resumed.map(|resumed| {
             ResumePoint::new(
@@ -253,13 +275,30 @@ impl ResumeMemory for SqliteLibrary {
             position_ms: u64::try_from(point.position().as_millis()).unwrap_or(u64::MAX),
         };
         let value = serde_json::to_string(&resumed).map_err(unkept)?;
-        self.database()
-            .execute(
-                "INSERT OR REPLACE INTO settings VALUES ('resume', ?1)",
-                [value],
-            )
-            .map_err(unkept)?;
-        Ok(())
+        self.keep_setting("resume", &value)
+    }
+
+    fn remembered_queue(&self) -> Result<Option<QueueSnapshot>, LibraryError> {
+        let queued = self
+            .setting("queue")?
+            .and_then(|value| readable("queue", serde_json::from_str::<Queued>(&value)));
+        let tracks = |stored: Vec<StoredTrack>| stored.into_iter().map(Track::from).collect();
+        Ok(queued.map(|queued| QueueSnapshot {
+            tracks: tracks(queued.tracks),
+            position: queued.position,
+            added: tracks(queued.added),
+        }))
+    }
+
+    fn remember_queue(&mut self, queue: &QueueSnapshot) -> Result<(), LibraryError> {
+        let stored = |tracks: &[Track]| tracks.iter().map(StoredTrack::from).collect();
+        let queued = Queued {
+            tracks: stored(&queue.tracks),
+            position: queue.position,
+            added: stored(&queue.added),
+        };
+        let value = serde_json::to_string(&queued).map_err(unkept)?;
+        self.keep_setting("queue", &value)
     }
 }
 

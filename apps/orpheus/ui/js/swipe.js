@@ -1,8 +1,8 @@
 const DEAD_ZONE = 12;
 const REACH = 72;
 
-/** Touch only: with a mouse, the same action is in the menu of the row. */
-export function onSwipeRight(node, action) {
+/** Touch only: with a mouse, the same actions are buttons or in the menu of the row. */
+export function onSwipe(node, { right, left }) {
   let start = null;
   let travelled = 0;
   let swiped = false;
@@ -10,12 +10,13 @@ export function onSwipeRight(node, action) {
   function move(distance) {
     travelled = distance;
     node.style.transform = distance ? `translateX(${distance}px)` : "";
-    node.classList.toggle("armed", distance >= REACH);
+    node.classList.toggle("armed", Math.abs(distance) >= REACH);
+    node.classList.toggle("leftward", distance < 0);
   }
 
   function finish() {
     start = null;
-    node.classList.remove("swiping");
+    node.classList.remove("swiping", "leftward");
     move(0);
   }
 
@@ -26,14 +27,17 @@ export function onSwipeRight(node, action) {
   node.addEventListener("pointermove", (event) => {
     // A row held to be moved goes up and down only.
     if (start === null || node.closest("[data-dragged]")) return;
-    const distance = event.clientX - start;
-    if (distance < DEAD_ZONE && !swiped) return;
+    const travel = event.clientX - start;
+    const distance = left ? travel : Math.max(travel, 0);
+    if (Math.abs(distance) < DEAD_ZONE && !swiped) return;
     swiped = true;
     node.classList.add("swiping");
-    move(Math.min(Math.max(distance, 0), REACH * 1.5));
+    const furthest = REACH * 1.5;
+    move(Math.min(Math.max(distance, left ? -furthest : 0), furthest));
   });
   node.addEventListener("pointerup", () => {
-    if (travelled >= REACH) action();
+    if (travelled >= REACH) right();
+    if (travelled <= -REACH) left();
     finish();
   });
   // The browser takes the gesture over to scroll the list.

@@ -1,6 +1,7 @@
 /** The page of one playlist. */
+import { collapsing } from "./collapse.js";
 import { tintOf } from "./cover.js";
-import { element } from "./dom.js";
+import { desktop, element } from "./dom.js";
 import { listDownload } from "./downloads.js";
 import { showMenu } from "./menu.js";
 import { openRenaming } from "./picker.js";
@@ -56,11 +57,19 @@ async function moveTrack(from, to) {
   await change("move_in_playlist", { id: opened, track: track.id, to });
 }
 
+/** Gone from the page at once, then from the playlist. */
+async function takeOut(track) {
+  tracks = tracks.filter(({ id }) => id !== track.id);
+  showRows();
+  await change("set_in_playlist", { id: opened, track: track.id, held: false });
+}
+
 function showRows() {
   if (isDragging()) return;
   const list = element("playlist-tracks");
   const rows = tracks.map((track, index) => {
-    const row = playlistRow(track, () => start("play_playlist", { id: opened, index }, track));
+    const play = () => start("play_playlist", { id: opened, index }, track);
+    const row = playlistRow(track, play, () => takeOut(track));
     row.classList.toggle("playing", track.id === view.now?.id);
     row.dataset.key = track.id;
     movable(row, [list], moveTrack);
@@ -70,35 +79,63 @@ function showRows() {
   showDownload(opened, tracks);
 }
 
+/** What is known of a playlist before its tracks are read. */
+function showHead(playlist) {
+  element("playlist-name").textContent = nameOf(playlist);
+  element("playlist-more").hidden = playlist.liked;
+  element("playlist-shuffle").setAttribute("aria-pressed", String(playlist.shuffle));
+  showArt(playlist);
+}
+
 /** Reads the playlist again, and leaves the page of one that is gone. */
 async function load() {
   const playlist = current();
   if (!playlist) return;
+  const id = opened;
+  const list = element("playlist-tracks");
+  let read;
   try {
-    tracks = await invoke("playlist", { id: opened });
+    read = await invoke("playlist", { id });
   } catch (error) {
     sayError(error);
+    list.classList.remove("pending");
     return;
   }
-  element("playlist-name").textContent = nameOf(playlist);
-  element("playlist-size").textContent = text("playlist.kind", { size: sizeOf(tracks.length) });
+  // Another one was opened meanwhile.
+  if (id !== opened) return;
+  list.classList.remove("pending");
+  tracks = read;
   const seconds = tracks.reduce((sum, track) => sum + (track.seconds ?? 0), 0);
-  element("playlist-length").textContent = seconds ? lengthOf(seconds) : "";
+  element("playlist-about").textContent = [
+    text("playlist.kind", { size: sizeOf(tracks.length) }),
+    seconds ? lengthOf(seconds) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   element("playlist-play").hidden = tracks.length === 0;
   element("playlist-empty").hidden = tracks.length > 0;
-  element("playlist-more").hidden = playlist.liked;
-  element("playlist-shuffle").setAttribute("aria-pressed", String(playlist.shuffle));
-  showArt(playlist);
+  showHead(playlist);
   showRows();
 }
 
 export function openPlaylist(id) {
   opened = id;
   tracks = [];
-  element("playlist-tracks").replaceChildren();
+  const list = element("playlist-tracks");
+  list.replaceChildren();
+  list.classList.add("pending");
+  element("playlist-about").textContent = "";
+  element("playlist-empty").hidden = true;
+  const playlist = current();
+  if (playlist) showHead(playlist);
   showDownload(id, tracks);
   showPage("playlist", id, () => openPlaylist(id));
   load();
+}
+
+/** A mouse finds every action in one place, a thumb the menu in its corner. */
+function placeMore() {
+  element(desktop.matches ? "playlist-actions" : "playlist-bar").append(element("playlist-more"));
 }
 
 function openActions() {
@@ -174,6 +211,9 @@ export function openPlaylistPage() {
   });
   element("playlist-file").addEventListener("change", importPicture);
   element("playlist-delete").addEventListener("click", remove);
+  desktop.addEventListener("change", placeMore);
+  placeMore();
+  collapsing(element("playlist-hero"));
   menu.addEventListener("click", (event) => {
     if (event.target === menu) menu.close();
   });

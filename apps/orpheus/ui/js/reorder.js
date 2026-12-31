@@ -133,11 +133,24 @@ function drag(row, rows, move) {
   addEventListener("pointercancel", () => finish(false), { signal });
 }
 
+/** A picture already on screen is moved to its new row: a new one would blink. */
+function keepPictures(list, rows) {
+  const shown = new Map(
+    [...list.querySelectorAll("img[src]")].map((picture) => [picture.getAttribute("src"), picture]),
+  );
+  for (const picture of rows.flatMap((row) => [...row.querySelectorAll("img[src]")])) {
+    const kept = shown.get(picture.getAttribute("src"));
+    if (kept) picture.replaceWith(kept);
+    shown.delete(picture.getAttribute("src"));
+  }
+}
+
 /** Draws the rows of a list, leaving the keyboard on the row it was on. */
 export function drawRows(list, rows) {
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
   const key = focused ? focused.closest("li").dataset.key : null;
   const onTrack = focused?.matches("button.track");
+  keepPictures(list, rows);
   list.replaceChildren(...rows);
   if (!key) return;
   const row = rows.find((row) => row.dataset.key === key);

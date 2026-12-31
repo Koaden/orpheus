@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use orpheus_domain::{
-    AudioPlayer, CatalogError, Queue, Randomness, Repeat, StreamResolver, Track, TrackCatalog,
+    AudioPlayer, CatalogError, Queue, QueueSnapshot, Randomness, Repeat, StreamResolver, Track,
+    TrackCatalog,
 };
 
 use crate::play_track::{PlayTrack, PlayTrackError, Progress};
@@ -64,10 +65,16 @@ where
         self.start_current()
     }
 
-    /// Sets up a track to be resumed where it was left.
-    pub(crate) fn cue(&mut self, cued: Track, from: Duration) -> Result<(), PlayQueueError> {
-        self.track.cue(&cued, from);
-        self.queue.load(vec![cued], 0, &mut self.randomness)?;
+    /// Sets up a queue kept earlier, its current track to be resumed where it was left.
+    pub(crate) fn cue(
+        &mut self,
+        kept: QueueSnapshot,
+        from: Duration,
+    ) -> Result<(), PlayQueueError> {
+        self.queue.restore(kept)?;
+        if let Some(current) = self.queue.current() {
+            self.track.cue(current, from);
+        }
         Ok(())
     }
 

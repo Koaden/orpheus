@@ -425,6 +425,7 @@ li {
 
 /* Narrower than the other buttons, to leave room to the title. */
 .row-remove {
+  display: none;
   width: var(--space-6);
   min-height: var(--touch-target);
   color: var(--color-text-muted);
@@ -448,6 +449,10 @@ li[data-dragged] .row-body {
   transition: none;
 }
 
+.row-body.swiping.leftward {
+  box-shadow: var(--space-3) 0 0 var(--color-background);
+}
+
 .swipe-reveal {
   position: absolute;
   inset: var(--space-1) 0;
@@ -468,9 +473,20 @@ li[data-dragged] .row-body {
   transition: scale 0.15s ease-out;
 }
 
+.swipe-reveal.leftward {
+  justify-content: flex-end;
+  padding-right: var(--space-4);
+  background: var(--color-danger);
+}
+
+/* The finger may turn back: the other action takes over at once, without lingering. */
 .swipeable:has(.swiping) .swipe-reveal {
-  opacity: 1;
   transition: none;
+}
+
+.swipeable:has(.swiping:not(.leftward)) .swipe-reveal.rightward,
+.swipeable:has(.swiping.leftward) .swipe-reveal.leftward {
+  opacity: 1;
 }
 
 .swipeable:has(.armed) .swipe-reveal svg {
@@ -762,11 +778,6 @@ label {
   flex: 1;
 }
 
-#library-filter {
-  width: 100%;
-  margin-bottom: var(--space-2);
-}
-
 #library .cover {
   width: 56px;
   height: 56px;
@@ -850,6 +861,119 @@ label {
   height: 56px;
 }
 
+/* Scrolled away, the top of a page keeps what says where one is, and playing. */
+.collapsible {
+  --compact-height: 64px;
+  /* Where the rows' covers and titles start. */
+  --covers-start: var(--space-3);
+  --names-start: 72px;
+  /* Where the page's colour has turned into the bar's grey. */
+  --tint-end: 75%;
+  position: sticky;
+  z-index: 2;
+}
+
+/* The bar's colour, cut straight, and under it the dark the list fades into, as at its
+   bottom. Both come in with the scroll. */
+.collapsible::before,
+.collapsible::after {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  left: 0;
+  content: "";
+  opacity: var(--reveal, 0);
+  pointer-events: none;
+}
+
+.collapsible::before {
+  inset-block: 0;
+  background: linear-gradient(
+    to right,
+    var(--hero, var(--color-surface)),
+    var(--color-surface) var(--tint-end)
+  );
+}
+
+.collapsible::after {
+  top: 100%;
+  height: var(--fade-length);
+  background: var(--color-background);
+  mask-image: linear-gradient(
+    black,
+    rgb(0 0 0 / 90%) 20%,
+    rgb(0 0 0 / 65%) 40%,
+    rgb(0 0 0 / 35%) 60%,
+    rgb(0 0 0 / 10%) 80%,
+    transparent
+  );
+}
+
+.collapsible:not(.compact) > * {
+  opacity: calc(1 - var(--reveal, 0));
+}
+
+/* One line: play in the column of the rows' covers, then the name. */
+.collapsible.compact > * {
+  position: absolute;
+  bottom: 0;
+  height: var(--compact-height);
+  animation: arrive var(--motion) ease-out;
+}
+
+.collapsible.compact .hero-names {
+  display: flex;
+  right: var(--space-3);
+  left: var(--names-start);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+}
+
+.collapsible.compact .hero-names > div {
+  min-width: 0;
+}
+
+.collapsible.compact h1,
+.collapsible.compact #album-title {
+  overflow: hidden;
+  font-size: var(--font-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collapsible.compact .hero-actions {
+  left: var(--covers-start);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+}
+
+.collapsible.compact .play-button {
+  width: 48px;
+  height: 48px;
+}
+
+.collapsible.compact .title-bar,
+.collapsible.compact #album-art,
+.collapsible.compact .hero-names > :not(div),
+.collapsible.compact .hero-names > div > :not(h1),
+.collapsible.compact .hero-actions > :not(.play-button) {
+  display: none;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+/* The fade of the list's top would take the header with it. */
+main:has(:not([hidden]) > .collapsible.revealing) {
+  --fade-start: 0px;
+}
+
 /* The length is already after the artist. */
 .detailed > small {
   display: none;
@@ -875,7 +999,7 @@ label {
 .artist-hero {
   display: flex;
   flex-direction: column;
-  min-height: 176px;
+  min-height: 232px;
 }
 
 .artist-title {
@@ -883,6 +1007,7 @@ label {
   align-items: center;
   gap: var(--space-4);
   margin-top: auto;
+  margin-bottom: var(--space-3);
 }
 
 .artist-title > div {

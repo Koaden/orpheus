@@ -1,5 +1,6 @@
 /** The page of one artist. */
 import { catalogPage } from "./catalog-page.js";
+import { collapsing } from "./collapse.js";
 import { coverImage, tintFrom } from "./cover.js";
 import { element } from "./dom.js";
 import { albumCard } from "./entries.js";
@@ -63,4 +64,5 @@ export function openArtistPage() {
     if (shown) run("set_following", { id: shown.id, following: !isFollowed(shown.id) });
   });
   onRender(follow);
+  collapsing(element("artist-hero"));
 }

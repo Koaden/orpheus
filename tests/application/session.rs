@@ -228,6 +228,21 @@ fn plays_the_downloads_from_the_picked_one() -> Result<(), Box<dyn std::error::E
 }
 
 #[test]
+fn finds_a_download_that_no_playlist_holds() -> Result<(), Box<dyn std::error::Error>> {
+    let player = RecordingPlayer::default();
+    let mut library = MemoryLibrary::default();
+    library.keep_download(&track("a"), "a.webm".as_ref())?;
+    let mut session = open_session(FixedCatalog::default(), UrlFromId, &player, library);
+
+    assert_eq!(vec![track("a")], session.library_songs()?);
+
+    session.play_song(&track_id("a"))?;
+
+    assert_eq!(vec![&track("a")], queued(&session));
+    Ok(())
+}
+
+#[test]
 fn shuffles_only_the_playlist_that_asks_for_it() -> Result<(), SessionError> {
     let mut session = searched(both(), &RecordingPlayer::default())?;
     let shuffled = session.create_playlist("Shuffled")?;
@@ -283,6 +298,33 @@ fn resumes_what_was_last_heard_where_it_was_left() -> Result<(), SessionError> {
 
     assert_eq!(vec!["youtube:b"], *player.played.borrow());
     assert_eq!(Some(Duration::from_secs(40)), *player.position.borrow());
+    Ok(())
+}
+
+#[test]
+fn finds_the_queue_again_at_the_next_launch() -> Result<(), SessionError> {
+    let library = MemoryLibrary::default();
+    let catalog = FixedCatalog {
+        found: both(),
+        ..FixedCatalog::default()
+    };
+    let mut before = open_session(
+        catalog,
+        UrlFromId,
+        &RecordingPlayer::default(),
+        library.clone(),
+    );
+    before.search("query").map_err(PlayQueueError::from)?;
+    before.play_from(0)?;
+    before.add(0)?;
+    before.close()?;
+
+    let mut session = session_with(&RecordingPlayer::default(), library);
+    session.restore_resume_point()?;
+
+    let queued: Vec<&Track> = session.queue().tracks().collect();
+    assert_eq!(vec![&track("a"), &track("a"), &track("b")], queued);
+    assert_eq!(1, session.queue().added_count());
     Ok(())
 }
 
@@ -596,5 +638,23 @@ fn plays_a_picked_track_after_another_search() -> Result<(), SessionError> {
 
     assert_eq!(vec![&track("b")], queued(&session));
     assert_eq!(None, session.source());
+    Ok(())
+}
+
+#[test]
+fn finds_every_track_of_the_playlists_once_and_plays_it_alone() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+    playlist_of_one(&mut session, "Evening")?;
+    playlist_of_one(&mut session, "Morning")?;
+
+    assert_eq!(1, session.library_songs()?.len());
+
+    session
+        .search("nothing else")
+        .map_err(PlayQueueError::from)?;
+    session.play_song(&track_id("a"))?;
+
+    assert_eq!(1, session.queue().tracks().count());
     Ok(())
 }

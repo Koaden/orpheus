@@ -11,9 +11,9 @@ pub use errors::{
 pub use models::{
     AfterFailure, Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, Credit, FailureStreak,
     Listen, LyricLine, Lyrics, LyricsCandidate, PlainLyrics, Played, Playlist, PlaylistArt,
-    PlaylistId, PlaylistName, PlaylistPicture, Queue, Repeat, ResumePoint, SearchPick,
-    SearchResults, SongName, Source, StreamUrl, SyncedLyrics, Track, TrackId, Version, Volume,
-    is_on_device,
+    PlaylistId, PlaylistName, PlaylistPicture, Queue, QueueSnapshot, Repeat, ResumePoint,
+    SearchPick, SearchResults, SongName, Source, StreamUrl, SyncedLyrics, Track, TrackId, Version,
+    Volume, is_on_device,
 };
 pub use ports::{
     AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, LyricsLibrary,

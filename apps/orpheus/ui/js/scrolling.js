@@ -50,6 +50,11 @@ function atEnd(scroller, delta) {
   return (before || after) && !(delta < 0 ? before : after);
 }
 
+/** The colour of a page about one thing reaches its top: stretching there would tear it off. */
+function holdsAtTop(scroller, delta) {
+  return delta < 0 && Boolean(scroller.querySelector(":scope > section:not([hidden]) > .hero"));
+}
+
 function listenToPushes(still) {
   const bands = new Map();
 
@@ -82,7 +87,7 @@ function listenToPushes(still) {
       const scroller = closest(event.target, (each) => wheelAlong(each, event));
       if (!scroller || still.matches) return;
       const delta = wheelAlong(scroller, event);
-      if (atEnd(scroller, delta)) {
+      if (atEnd(scroller, delta) && !holdsAtTop(scroller, delta)) {
         push(scroller, delta).timer = setTimeout(() => release(scroller), HELD);
       }
     },
@@ -116,7 +121,9 @@ function listenToPushes(still) {
       const sideways = Math.abs(across) > Math.abs(down);
       const scroller = closest(event.target, (each) => isRow(each) === sideways);
       const delta = -(sideways ? across : down);
-      if (scroller && delta && atEnd(scroller, delta)) push(scroller, delta);
+      if (scroller && delta && atEnd(scroller, delta) && !holdsAtTop(scroller, delta)) {
+        push(scroller, delta);
+      }
     },
     { passive: true },
   );

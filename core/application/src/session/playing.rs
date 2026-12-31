@@ -75,6 +75,18 @@ impl<P: Ports> Session<P> {
         Ok(())
     }
 
+    /// Plays one track of the library, which the radio follows.
+    pub fn play_song(&mut self, id: &TrackId) -> Result<(), SessionError> {
+        let track = self
+            .library_songs()?
+            .into_iter()
+            .find(|track| track.id() == id)
+            .ok_or(SessionError::UnknownTrack)?;
+        self.play_queue.play(vec![track], Some(0), self.shuffle)?;
+        self.source = None;
+        Ok(())
+    }
+
     /// Plays a playlist, shuffled or not as it asks. Without a track chosen, it is
     /// heard from its beginning.
     pub fn play_playlist(
