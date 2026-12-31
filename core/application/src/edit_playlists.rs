@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use orpheus_domain::{
-    LibraryError, Playlist, PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture, Track,
-    TrackId, is_on_device,
+    LibraryError, MixLink, Playlist, PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture,
+    Track, TrackId, is_on_device,
 };
 
 pub use error::EditPlaylistsError;
@@ -100,6 +100,10 @@ impl<L: PlaylistLibrary> EditPlaylists<L> {
         Ok(self
             .library
             .set_playlist_picture(playlist, picture.as_ref())?)
+    }
+
+    pub fn tie_to_mix(&mut self, playlist: &PlaylistId, mix: &MixLink) -> Result<(), LibraryError> {
+        self.library.set_playlist_mix(playlist, mix)
     }
 
     pub fn add(&mut self, playlist: &PlaylistId, track: &Track) -> Result<(), LibraryError> {

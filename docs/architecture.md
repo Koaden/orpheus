@@ -15,6 +15,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 |---|---|---|
 | `TrackCatalog` | search, radio of a track or of an album | ytmusicapi (search), yt-dlp |
 | `Discography` | the page of an artist, of an album | ytmusicapi |
+| `GenreGuide` | the playlists of each genre holding some artists, their tracks | ytmusicapi |
 | `StreamResolver` | turn a track into a playable audio URL | yt-dlp |
 | `AudioPlayer` | play, pause, seek, position, status | mpv (Windows), ExoPlayer (Android) |
 | `VolumeControl` | volume of a player that has its own | mpv (on Android the phone sets it) |
@@ -22,6 +23,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `ListeningHistory` | keep what was listened to | SQLite |
 | `VolumeMemory` | keep the chosen volume | SQLite |
 | `ResumeMemory` | keep the track last heard, and where it was | SQLite |
+| `SuggestionCache` | keep the suggested albums and the mixes opened | SQLite |
 | `PlaylistLibrary` | keep the playlists, their tracks and their pictures | SQLite |
 | `CollectionLibrary` | keep the artists followed and the albums saved | SQLite |
 | `TrackFiles` | fetch, measure and delete the audio of a track | yt-dlp |
@@ -40,6 +42,7 @@ Later milestones add their own ports (sync transport) when they start.
 - A value that has a rule cannot be built around it: blank identifiers, blank playlist names, oversized pictures. What the liked songs refuse is told by `PlaylistId`.
 - Queue rules live in `Queue`: start position, tracks added by hand (played before the rest, left out of the shuffle), shuffle, repeat (off, all, one). With repeat off, the radio follows the last track.
 - The radio is asked three tracks ahead, from what the listener started, never from what it brought: the mix of the album they share, or else the mixes of the last one and two others, one track of each in turn. `Taste`, told from likes and listens, leaves out what is skipped and moves up what is liked. Offline it is picked from the downloads.
+- Suggestions come from the artists listened to most. Genre mixes are the YouTube Music playlists of each genre holding most of those artists, looked for in the background and kept a week. A mix is asked when first opened and kept a day; its page shows it before anything plays, and can keep it as a playlist, tied to it by a `MixLink` that gives it the cover of the mix. The albums are shown from what is kept, and asked again after a week or when the artists change.
 
 ## Naming
 The same word in every layer.
@@ -67,6 +70,10 @@ flowchart TD
     Session --> PlayQueue
     Session --> LogListens
     Session --> KeepResumePoint
+    Session --> Suggest
+    Suggest --> TrackCatalog
+    Suggest --> Discography
+    Suggest --> SuggestionCache
     Browsing --> SearchTracks
     Browsing --> Discography
     SearchTracks --> TrackCatalog
@@ -107,6 +114,7 @@ flowchart TD
 | `LogListens` | looks at the player regularly and puts what was heard into the history |
 | `KeepResumePoint` | keeps where the listening is, to resume at the next launch |
 | `Radio` | brings what follows the queue, from the catalog in the background or from the downloads |
+| `Suggest` | offers mixes and albums. What is asked of the catalog is run outside the session |
 | `PlayQueue` | chooses which track: play, add, next, previous, end of track, shuffle, repeat, radio |
 | `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |
 

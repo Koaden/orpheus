@@ -203,6 +203,7 @@ pub enum OriginView {
     Downloads,
     Artist(String),
     Album(String),
+    Mix(String),
 }
 
 impl From<&Origin> for OriginView {
@@ -212,6 +213,7 @@ impl From<&Origin> for OriginView {
             Origin::Downloads => Self::Downloads,
             Origin::Artist(name) => Self::Artist(name.clone()),
             Origin::Album(title) => Self::Album(title.clone()),
+            Origin::Mix(artist) => Self::Mix(artist.clone()),
             Origin::Playlist { name, .. } => {
                 Self::Playlist(name.as_ref().map(|name| name.as_str().to_owned()))
             }

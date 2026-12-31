@@ -15,7 +15,7 @@ mod player;
 use std::marker::PhantomData;
 
 use orpheus_application::{PlayQueueError, Ports, Session, SessionError};
-use orpheus_domain::{Discography, StreamResolver, Track, TrackCatalog};
+use orpheus_domain::{Discography, GenreGuide, StreamResolver, Track, TrackCatalog};
 use orpheus_tests::AlwaysFirst;
 
 /// The session on fakes, whose catalog or resolver a test can swap.
@@ -23,7 +23,7 @@ pub struct Fakes<C = FixedCatalog, R = UrlFromId>(PhantomData<(C, R)>);
 
 impl<C, R> Ports for Fakes<C, R>
 where
-    C: TrackCatalog + Discography + Clone + Send + 'static,
+    C: TrackCatalog + Discography + GenreGuide + Clone + Send + 'static,
     R: StreamResolver + Send + Sync + 'static,
 {
     type Catalog = C;
@@ -42,7 +42,7 @@ pub fn open_session<C, R>(
     library: MemoryLibrary,
 ) -> Session<Fakes<C, R>>
 where
-    C: TrackCatalog + Discography + Clone + Send + 'static,
+    C: TrackCatalog + Discography + GenreGuide + Clone + Send + 'static,
     R: StreamResolver + Send + Sync + 'static,
 {
     Session::new(catalog, resolver, player.clone(), AlwaysFirst, library)

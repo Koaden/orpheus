@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
-    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, DownloadLibrary, Listen,
-    ListeningHistory, PlaylistId, PlaylistLibrary, Repeat, SearchResults, Track, TrackCatalog,
+    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, DownloadLibrary,
+    GenreGuide, GenrePlaylist, Listen, ListeningHistory, PlaylistId, PlaylistLibrary, Repeat,
+    SearchResults, Track, TrackCatalog,
 };
 use orpheus_tests::{album_id, track};
 
@@ -167,6 +168,16 @@ impl TrackCatalog for FlakyRadio {
     }
 
     fn album_radio(&self, _album: &AlbumId) -> Result<Vec<Track>, CatalogError> {
+        Err(CatalogError::Unavailable("offline".into()))
+    }
+}
+
+impl GenreGuide for FlakyRadio {
+    fn genre_playlists(&self, _artists: &[String]) -> Result<Vec<GenrePlaylist>, CatalogError> {
+        Err(CatalogError::Unavailable("offline".into()))
+    }
+
+    fn genre_tracks(&self, _playlist: &str) -> Result<Vec<Track>, CatalogError> {
         Err(CatalogError::Unavailable("offline".into()))
     }
 }

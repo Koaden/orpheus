@@ -13,6 +13,7 @@ use crate::log_listens::LogListens;
 use crate::on_device::OnDevice;
 use crate::play_queue::{PlayQueue, PlayQueueError};
 use crate::play_track::PlayTrack;
+use crate::suggest::Suggest;
 
 /// How many tracks of a list are resolved before one is picked.
 const READY_AHEAD: usize = 3;
@@ -27,6 +28,7 @@ mod listening;
 mod playing;
 mod ports;
 mod searching;
+mod suggesting;
 
 /// The queue of a session, on what its platform is built on.
 type Queueing<P> = PlayQueue<
@@ -44,6 +46,7 @@ pub struct Session<P: Ports> {
     playlists: EditPlaylists<P::Library>,
     collection: EditCollection<P::Library>,
     on_device: OnDevice<P::Library>,
+    suggest: Suggest<P::Catalog, P::Library>,
     play_queue: Queueing<P>,
     log_listens: LogListens<P::Library>,
     resume_point: KeepResumePoint<P::Library>,
@@ -69,6 +72,7 @@ impl<P: Ports> Session<P> {
             playlists: EditPlaylists::new(library.clone()),
             collection: EditCollection::new(library.clone()),
             on_device: OnDevice::new(library.clone()),
+            suggest: Suggest::new(catalog.clone(), library.clone()),
             play_queue: PlayQueue::new(
                 catalog,
                 library.clone(),

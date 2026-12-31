@@ -11,6 +11,10 @@ pub enum SessionError {
     UnknownResult,
     #[error("this track is not there anymore")]
     UnknownTrack,
+    #[error("this mix is not offered anymore")]
+    UnknownMix,
+    #[error("this mix has nothing to play")]
+    EmptyMix,
     #[error(transparent)]
     History(#[from] HistoryError),
     #[error(transparent)]

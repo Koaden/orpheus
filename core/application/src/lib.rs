@@ -18,6 +18,7 @@ mod read_lyrics;
 mod search_tracks;
 mod session;
 mod stream_cache;
+mod suggest;
 
 pub use browsing::Browsing;
 pub use download_tracks::{DownloadTracks, DownloadTracksError};
@@ -35,3 +36,4 @@ pub use read_lyrics::ReadLyrics;
 pub use search_tracks::SearchTracks;
 pub use session::{Library, Origin, Ports, RecentCollection, Session, SessionError};
 pub use stream_cache::StreamCache;
+pub use suggest::{AlbumRefresh, AlbumShelf, GenreRefresh, MixLoad, MixRequest, MixShelf};
