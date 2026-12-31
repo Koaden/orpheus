@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use orpheus_application::{ListedPlaylist, Origin};
+use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
 use orpheus_domain::{Album, AlbumPage, Artist, ArtistPage, Lyrics, PlaylistArt, Repeat, Track};
 use serde::{Deserialize, Serialize};
 
@@ -344,6 +344,23 @@ impl From<&AlbumPage> for AlbumPageView {
 pub struct CollectionView {
     pub artists: Vec<ArtistView>,
     pub albums: Vec<AlbumView>,
+}
+
+/// A playlist or album played lately, under the name of which it is.
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RecentView {
+    Playlist(PlaylistView),
+    Album(AlbumView),
+}
+
+impl From<RecentCollection> for RecentView {
+    fn from(recent: RecentCollection) -> Self {
+        match recent {
+            RecentCollection::Playlist(listed) => Self::Playlist(listed.into()),
+            RecentCollection::Album(album) => Self::Album((&album).into()),
+        }
+    }
 }
 
 #[derive(Serialize)]

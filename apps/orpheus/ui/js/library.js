@@ -1,8 +1,8 @@
-/** The playlists wherever they are listed: library, first page and sidebar. */
+/** The library, and what the first page shows of it. */
 
 import { element } from "./dom.js";
 import { markKept } from "./downloads.js";
-import { albumEntry, artistEntry } from "./entries.js";
+import { albumEntry, artistEntry, ownAlbumCard } from "./entries.js";
 import { openPicker } from "./picker.js";
 import { openPlaylist } from "./playlist.js";
 import { artOf, nameOf, onPlaylists, playlists, sizeOf } from "./playlists.js";
@@ -22,7 +22,7 @@ let readFor = "";
 let kept = { artists: [], albums: [] };
 let keptFor = "";
 
-function entry(playlist, className, detail) {
+export function playlistEntry(playlist, className, detail) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   const names = document.createElement("span");
@@ -73,7 +73,7 @@ function showLibrary() {
     : [];
   element("library").replaceChildren(
     ...listed.map((playlist) =>
-      entry(playlist, "track", text("playlist.kind", { size: sizeOf(playlist.size) })),
+      playlistEntry(playlist, "track", text("playlist.kind", { size: sizeOf(playlist.size) })),
     ),
     ...artists.map(artistEntry),
     ...albums.map(albumEntry),
@@ -100,6 +100,12 @@ async function loadCollection() {
     return;
   }
   showLibrary();
+  showHomeAlbums();
+}
+
+function showHomeAlbums() {
+  element("home-albums").replaceChildren(...kept.albums.map(ownAlbumCard));
+  element("home-albums-heading").hidden = kept.albums.length === 0;
 }
 
 function followView() {
@@ -130,10 +136,7 @@ function press(chip) {
 function show() {
   showLibrary();
   element("tiles").replaceChildren(
-    ...playlists.slice(0, TILES).map((playlist) => entry(playlist, "tile")),
-  );
-  element("sidebar-playlists").replaceChildren(
-    ...playlists.map((playlist) => entry(playlist, "shortcut")),
+    ...playlists.slice(0, TILES).map((playlist) => playlistEntry(playlist, "tile")),
   );
 }
 

@@ -16,13 +16,39 @@ struct StoredArtist {
 }
 
 #[derive(Serialize, Deserialize)]
-struct StoredAlbum {
+pub(super) struct StoredAlbum {
     id: String,
     title: String,
     artist: String,
     kind: String,
     year: Option<String>,
     cover: Option<String>,
+}
+
+impl From<&Album> for StoredAlbum {
+    fn from(album: &Album) -> Self {
+        Self {
+            id: album.id.to_string(),
+            title: album.title.clone(),
+            artist: album.artist.clone(),
+            kind: album.kind.clone(),
+            year: album.year.clone(),
+            cover: album.cover.clone(),
+        }
+    }
+}
+
+impl StoredAlbum {
+    pub(super) fn into_album(self) -> Option<Album> {
+        Some(Album {
+            id: AlbumId::new(self.id)?,
+            title: self.title,
+            artist: self.artist,
+            kind: self.kind,
+            year: self.year,
+            cover: self.cover,
+        })
+    }
 }
 
 impl SqliteLibrary {
@@ -98,28 +124,12 @@ impl CollectionLibrary for SqliteLibrary {
         let albums = self.kept::<StoredAlbum>(ALBUM)?;
         Ok(albums
             .into_iter()
-            .filter_map(|stored| {
-                Some(Album {
-                    id: AlbumId::new(stored.id)?,
-                    title: stored.title,
-                    artist: stored.artist,
-                    kind: stored.kind,
-                    year: stored.year,
-                    cover: stored.cover,
-                })
-            })
+            .filter_map(StoredAlbum::into_album)
             .collect())
     }
 
     fn save_album(&mut self, album: &Album) -> Result<(), LibraryError> {
-        let stored = StoredAlbum {
-            id: album.id.to_string(),
-            title: album.title.clone(),
-            artist: album.artist.clone(),
-            kind: album.kind.clone(),
-            year: album.year.clone(),
-            cover: album.cover.clone(),
-        };
+        let stored = StoredAlbum::from(album);
         self.keep(ALBUM, &stored.id, &stored, "album_saved")
     }
 

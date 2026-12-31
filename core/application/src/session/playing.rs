@@ -1,6 +1,8 @@
 //! What the session puts in the queue, and how it moves through it.
 
-use orpheus_domain::{AlbumId, ArtistId, PlaylistId, PlaylistName, Repeat, Track, TrackId};
+use orpheus_domain::{
+    AlbumId, ArtistId, PlayLog, Played, PlaylistId, PlaylistName, Repeat, Track, TrackId,
+};
 
 use super::{Ports, Session, SessionError};
 use crate::play_queue::PlayQueueError;
@@ -88,7 +90,9 @@ impl<P: Ports> Session<P> {
             id: playlist.clone(),
             name: listed.and_then(|listed| listed.name),
         };
-        self.play_list(tracks, index, shuffled, source)
+        self.play_list(tracks, index, shuffled, source)?;
+        self.log_played(&Played::Playlist(playlist.clone()));
+        Ok(())
     }
 
     /// Applies at once when it is the playlist being heard.
@@ -112,8 +116,11 @@ impl<P: Ports> Session<P> {
 
     pub fn play_album(&mut self, id: &AlbumId, index: usize) -> Result<(), SessionError> {
         let page = self.open_album(id).map_err(PlayQueueError::from)?;
-        let (tracks, title) = (page.tracks.clone(), page.album.title.clone());
-        self.play_list(tracks, Some(index), self.shuffle, Origin::Album(title))
+        let (tracks, album) = (page.tracks.clone(), page.album.clone());
+        let source = Origin::Album(album.title.clone());
+        self.play_list(tracks, Some(index), self.shuffle, source)?;
+        self.log_played(&Played::Album(album));
+        Ok(())
     }
 
     pub fn play_downloads(&mut self, index: usize) -> Result<(), SessionError> {
@@ -173,6 +180,13 @@ impl<P: Ports> Session<P> {
         self.play_queue.play(tracks, index, shuffled)?;
         self.source = Some(source);
         Ok(())
+    }
+
+    /// The music plays all the same when it cannot be kept.
+    fn log_played(&mut self, played: &Played) {
+        if let Err(error) = self.library.log_played(played) {
+            log::warn!("play not kept: {error}");
+        }
     }
 
     fn searched(&self) -> Origin {

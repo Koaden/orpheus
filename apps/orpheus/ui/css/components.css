@@ -175,6 +175,93 @@ dialog .toast {
   }
 }
 
+/* What scrolls fades out on the sides where there is more, and only there. */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.scroll-x,
+.scroll-y {
+  /* Eased, as a straight ramp shows where it begins and ends. */
+  mask-image: linear-gradient(
+    var(--fade-towards, to bottom),
+    transparent,
+    rgb(0 0 0 / 10%) calc(var(--fade-start) * 0.2),
+    rgb(0 0 0 / 35%) calc(var(--fade-start) * 0.4),
+    rgb(0 0 0 / 65%) calc(var(--fade-start) * 0.6),
+    rgb(0 0 0 / 90%) calc(var(--fade-start) * 0.8),
+    black var(--fade-start),
+    black calc(100% - var(--fade-end)),
+    rgb(0 0 0 / 90%) calc(100% - var(--fade-end) * 0.8),
+    rgb(0 0 0 / 65%) calc(100% - var(--fade-end) * 0.6),
+    rgb(0 0 0 / 35%) calc(100% - var(--fade-end) * 0.4),
+    rgb(0 0 0 / 10%) calc(100% - var(--fade-end) * 0.2),
+    transparent
+  );
+  /* Set by scrolling.js, only as an end is left or reached: a fade that followed every
+     pixel would repaint the whole list while it scrolls. */
+  transition:
+    --fade-start var(--motion),
+    --fade-end var(--motion);
+}
+
+.scroll-x {
+  --fade-towards: to right;
+}
+
+/* The rubber band of scrolling.js stands for the stretch of the system. */
+.scroll-x {
+  overscroll-behavior-x: none;
+}
+
+.scroll-y:not(.lyrics) {
+  overscroll-behavior-y: none;
+}
+
+[data-before] {
+  --fade-start: var(--fade-length);
+}
+
+[data-after] {
+  --fade-end: var(--fade-length);
+}
+
+/* Arrows over the ends of a row, for a mouse resting on it. */
+.rail {
+  position: relative;
+}
+
+.rail-arrow {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  opacity: 0;
+  transition: opacity var(--motion);
+}
+
+.rail-back {
+  left: var(--space-2);
+}
+
+.rail-forward {
+  right: var(--space-2);
+}
+
+.rail:hover .rail-arrow,
+.rail-arrow:focus-visible {
+  opacity: 1;
+}
+
 main {
   flex: 1;
   overflow-y: auto;
@@ -543,7 +630,9 @@ label {
 }
 
 /* The tracks listened to lately, side by side. */
-#recent {
+#recent,
+#home-recent,
+#home-albums {
   display: flex;
   gap: var(--space-3);
   overflow-x: auto;
@@ -558,8 +647,12 @@ label {
   text-align: left;
 }
 
-.card .cover {
+/* A picture only: the frames that stand for one lay out what they hold. */
+.card img.cover {
   display: block;
+}
+
+.card .cover {
   width: 100%;
   height: auto;
   aspect-ratio: 1;

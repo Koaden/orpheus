@@ -229,46 +229,9 @@
   padding: 0;
 }
 
-@property --fade-top {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --fade-bottom {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes fade-top {
-  to {
-    --fade-top: var(--space-6);
-  }
-}
-
-@keyframes fade-bottom {
-  from {
-    --fade-bottom: var(--space-6);
-  }
-}
-
-/* Its lines are placed from it, to scroll to one. They fade out on the sides there is more. */
+/* Its lines are placed from it, to scroll to one. */
 .lyrics {
   position: relative;
-  mask-image: linear-gradient(
-    transparent,
-    black var(--fade-top),
-    black calc(100% - var(--fade-bottom)),
-    transparent
-  );
-  animation:
-    fade-top linear both,
-    fade-bottom linear both;
-  animation-timeline: scroll(self);
-  animation-range:
-    0 var(--space-6),
-    calc(100% - var(--space-6)) 100%;
 }
 
 /* A few lines, moved by the song only. */

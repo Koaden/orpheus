@@ -3,6 +3,7 @@ mod artist;
 mod failure_streak;
 mod listen;
 mod lyrics;
+mod played;
 mod playlist;
 mod queue;
 mod resume_point;
@@ -17,6 +18,7 @@ pub use artist::{Artist, ArtistId, ArtistPage};
 pub use failure_streak::{AfterFailure, FailureStreak};
 pub use listen::Listen;
 pub use lyrics::{LyricLine, Lyrics, LyricsCandidate, PlainLyrics, SyncedLyrics};
+pub use played::Played;
 pub use playlist::{
     Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
 };

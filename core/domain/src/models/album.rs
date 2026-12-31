@@ -32,6 +32,13 @@ pub struct Album {
     pub cover: Option<String>,
 }
 
+impl Album {
+    #[must_use]
+    pub fn is_single(&self) -> bool {
+        self.kind == "Single"
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlbumPage {
     pub album: Album,

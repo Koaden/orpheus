@@ -17,8 +17,11 @@ function entry(className, cover, title, detail, open) {
   button.className = className;
   names.className = "track-names";
   heading.textContent = title;
-  small.textContent = detail;
-  names.append(heading, small);
+  names.append(heading);
+  if (detail) {
+    small.textContent = detail;
+    names.append(small);
+  }
   button.append(cover, names);
   button.addEventListener("click", open);
   item.append(button);
@@ -43,6 +46,14 @@ export function artistEntry({ id, name, cover }) {
 export function albumEntry({ id, title, artist, kind, cover }) {
   const detail = [kind, artist].filter(Boolean).join(" · ");
   return row(coverImage(cover), title, detail, () => openAlbum(id));
+}
+
+export function albumShortcut({ id, title, cover }) {
+  return entry("shortcut", coverImage(cover), title, "", () => openAlbum(id));
+}
+
+export function ownAlbumCard({ id, title, artist, cover }) {
+  return entry("card", coverImage(cover), title, artist, () => openAlbum(id));
 }
 
 export function albumCard(album) {
