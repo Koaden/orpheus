@@ -48,6 +48,7 @@ fn a_track() {
 fn a_playlist() {
     let listed = ListedPlaylist {
         playlist: Playlist {
+            mix: None,
             id: PlaylistId::liked(),
             name: None,
             size: 1,
@@ -202,6 +203,7 @@ fn what_was_picked_is_named_after_its_kind() {
 fn a_playlist_played_lately_is_named_after_its_kind() {
     let listed = ListedPlaylist {
         playlist: Playlist {
+            mix: None,
             id: PlaylistId::liked(),
             name: None,
             size: 0,

@@ -1,5 +1,6 @@
 use std::fmt;
 
+use super::MixSubject;
 use crate::{PlaylistError, Track, TrackId};
 
 /// Chosen by whoever keeps the playlists, except for the one every listener has.
@@ -90,6 +91,14 @@ impl PlaylistPicture {
 /// The covers a mosaic is made of.
 const MOSAIC: usize = 4;
 
+/// The mix a playlist was kept from, which it stays tied to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MixLink {
+    pub subject: MixSubject,
+    /// The one the mix is shown with.
+    pub cover: Option<String>,
+}
+
 /// What stands for a playlist where it is listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlaylistArt {
@@ -104,6 +113,18 @@ pub enum PlaylistArt {
 }
 
 impl PlaylistArt {
+    /// A kept mix looks like the mix, whatever its tracks, unless an image is chosen.
+    pub fn of_playlist(
+        picture: Option<PlaylistPicture>,
+        mix: Option<&MixLink>,
+        covers: impl IntoIterator<Item = String>,
+    ) -> Self {
+        match mix.and_then(|mix| mix.cover.clone()) {
+            Some(cover) => Self::of(picture, [cover]),
+            None => Self::of(picture, covers),
+        }
+    }
+
     /// From the image chosen, and the covers of the tracks in their order.
     pub fn of(picture: Option<PlaylistPicture>, covers: impl IntoIterator<Item = String>) -> Self {
         if let Some(picture) = picture {
@@ -133,6 +154,7 @@ pub struct Playlist {
     pub name: Option<PlaylistName>,
     pub size: usize,
     pub art: PlaylistArt,
+    pub mix: Option<MixLink>,
     /// Whether it plays shuffled, whatever the others do.
     pub shuffled: bool,
 }

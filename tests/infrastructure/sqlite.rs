@@ -1,12 +1,13 @@
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 use std::{env, fs, process};
 
 use orpheus_domain::{
-    Album, Artist, CollectionLibrary, Credit, DownloadLibrary, Heard, HistoryError, LibraryError,
-    Listen, ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlayLog, Played, PlaylistArt,
-    PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory,
-    ResumePoint, SearchLog, SearchPick, SyncedLyrics, Volume, VolumeMemory,
+    Album, AlbumSuggestions, Artist, CollectionLibrary, Credit, DownloadLibrary, Heard,
+    HistoryError, KeptMix, LibraryError, Listen, ListeningHistory, Lyrics, LyricsLibrary, MixLink,
+    MixSubject, PlainLyrics, PlayLog, Played, PlaylistArt, PlaylistId, PlaylistLibrary,
+    PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory, ResumePoint, SearchLog, SearchPick,
+    SuggestionCache, SyncedLyrics, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::{album_id, artist_id, playlist_id, track, track_id};
@@ -147,6 +148,26 @@ fn keeps_the_picture_of_a_playlist_between_launches() -> Result<(), Box<dyn std:
 
     open()?.set_playlist_picture(&evening, None)?;
     assert_eq!(PlaylistArt::Blank, open()?.playlists()?[1].art);
+    Ok(())
+}
+
+#[test]
+fn keeps_a_playlist_tied_to_its_mix_until_deleted() -> Result<(), Box<dyn std::error::Error>> {
+    let path = database("mix-links");
+    let open = || SqliteLibrary::open(&path);
+    let kept = open()?.create_playlist(&PlaylistName::new("Mix Air")?)?;
+    let mix = MixLink {
+        subject: MixSubject::Artist("Air".into()),
+        cover: Some("seed.jpg".to_owned()),
+    };
+
+    open()?.set_playlist_mix(&kept, &mix)?;
+    let listed = open()?.playlists()?.remove(1);
+    assert_eq!(Some(mix), listed.mix);
+    assert_eq!(PlaylistArt::Cover("seed.jpg".to_owned()), listed.art);
+
+    open()?.delete_playlist(&kept)?;
+    assert_eq!(1, open()?.playlists()?.len());
     Ok(())
 }
 
@@ -307,5 +328,39 @@ fn lists_every_listen_most_recent_first() -> Result<(), HistoryError> {
         listened: Duration::from_secs(3),
     };
     assert_eq!(vec![heard("a"), heard("b")], history.listens(2)?);
+    Ok(())
+}
+
+#[test]
+fn keeps_the_suggestions_between_launches() -> Result<(), Box<dyn std::error::Error>> {
+    let path = database("suggestions");
+    let made_at = UNIX_EPOCH + Duration::from_secs(1_000);
+    let albums = AlbumSuggestions {
+        artists: vec![artist_id("air")],
+        made_at,
+        albums: vec![Album {
+            id: album_id("moon"),
+            title: "Moon Safari".into(),
+            artist: "Air".into(),
+            kind: "Album".into(),
+            year: None,
+            cover: None,
+        }],
+    };
+    let mixes = [KeptMix {
+        seed_cover: Some("seed.jpg".into()),
+        subject: MixSubject::Artist("Air".into()),
+        made_at,
+        tracks: vec![track("a")],
+    }];
+    let mut library = SqliteLibrary::open(&path)?;
+    library.keep_album_suggestions(&albums)?;
+    library.keep_mixes(&mixes)?;
+    drop(library);
+
+    let library = SqliteLibrary::open(&path)?;
+
+    assert_eq!(Some(albums), library.album_suggestions()?);
+    assert_eq!(mixes.to_vec(), library.mixes()?);
     Ok(())
 }

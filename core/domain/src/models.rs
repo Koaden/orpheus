@@ -23,7 +23,7 @@ pub use listen::{Heard, Listen};
 pub use lyrics::{LyricLine, Lyrics, LyricsCandidate, PlainLyrics, SyncedLyrics};
 pub use played::Played;
 pub use playlist::{
-    Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
+    MixLink, Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
 };
 pub use queue::{Queue, QueueSnapshot, RadioNeed, Repeat};
 pub use radio::{Seeds, Taste, blend, pick_downloaded};
