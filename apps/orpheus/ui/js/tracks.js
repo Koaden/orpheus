@@ -65,10 +65,10 @@ function trackRow(track, play, buttons) {
   return row;
 }
 
-export function resultRow(track, index) {
+export function resultRow(track, action) {
   const play = description(track, "button");
   play.type = "button";
-  play.addEventListener("click", () => start("play", { index }, track));
+  play.addEventListener("click", action);
   // After the button shown on hover, so that no hole is left between it and the others.
   const length = play.lastElementChild;
   length.className = "length desktop-only";

@@ -5,8 +5,8 @@ use std::{env, fs, process};
 use orpheus_domain::{
     Album, Artist, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError, Listen,
     ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlayLog, Played, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SyncedLyrics,
-    Volume, VolumeMemory,
+    PlaylistLibrary, PlaylistName, PlaylistPicture, ResumeMemory, ResumePoint, SearchLog,
+    SearchPick, SyncedLyrics, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::{album_id, artist_id, playlist_id, track, track_id};
@@ -245,5 +245,34 @@ fn keeps_what_was_played_once_each_between_launches() -> Result<(), LibraryError
     let log = SqliteLibrary::open(&path).expect("the database opens");
 
     assert_eq!(vec![liked, other, album], log.played()?);
+    Ok(())
+}
+
+#[test]
+fn keeps_what_was_picked_from_searches_once_each_between_launches() -> Result<(), LibraryError> {
+    let path = database("picked");
+    let song = SearchPick::Track(track("a"));
+    let artist = SearchPick::Artist(Artist {
+        id: artist_id("artist-1"),
+        name: "Artist".into(),
+        cover: None,
+    });
+    let album = SearchPick::Album(Album {
+        id: album_id("album-1"),
+        title: "Record".into(),
+        artist: "Artist".into(),
+        kind: "Album".into(),
+        year: None,
+        cover: Some("cover.jpg".into()),
+    });
+    let mut log = SqliteLibrary::open(&path).expect("the database opens");
+    for pick in [&song, &artist, &album, &song] {
+        log.log_picked(pick)?;
+    }
+    drop(log);
+
+    let log = SqliteLibrary::open(&path).expect("the database opens");
+
+    assert_eq!(vec![song, album, artist], log.picked()?);
     Ok(())
 }

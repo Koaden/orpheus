@@ -7,6 +7,7 @@ mod played;
 mod playlist;
 mod queue;
 mod resume_point;
+mod search_pick;
 mod search_results;
 mod song_name;
 mod stream_url;
@@ -24,6 +25,7 @@ pub use playlist::{
 };
 pub use queue::{Queue, Repeat};
 pub use resume_point::ResumePoint;
+pub use search_pick::SearchPick;
 pub use search_results::SearchResults;
 pub use song_name::{SongName, Version};
 pub use stream_url::StreamUrl;

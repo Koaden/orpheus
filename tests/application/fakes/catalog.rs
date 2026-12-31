@@ -1,11 +1,13 @@
 use orpheus_domain::{
-    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, SearchResults, Track,
-    TrackCatalog,
+    Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, CatalogError, Discography,
+    SearchResults, Track, TrackCatalog,
 };
 
 #[derive(Clone, Default)]
 pub struct FixedCatalog {
     pub found: Vec<Track>,
+    pub found_artists: Vec<Artist>,
+    pub found_albums: Vec<Album>,
     pub radio: Vec<Track>,
     pub artist: Option<ArtistPage>,
     pub album: Option<AlbumPage>,
@@ -15,7 +17,8 @@ impl TrackCatalog for FixedCatalog {
     fn search(&self, _query: &str) -> Result<SearchResults, CatalogError> {
         Ok(SearchResults {
             tracks: self.found.clone(),
-            ..SearchResults::default()
+            artists: self.found_artists.clone(),
+            albums: self.found_albums.clone(),
         })
     }
 

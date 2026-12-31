@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use orpheus_application::{Origin, PlayQueueError, RecentCollection, SessionError};
 use orpheus_domain::{
-    Album, AlbumPage, DownloadLibrary, PlaylistId, ResolveError, ResumePoint, StreamNeed,
-    StreamResolver, StreamUrl, Track, Volume, VolumeControl,
+    Album, AlbumPage, Artist, DownloadLibrary, PlaylistId, ResolveError, ResumePoint, SearchPick,
+    StreamNeed, StreamResolver, StreamUrl, Track, Volume, VolumeControl,
 };
-use orpheus_tests::{album_id, track, track_id};
+use orpheus_tests::{album_id, artist_id, track, track_id};
 
 use crate::fakes::{
     FixedCatalog, Listener, MemoryLibrary, RecordingPlayer, UrlFromId, open_session, searched,
@@ -532,5 +532,69 @@ fn lists_no_more_than_the_eight_played_last() -> Result<(), SessionError> {
     }
 
     assert_eq!(8, recent_names(&session)?.len());
+    Ok(())
+}
+
+fn searched_everything(player: &RecordingPlayer) -> Result<Listener, SessionError> {
+    let catalog = FixedCatalog {
+        found: both(),
+        found_artists: vec![found_artist()],
+        found_albums: vec![found_album()],
+        ..FixedCatalog::default()
+    };
+    let mut session = open_session(catalog, UrlFromId, player, MemoryLibrary::default());
+    session.search("query").map_err(PlayQueueError::from)?;
+    Ok(session)
+}
+
+fn found_artist() -> Artist {
+    Artist {
+        id: artist_id("artist-1"),
+        name: "Artist".into(),
+        cover: None,
+    }
+}
+
+fn found_album() -> Album {
+    Album {
+        id: album_id("album-1"),
+        title: "Record".into(),
+        artist: "Artist".into(),
+        kind: "Album".into(),
+        year: None,
+        cover: None,
+    }
+}
+
+#[test]
+fn offers_again_what_was_picked_from_a_search_most_recent_first() -> Result<(), SessionError> {
+    let mut session = searched_everything(&RecordingPlayer::default())?;
+
+    session.play(1)?;
+    session.pick_artist(&artist_id("artist-1"))?;
+    session.pick_album(&album_id("album-1"))?;
+    session.play(1)?;
+
+    assert_eq!(
+        vec![
+            SearchPick::Track(track("b")),
+            SearchPick::Album(found_album()),
+            SearchPick::Artist(found_artist()),
+        ],
+        session.recent_searches()?
+    );
+    Ok(())
+}
+
+#[test]
+fn plays_a_picked_track_after_another_search() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched_everything(&player)?;
+    session.play(1)?;
+
+    session.play_picked(&track_id("b"))?;
+
+    assert_eq!(vec![&track("b")], queued(&session));
+    assert_eq!(None, session.source());
     Ok(())
 }
