@@ -12,7 +12,7 @@ The target, not what exists today: see the [roadmap](../ROADMAP.md).
 - Lyrics, synchronised when available.
 - Download a track for offline use. A downloaded track is always played locally.
 - Personal playlists.
-- Discovery: a radio built from a track (YouTube mix).
+- Discovery: a radio built from what was started (YouTube mixes of several tracks, or of the album), shaped on the device by what is liked and skipped, and made of the downloads offline.
 - Listening history, for statistics and a yearly recap.
 - Several devices (PC, phone) kept in sync over the local network, automatically, eventually consistent.
 - Playlist import from Spotify and Deezer exports.
@@ -23,4 +23,4 @@ Windows and Android first, then Linux. iOS last, with no commitment.
 ## Out of scope
 - Hosting, relaying or sharing audio.
 - Accounts and any server.
-- Social features, personalised recommendations.
+- Social features, recommendations built from other listeners.

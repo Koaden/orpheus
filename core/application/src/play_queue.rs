@@ -1,38 +1,39 @@
+use std::collections::HashSet;
 use std::time::Duration;
 
 use orpheus_domain::{
-    AudioPlayer, CatalogError, Queue, QueueSnapshot, Randomness, Repeat, StreamResolver, Track,
-    TrackCatalog,
+    AudioPlayer, CatalogError, DownloadLibrary, ListeningHistory, PlaylistLibrary, Queue,
+    QueueSnapshot, RadioNeed, Randomness, Repeat, StreamResolver, Track, TrackCatalog, TrackId,
 };
 
 use crate::play_track::{PlayTrack, PlayTrackError, Progress};
-use radio_loader::RadioLoader;
+use crate::radio::Radio;
 
 pub use error::PlayQueueError;
 
 mod error;
-mod radio_loader;
 
 /// Chooses which track is played, the queue and what comes after it, and plays it.
-pub(crate) struct PlayQueue<C, R, P, N> {
+pub(crate) struct PlayQueue<C, R, P, N, L> {
     track: PlayTrack<R, P>,
     queue: Queue,
-    radio: RadioLoader<C>,
+    radio: Radio<C, L>,
     randomness: N,
 }
 
-impl<C, R, P, N> PlayQueue<C, R, P, N>
+impl<C, R, P, N, L> PlayQueue<C, R, P, N, L>
 where
     C: TrackCatalog + Clone + Send + 'static,
     R: StreamResolver + Send + Sync + 'static,
     P: AudioPlayer,
     N: Randomness,
+    L: ListeningHistory + PlaylistLibrary + DownloadLibrary,
 {
-    pub(crate) fn new(catalog: C, track: PlayTrack<R, P>, randomness: N) -> Self {
+    pub(crate) fn new(catalog: C, library: L, track: PlayTrack<R, P>, randomness: N) -> Self {
         Self {
             track,
             queue: Queue::default(),
-            radio: RadioLoader::new(catalog),
+            radio: Radio::new(catalog, library),
             randomness,
         }
     }
@@ -47,6 +48,12 @@ where
 
     pub(crate) fn track_mut(&mut self) -> &mut PlayTrack<R, P> {
         &mut self.track
+    }
+
+    /// Offline, only what is on the device plays, and the radio comes from there.
+    pub(crate) fn limit_to(&mut self, on_device: Option<HashSet<TrackId>>) {
+        self.track.limit_to(on_device);
+        self.ask_radio_again();
     }
 
     pub(crate) fn play(
@@ -99,14 +106,14 @@ where
             self.track.forgive_failures();
             self.start_current()?;
         } else {
-            self.prepare_next();
+            self.ask_radio_again();
         }
         Ok(was_empty)
     }
 
     /// Returns whether another track started.
     pub(crate) fn next(&mut self) -> Result<bool, PlayQueueError> {
-        if self.needs_radio() {
+        if self.radio_need() == RadioNeed::Now {
             self.request_radio();
             self.receive_radio()?;
         }
@@ -139,8 +146,14 @@ where
     /// be played. Returns whether another track started.
     pub(crate) fn advance_if_finished(&mut self) -> Result<bool, PlayQueueError> {
         if self.radio.is_ready() {
-            self.receive_radio()?;
-            self.preload_upcoming();
+            match self.receive_radio() {
+                Ok(()) => self.preload_upcoming(),
+                // Asked too early to matter yet: it is asked again.
+                Err(error) if self.radio_need() != RadioNeed::Now => {
+                    log::warn!("radio not loaded: {error}");
+                }
+                Err(error) => return Err(error.into()),
+            }
         }
         match self.track.progress()? {
             Progress::Ongoing => Ok(false),
@@ -159,25 +172,24 @@ where
 
     pub(crate) fn set_repeat(&mut self, repeat: Repeat) {
         self.queue.set_repeat(repeat);
-        self.radio.cancel();
-        self.prepare_next();
+        self.ask_radio_again();
     }
 
     pub(crate) fn remove(&mut self, position: usize) -> Result<(), PlayQueueError> {
         self.queue.remove(position)?;
-        self.prepare_next();
+        self.ask_radio_again();
         Ok(())
     }
 
     pub(crate) fn move_track(&mut self, from: usize, to: usize) -> Result<(), PlayQueueError> {
         self.queue.move_track(from, to)?;
-        self.prepare_next();
+        self.ask_radio_again();
         Ok(())
     }
 
     fn move_on(&mut self, step: fn(&mut Queue) -> Option<&Track>) -> Result<bool, PlayQueueError> {
         self.track.silence();
-        if self.needs_radio() {
+        if self.radio_need() == RadioNeed::Now {
             self.request_radio();
             self.receive_radio().inspect_err(|_| self.track.halt())?;
         }
@@ -224,17 +236,22 @@ where
         }
     }
 
-    /// There is none to be had offline.
-    fn needs_radio(&self) -> bool {
-        !self.track.offline() && self.queue.needs_radio()
+    fn radio_need(&self) -> RadioNeed {
+        self.queue.radio_need(|track| self.track.can_play(track))
     }
 
     /// Slow work started ahead of time: the radio and the next stream.
     fn prepare_next(&mut self) {
-        if self.needs_radio() {
+        if self.radio_need() != RadioNeed::No {
             self.request_radio();
         }
         self.preload_upcoming();
+    }
+
+    /// The pending radio was asked from a queue that has changed.
+    fn ask_radio_again(&mut self) {
+        self.radio.cancel();
+        self.prepare_next();
     }
 
     fn preload_upcoming(&self) {
@@ -245,14 +262,14 @@ where
     }
 
     fn request_radio(&mut self) {
-        if let Some(seed) = self.queue.current() {
-            self.radio.request(seed);
-        }
+        let offline = self.track.offline();
+        self.radio
+            .request(&self.queue, offline, &mut self.randomness);
     }
 
     /// Adds the requested radio to the queue, waiting for it if needed.
     fn receive_radio(&mut self) -> Result<(), CatalogError> {
-        let tracks = self.radio.receive()?;
+        let tracks = self.radio.receive(&self.queue, &mut self.randomness)?;
         self.queue.extend_radio(tracks);
         Ok(())
     }

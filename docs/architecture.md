@@ -13,7 +13,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 
 | Port | Purpose | Adapter |
 |---|---|---|
-| `TrackCatalog` | search, radio from a track | ytmusicapi (search), yt-dlp |
+| `TrackCatalog` | search, radio of a track or of an album | ytmusicapi (search), yt-dlp |
 | `Discography` | the page of an artist, of an album | ytmusicapi |
 | `StreamResolver` | turn a track into a playable audio URL | yt-dlp |
 | `AudioPlayer` | play, pause, seek, position, status | mpv (Windows), ExoPlayer (Android) |
@@ -39,6 +39,7 @@ Later milestones add their own ports (sync transport) when they start.
 - A track has its own id, derived from its first source, so the source can be replaced later.
 - A value that has a rule cannot be built around it: blank identifiers, blank playlist names, oversized pictures. What the liked songs refuse is told by `PlaylistId`.
 - Queue rules live in `Queue`: start position, tracks added by hand (played before the rest, left out of the shuffle), shuffle, repeat (off, all, one). With repeat off, the radio follows the last track.
+- The radio is asked three tracks ahead, from what the listener started, never from what it brought: the mix of the album they share, or else the mixes of the last one and two others, one track of each in turn. `Taste`, told from likes and listens, leaves out what is skipped and moves up what is liked. Offline it is picked from the downloads.
 
 ## Naming
 The same word in every layer.
@@ -74,7 +75,7 @@ flowchart TD
     OnDevice --> DownloadLibrary
     PlayQueue -->|starts a track| PlayTrack
     PlayQueue --> Queue
-    PlayQueue --> RadioLoader
+    PlayQueue --> Radio
     PlayTrack --> FailureStreak
     PlayTrack --> StreamCache
     PlayTrack --> AudioPlayer
@@ -105,6 +106,7 @@ flowchart TD
 | `LocalFirst` | a `StreamResolver` that answers with the downloaded file when there is one (decorator) |
 | `LogListens` | looks at the player regularly and puts what was heard into the history |
 | `KeepResumePoint` | keeps where the listening is, to resume at the next launch |
+| `Radio` | brings what follows the queue, from the catalog in the background or from the downloads |
 | `PlayQueue` | chooses which track: play, add, next, previous, end of track, shuffle, repeat, radio |
 | `PlayTrack` | makes one track heard: start, pause, seek, stop, position, volume |
 
