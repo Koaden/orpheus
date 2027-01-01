@@ -13,6 +13,8 @@ Early stage, built from source. There are no releases yet.
 | Desktop app (Windows) | experimental: search, play, queue, shuffle, repeat, radio |
 | Android app | experimental, same features, notification and lock screen controls |
 
+Playlists, likes and history follow you between devices on the same network, and a button moves the listening from one to the other: pair them in Settings, under Devices. Windows asks to let the app through its firewall, on private networks.
+
 The apps' interface is in English and French. What comes next is in the [roadmap](ROADMAP.md).
 
 ## Quick start (Windows)

@@ -8,7 +8,7 @@ use orpheus_application::{
     DownloadTracks, FallbackLyrics, LocalFirst, Ports, Problem, ReadLyrics,
     Session as ApplicationSession,
 };
-use orpheus_domain::{AudioPlayer, PlayerError, PlayerStatus, StreamUrl, Track};
+use orpheus_domain::{AudioPlayer, DeviceKind, PlayerError, PlayerStatus, StreamUrl, Track};
 use orpheus_infrastructure::{
     DownloadFolder, LrclibLyricsSource, SqliteLibrary, SystemRandomness, YouTubeLyricsSource,
     YtDlp, YtDlpBridge, read_answer,
@@ -68,8 +68,10 @@ pub fn plugin() -> TauriPlugin<Wry> {
             app.manage(DownloadTracks::new(files, lyrics, history.clone()));
             let resolver = LocalFirst::new(youtube.clone(), history.clone());
             app.manage(youtube.clone());
-            let session = Session::new(youtube, resolver, player, SystemRandomness, history);
+            let session =
+                Session::new(youtube, resolver, player, SystemRandomness, history.clone());
             commands::open(app, session);
+            commands::sync::open(app, history, DeviceKind::Phone);
             let app = app.clone();
             thread::spawn(move || watch_skips(app, &native));
             Ok(())

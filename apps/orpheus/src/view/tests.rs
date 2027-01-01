@@ -2,18 +2,19 @@
 
 use std::time::Duration;
 
-use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
+use orpheus_application::{Around, ListedPlaylist, Origin, RecentCollection};
 use orpheus_domain::{
-    Album, AlbumPage, Artist, LyricLine, Lyrics, MixOffer, MixSubject, PlainLyrics, Playlist,
-    PlaylistArt, PlaylistId, PlaylistName, SearchPick, Source, SyncedLyrics, Track,
+    Album, AlbumPage, Artist, DeviceId, DeviceKind, Elsewhere, LyricLine, Lyrics, MixOffer,
+    MixSubject, PairedDevice, PlainLyrics, Playback, Playlist, PlaylistArt, PlaylistId,
+    PlaylistName, QueueSnapshot, SearchPick, Source, SyncKey, SyncedLyrics, Track,
 };
-use orpheus_tests::{album_id, artist_id};
+use orpheus_tests::{album_id, artist_id, track};
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{
-    AlbumPageView, LyricsView, MixPageView, MixView, OriginView, PickView, PlaylistView,
-    RecentView, TrackView,
+    AlbumPageView, AroundView, DeviceView, LyricsView, MixPageView, MixView, OfferView, OriginView,
+    PickView, PlaylistView, RecentView, TrackView,
 };
 
 fn sent(view: impl Serialize) -> Value {
@@ -253,5 +254,53 @@ fn a_mix_page() {
             "id": "Air", "name": "Air", "cover": "cover.jpg", "seconds": 0, "tracks": []
         }),
         page
+    );
+}
+
+#[test]
+fn a_paired_device_keeps_its_key_to_itself() {
+    let device = PairedDevice {
+        id: DeviceId::new("pixel"),
+        kind: DeviceKind::Phone,
+        key: SyncKey([7; 32]),
+        synced: Some(1_000),
+    };
+
+    assert_eq!(
+        json!({ "id": "pixel", "kind": "phone", "synced": 1000 }),
+        sent(DeviceView::from(&device))
+    );
+}
+
+#[test]
+fn a_device_listened_on_elsewhere() {
+    let offer = OfferView::from(&Elsewhere {
+        device: DeviceId::new("pixel"),
+        kind: DeviceKind::Phone,
+        playback: Playback {
+            queue: QueueSnapshot::of(track("a")),
+            position: Duration::from_millis(61_500),
+            playing: true,
+        },
+    });
+
+    assert_eq!(
+        json!({ "id": "pixel", "kind": "phone", "title": "a", "position": 61 }),
+        sent(offer)
+    );
+}
+
+#[test]
+fn a_device_around() {
+    let around = Around {
+        device: DeviceId::new("pixel"),
+        kind: DeviceKind::Phone,
+        reached: true,
+        playing: false,
+    };
+
+    assert_eq!(
+        json!({ "id": "pixel", "kind": "phone", "reached": true, "playing": false }),
+        sent(AroundView::from(&around))
     );
 }

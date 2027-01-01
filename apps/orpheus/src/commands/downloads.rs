@@ -134,11 +134,17 @@ fn keep<R: Runtime>(
 
 /// Adding to a playlist does not wait for the download it brings.
 pub fn keep_in_background<R: Runtime>(app: &AppHandle<R>, track: Option<Track>) {
-    let Some(track) = track else { return };
+    download_in_background(app, track.into_iter().collect());
+}
+
+pub fn download_in_background<R: Runtime>(app: &AppHandle<R>, tracks: Vec<Track>) {
+    if tracks.is_empty() {
+        return;
+    }
     let downloads = app.state::<Downloads>().inner().clone();
     let app = app.clone();
     thread::spawn(move || {
-        if let Err(error) = keep(&app, downloads, &[track]) {
+        if let Err(error) = keep(&app, downloads, &tracks) {
             emit(&app, "problem", error);
         }
     });

@@ -81,6 +81,17 @@ pub fn run() {
             commands::suggestions::mix,
             commands::suggestions::play_mix,
             commands::suggestions::keep_mix,
+            commands::sync::devices,
+            commands::sync::pairing_code,
+            commands::sync::offer_pairing,
+            commands::sync::cancel_pairing,
+            commands::sync::join_pairing,
+            commands::sync::forget_device,
+            commands::sync::sync_now,
+            commands::sync::offer,
+            commands::sync::devices_around,
+            commands::sync::listen_here,
+            commands::sync::send_to,
         ])
         .run(tauri::generate_context!());
     if let Err(error) = run {

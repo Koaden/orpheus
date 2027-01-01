@@ -68,6 +68,8 @@ function showPosition(seconds) {
   paintProgress();
 }
 
+export const isPlaying = () => Boolean(view.now) && !paused;
+
 function showPaused(next) {
   if (next === paused) return;
   paused = next;
