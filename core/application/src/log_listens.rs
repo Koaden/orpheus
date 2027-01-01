@@ -49,7 +49,10 @@ impl<H: ListeningHistory> LogListens<H> {
         };
         let before = current.listen.listened;
         current.listen.heard_at(position);
-        changed |= before.is_zero() && !current.listen.listened.is_zero();
+        if before.is_zero() && !current.listen.listened.is_zero() {
+            self.history.record_start(&current.listen.track)?;
+            changed = true;
+        }
         // Every so often while it plays, and at once when it pauses.
         let still = current.listen.listened == before;
         let unheld = current.listen.listened.saturating_sub(current.held);
@@ -71,16 +74,8 @@ impl<H: ListeningHistory> LogListens<H> {
         }
     }
 
-    /// The tracks listened to, most recent first, the one under way included.
+    /// The tracks listened to, most recent first, those under way included.
     pub fn recent_tracks(&self) -> Result<Vec<Track>, HistoryError> {
-        let mut recent = self.history.recent_tracks(RECENT_TRACKS)?;
-        if let Some(current) = &self.current
-            && !current.listen.listened.is_zero()
-        {
-            recent.retain(|track| track.id() != current.listen.track.id());
-            recent.insert(0, current.listen.track.clone());
-            recent.truncate(RECENT_TRACKS);
-        }
-        Ok(recent)
+        self.history.recent_tracks(RECENT_TRACKS)
     }
 }

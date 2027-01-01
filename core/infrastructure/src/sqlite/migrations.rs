@@ -12,7 +12,28 @@ use super::failed;
 ///
 /// Version 1 was stamped on every schema from before this list, whatever tables it then
 /// held, so version 2 creates each of them again where missing.
-const MIGRATIONS: &[(u32, &str)] = &[(2, BASELINE), (3, PLAYLIST_MIXES)];
+const MIGRATIONS: &[(u32, &str)] = &[(2, BASELINE), (3, PLAYLIST_MIXES), (4, SYNC)];
+
+/// Events get a stamp that orders them across devices. Those already there keep the
+/// order they were written in, even where the clock went backwards.
+const SYNC: &str = "
+    ALTER TABLE events ADD COLUMN stamp INTEGER NOT NULL DEFAULT 0;
+    WITH timed AS (
+        SELECT rowid AS event, max(at) OVER (ORDER BY rowid) AS second FROM events
+    ), stamped AS (
+        SELECT event,
+            second * 1000 + row_number() OVER (PARTITION BY second ORDER BY event) AS stamp
+        FROM timed
+    )
+    UPDATE events SET stamp = stamped.stamp FROM stamped WHERE events.rowid = stamped.event;
+    CREATE INDEX events_stamp ON events (stamp);
+    CREATE TABLE peers (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        key BLOB NOT NULL,
+        synced INTEGER
+    );
+";
 
 const PLAYLIST_MIXES: &str = "
     CREATE TABLE playlist_mixes (

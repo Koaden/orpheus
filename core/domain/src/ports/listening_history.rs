@@ -3,6 +3,9 @@ use crate::models::{Heard, Listen, Track};
 
 /// What was listened to, kept between launches.
 pub trait ListeningHistory {
+    /// Notes that a track is being heard, for it to be among the recent ones at once.
+    fn record_start(&mut self, track: &Track) -> Result<(), HistoryError>;
+
     /// Adds a listen that is over. It replaces the one held.
     fn record(&mut self, listen: &Listen) -> Result<(), HistoryError>;
 

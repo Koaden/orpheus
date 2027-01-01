@@ -48,6 +48,27 @@ fn brings_an_old_database_up_to_date_without_losing_anything()
 }
 
 #[test]
+fn keeps_the_order_of_old_events_even_where_the_clock_went_back()
+-> Result<(), Box<dyn std::error::Error>> {
+    let path = database("clock");
+    let old = Connection::open(&path)?;
+    old.execute_batch(FIRST_SCHEMA)?;
+    old.execute_batch(
+        r#"UPDATE events SET at = 500;
+        INSERT INTO events VALUES ('phone', 2, 100, 'listened',
+            '{"video_id":"b","title":"b","artist":"artist","seconds":null,"listened_ms":3000}');"#,
+    )?;
+    drop(old);
+
+    let library = open(&path)?;
+
+    let recent = library.recent_tracks(5)?;
+    let titles: Vec<_> = recent.iter().map(|track| track.title.as_str()).collect();
+    assert_eq!(vec!["b", "a"], titles);
+    Ok(())
+}
+
+#[test]
 fn copies_a_database_aside_before_migrating_it() -> Result<(), Box<dyn std::error::Error>> {
     let path = database("copied");
     Connection::open(&path)?.execute_batch(FIRST_SCHEMA)?;

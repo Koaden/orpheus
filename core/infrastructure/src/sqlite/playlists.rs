@@ -2,9 +2,8 @@ use orpheus_domain::{
     LibraryError, MixLink, MixSubject, Playlist, PlaylistArt, PlaylistId, PlaylistLibrary,
     PlaylistName, PlaylistPicture, Track, TrackId,
 };
-use rusqlite::{Transaction, params};
-use serde_json::json;
 
+use super::changes::Change;
 use super::{SqliteLibrary, StoredTrack, readable, unkept};
 
 /// The liked songs have no row of their own, being always there.
@@ -26,34 +25,6 @@ const COVERS: &str = "
     SELECT payload ->> 'cover' FROM playlist_tracks
     WHERE playlist = ?1 AND payload ->> 'cover' IS NOT NULL ORDER BY rowid
 ";
-
-/// Appends an event and applies it to the state tables, or neither.
-const APPEND: &str = "
-    INSERT INTO events (device, seq, at, kind, payload)
-    SELECT id,
-        1 + (SELECT coalesce(max(seq), 0) FROM events WHERE events.device = device.id),
-        unixepoch(), ?1, ?2
-    FROM device
-";
-
-impl SqliteLibrary {
-    pub(super) fn change(
-        &mut self,
-        kind: &str,
-        payload: &serde_json::Value,
-        apply: impl FnOnce(&Transaction) -> rusqlite::Result<usize>,
-    ) -> Result<(), LibraryError> {
-        let mut database = self.database();
-        let transaction = database.transaction().map_err(unkept)?;
-        // A change of nothing is not an event.
-        if apply(&transaction).map_err(unkept)? > 0 {
-            transaction
-                .execute(APPEND, [kind, &payload.to_string()])
-                .map_err(unkept)?;
-        }
-        transaction.commit().map_err(unkept)
-    }
-}
 
 impl PlaylistLibrary for SqliteLibrary {
     fn playlists(&self) -> Result<Vec<Playlist>, LibraryError> {
@@ -120,25 +91,16 @@ impl PlaylistLibrary for SqliteLibrary {
             .database()
             .query_row("SELECT lower(hex(randomblob(16)))", [], |row| row.get(0))
             .map_err(unkept)?;
-        let payload = json!({"playlist": id, "name": name.as_str()});
-        self.change("playlist_created", &payload, |transaction| {
-            transaction.execute(
-                "INSERT INTO playlists VALUES (?1, ?2)",
-                [&id, name.as_str()],
-            )
+        self.change(&Change::PlaylistCreated {
+            playlist: id.clone(),
+            name: name.as_str().into(),
         })?;
         playlist_id(id)
     }
 
     fn delete_playlist(&mut self, playlist: &PlaylistId) -> Result<(), LibraryError> {
-        let id = playlist.to_string();
-        let payload = json!({"playlist": id});
-        self.change("playlist_deleted", &payload, |transaction| {
-            transaction.execute("DELETE FROM playlist_tracks WHERE playlist = ?1", [&id])?;
-            transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])?;
-            transaction.execute("DELETE FROM playlist_shuffles WHERE playlist = ?1", [&id])?;
-            transaction.execute("DELETE FROM playlist_mixes WHERE playlist = ?1", [&id])?;
-            transaction.execute("DELETE FROM playlists WHERE id = ?1", [&id])
+        self.change(&Change::PlaylistDeleted {
+            playlist: playlist.to_string(),
         })
     }
 
@@ -147,13 +109,9 @@ impl PlaylistLibrary for SqliteLibrary {
         playlist: &PlaylistId,
         name: &PlaylistName,
     ) -> Result<(), LibraryError> {
-        let id = playlist.to_string();
-        let payload = json!({"playlist": id, "name": name.as_str()});
-        self.change("playlist_renamed", &payload, |transaction| {
-            transaction.execute(
-                "UPDATE playlists SET name = ?2 WHERE id = ?1 AND name <> ?2",
-                [&id, name.as_str()],
-            )
+        self.change(&Change::PlaylistRenamed {
+            playlist: playlist.to_string(),
+            name: name.as_str().into(),
         })
     }
 
@@ -162,21 +120,9 @@ impl PlaylistLibrary for SqliteLibrary {
         playlist: &PlaylistId,
         shuffled: bool,
     ) -> Result<(), LibraryError> {
-        let id = playlist.to_string();
-        let payload = json!({"playlist": id, "shuffled": shuffled});
-        let statement = if shuffled {
-            "INSERT OR IGNORE INTO playlist_shuffles
-                SELECT ?1 WHERE ?1 = ?2 OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)"
-        } else {
-            "DELETE FROM playlist_shuffles WHERE playlist = ?1"
-        };
-        let liked = PlaylistId::liked().to_string();
-        self.change("playlist_shuffle_set", &payload, |transaction| {
-            if shuffled {
-                transaction.execute(statement, [&id, &liked])
-            } else {
-                transaction.execute(statement, [&id])
-            }
+        self.change(&Change::PlaylistShuffleSet {
+            playlist: playlist.to_string(),
+            shuffled,
         })
     }
 
@@ -186,10 +132,10 @@ impl PlaylistLibrary for SqliteLibrary {
         track: &TrackId,
         to: usize,
     ) -> Result<(), LibraryError> {
-        let (id, track) = (playlist.to_string(), track.to_string());
-        let payload = json!({"playlist": id, "track": track, "to": to});
-        self.change("track_moved", &payload, |transaction| {
-            reorder(transaction, &id, &track, to)
+        self.change(&Change::TrackMoved {
+            playlist: playlist.to_string(),
+            track: track.to_string(),
+            to,
         })
     }
 
@@ -198,22 +144,14 @@ impl PlaylistLibrary for SqliteLibrary {
         playlist: &PlaylistId,
         picture: Option<&PlaylistPicture>,
     ) -> Result<(), LibraryError> {
-        let id = playlist.to_string();
-        if let Some(picture) = picture.map(PlaylistPicture::as_str) {
-            let payload = json!({"playlist": id, "picture": picture});
-            self.change("playlist_picture_set", &payload, |transaction| {
-                transaction.execute(
-                    "INSERT OR REPLACE INTO playlist_pictures
-                        SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
-                    [&id, picture],
-                )
-            })
-        } else {
-            let payload = json!({"playlist": id});
-            self.change("playlist_picture_removed", &payload, |transaction| {
-                transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])
-            })
-        }
+        let playlist = playlist.to_string();
+        self.change(&match picture {
+            Some(picture) => Change::PlaylistPictureSet {
+                playlist,
+                picture: picture.as_str().into(),
+            },
+            None => Change::PlaylistPictureRemoved { playlist },
+        })
     }
 
     fn set_playlist_mix(
@@ -221,14 +159,10 @@ impl PlaylistLibrary for SqliteLibrary {
         playlist: &PlaylistId,
         mix: &MixLink,
     ) -> Result<(), LibraryError> {
-        let id = playlist.to_string();
-        let payload = json!({"playlist": id, "subject": mix.subject.key(), "cover": mix.cover});
-        self.change("playlist_mix_set", &payload, |transaction| {
-            transaction.execute(
-                "INSERT OR REPLACE INTO playlist_mixes
-                    SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
-                params![id, mix.subject.key(), mix.cover],
-            )
+        self.change(&Change::PlaylistMixSet {
+            playlist: playlist.to_string(),
+            subject: mix.subject.key(),
+            cover: mix.cover.clone(),
         })
     }
 
@@ -237,22 +171,9 @@ impl PlaylistLibrary for SqliteLibrary {
         playlist: &PlaylistId,
         track: &Track,
     ) -> Result<(), LibraryError> {
-        let id = playlist.to_string();
-        let stored = StoredTrack::from(track);
-        let kept = serde_json::to_string(&stored).map_err(unkept)?;
-        let payload = json!({"playlist": id, "track": stored});
-        self.change("track_added", &payload, |transaction| {
-            transaction.execute(
-                "INSERT OR IGNORE INTO playlist_tracks
-                    SELECT ?1, ?2, ?3
-                    WHERE ?1 = ?4 OR EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
-                params![
-                    id,
-                    track.id().to_string(),
-                    kept,
-                    PlaylistId::liked().to_string()
-                ],
-            )
+        self.change(&Change::TrackAdded {
+            playlist: playlist.to_string(),
+            track: track.into(),
         })
     }
 
@@ -261,51 +182,13 @@ impl PlaylistLibrary for SqliteLibrary {
         playlist: &PlaylistId,
         track: &TrackId,
     ) -> Result<(), LibraryError> {
-        let (id, track) = (playlist.to_string(), track.to_string());
-        let payload = json!({"playlist": id, "track": track});
-        self.change("track_removed", &payload, |transaction| {
-            transaction.execute(
-                "DELETE FROM playlist_tracks WHERE playlist = ?1 AND track = ?2",
-                [&id, &track],
-            )
+        self.change(&Change::TrackRemoved {
+            playlist: playlist.to_string(),
+            track: track.to_string(),
         })
     }
 }
 
 fn playlist_id(id: String) -> Result<PlaylistId, LibraryError> {
     PlaylistId::new(id).ok_or_else(|| unkept("a playlist has a blank identifier"))
-}
-
-/// The tracks are kept in the order of their rows, which are written again.
-fn reorder(
-    transaction: &Transaction,
-    playlist: &str,
-    track: &str,
-    to: usize,
-) -> rusqlite::Result<usize> {
-    let mut statement = transaction
-        .prepare("SELECT track, payload FROM playlist_tracks WHERE playlist = ?1 ORDER BY rowid")?;
-    let mut rows = statement
-        .query_map([playlist], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    let Some(from) = rows.iter().position(|(kept, _)| kept == track) else {
-        return Ok(0);
-    };
-    let to = to.min(rows.len() - 1);
-    if from == to {
-        return Ok(0);
-    }
-    let moved = rows.remove(from);
-    rows.insert(to, moved);
-    transaction.execute(
-        "DELETE FROM playlist_tracks WHERE playlist = ?1",
-        [playlist],
-    )?;
-    let mut insert = transaction.prepare("INSERT INTO playlist_tracks VALUES (?1, ?2, ?3)")?;
-    for (track, payload) in &rows {
-        insert.execute([playlist, track.as_str(), payload.as_str()])?;
-    }
-    Ok(rows.len())
 }

@@ -5,7 +5,7 @@ use super::collection::{StoredAlbum, StoredArtist};
 use super::{SqliteLibrary, StoredTrack, readable, unkept};
 
 const PICKED: &str = "
-    SELECT payload, max(rowid) AS last FROM events
+    SELECT payload, max(stamp) AS last FROM events
     WHERE kind = 'picked'
     GROUP BY coalesce(
         'track ' || (payload ->> '$.track.video_id'),
@@ -46,9 +46,7 @@ impl StoredPick {
 
 impl SearchLog for SqliteLibrary {
     fn log_picked(&mut self, pick: &SearchPick) -> Result<(), LibraryError> {
-        let payload = serde_json::to_value(StoredPick::from(pick)).map_err(unkept)?;
-        // The event is all there is to keep.
-        self.change("picked", &payload, |_| Ok(1))
+        self.append("picked", &StoredPick::from(pick))
     }
 
     fn picked(&self) -> Result<Vec<SearchPick>, LibraryError> {

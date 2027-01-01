@@ -1,12 +1,12 @@
 use orpheus_domain::{Album, AlbumId, Artist, ArtistId, CollectionLibrary, LibraryError};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
+use super::changes::Change;
 use super::{SqliteLibrary, unkept};
 
-const ARTIST: &str = "artist";
-const ALBUM: &str = "album";
+pub(super) const ARTIST: &str = "artist";
+pub(super) const ALBUM: &str = "album";
 
 #[derive(Serialize, Deserialize)]
 pub(super) struct StoredArtist {
@@ -26,6 +26,10 @@ impl From<&Artist> for StoredArtist {
 }
 
 impl StoredArtist {
+    pub(super) fn id(&self) -> &str {
+        &self.id
+    }
+
     pub(super) fn into_artist(self) -> Option<Artist> {
         Some(Artist {
             id: ArtistId::new(self.id)?,
@@ -59,6 +63,10 @@ impl From<&Album> for StoredAlbum {
 }
 
 impl StoredAlbum {
+    pub(super) fn id(&self) -> &str {
+        &self.id
+    }
+
     pub(super) fn into_album(self) -> Option<Album> {
         Some(Album {
             id: AlbumId::new(self.id)?,
@@ -84,32 +92,6 @@ impl SqliteLibrary {
             .map(|payload| serde_json::from_str(&payload.map_err(unkept)?).map_err(unkept))
             .collect()
     }
-
-    fn keep(
-        &mut self,
-        kind: &str,
-        id: &str,
-        stored: &impl Serialize,
-        event: &str,
-    ) -> Result<(), LibraryError> {
-        let payload = serde_json::to_value(stored).map_err(unkept)?;
-        let kept = payload.to_string();
-        self.change(event, &payload, |transaction| {
-            transaction.execute(
-                "INSERT OR IGNORE INTO collection VALUES (?1, ?2, ?3)",
-                [kind, id, &kept],
-            )
-        })
-    }
-
-    fn drop_kept(&mut self, kind: &str, id: &str, event: &str) -> Result<(), LibraryError> {
-        self.change(event, &json!({ "id": id }), |transaction| {
-            transaction.execute(
-                "DELETE FROM collection WHERE kind = ?1 AND id = ?2",
-                [kind, id],
-            )
-        })
-    }
 }
 
 impl CollectionLibrary for SqliteLibrary {
@@ -122,12 +104,13 @@ impl CollectionLibrary for SqliteLibrary {
     }
 
     fn follow_artist(&mut self, artist: &Artist) -> Result<(), LibraryError> {
-        let stored = StoredArtist::from(artist);
-        self.keep(ARTIST, &stored.id, &stored, "artist_followed")
+        self.change(&Change::ArtistFollowed(artist.into()))
     }
 
     fn unfollow_artist(&mut self, artist: &ArtistId) -> Result<(), LibraryError> {
-        self.drop_kept(ARTIST, &artist.to_string(), "artist_unfollowed")
+        self.change(&Change::ArtistUnfollowed {
+            id: artist.to_string(),
+        })
     }
 
     fn saved_albums(&self) -> Result<Vec<Album>, LibraryError> {
@@ -139,11 +122,12 @@ impl CollectionLibrary for SqliteLibrary {
     }
 
     fn save_album(&mut self, album: &Album) -> Result<(), LibraryError> {
-        let stored = StoredAlbum::from(album);
-        self.keep(ALBUM, &stored.id, &stored, "album_saved")
+        self.change(&Change::AlbumSaved(album.into()))
     }
 
     fn remove_album(&mut self, album: &AlbumId) -> Result<(), LibraryError> {
-        self.drop_kept(ALBUM, &album.to_string(), "album_removed")
+        self.change(&Change::AlbumRemoved {
+            id: album.to_string(),
+        })
     }
 }
