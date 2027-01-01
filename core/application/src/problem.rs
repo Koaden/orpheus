@@ -1,6 +1,6 @@
 use orpheus_domain::{
     CatalogError, DownloadError, HistoryError, LibraryError, LyricsError, PlayerError,
-    PlaylistError, ResolveError,
+    PlaylistError, ResolveError, SyncError,
 };
 
 use crate::download_tracks::DownloadTracksError;
@@ -8,6 +8,7 @@ use crate::edit_playlists::EditPlaylistsError;
 use crate::play_queue::PlayQueueError;
 use crate::play_track::PlayTrackError;
 use crate::session::SessionError;
+use crate::sync_devices::SyncDevicesError;
 
 /// What an interface tells a listener about a failure, whatever the words of the error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,12 +24,18 @@ pub enum Problem {
     Picture,
     /// What was picked is not there anymore.
     Gone,
+    /// No paired or pairing device answered.
+    DeviceAway,
+    /// The code typed is not the one shown, or the device was forgotten.
+    PairingRefused,
+    /// One of the two devices needs an update.
+    OtherVersion,
     /// Nothing more useful can be said.
     Other,
 }
 
 impl Problem {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 14] = [
         Self::Offline,
         Self::NoArtistPage,
         Self::Catalog,
@@ -39,6 +46,9 @@ impl Problem {
         Self::BlankName,
         Self::Picture,
         Self::Gone,
+        Self::DeviceAway,
+        Self::PairingRefused,
+        Self::OtherVersion,
         Self::Other,
     ];
 
@@ -55,6 +65,9 @@ impl Problem {
             Self::BlankName => "blankName",
             Self::Picture => "picture",
             Self::Gone => "gone",
+            Self::DeviceAway => "deviceAway",
+            Self::PairingRefused => "pairingRefused",
+            Self::OtherVersion => "otherVersion",
             Self::Other => "other",
         }
     }
@@ -168,6 +181,26 @@ impl From<&SessionError> for Problem {
             SessionError::EditPlaylists(error) => error.into(),
             SessionError::PlayTrack(error) => error.into(),
             SessionError::PlayQueue(error) => error.into(),
+        }
+    }
+}
+
+impl From<&SyncError> for Problem {
+    fn from(error: &SyncError) -> Self {
+        match error {
+            SyncError::Unreachable => Self::DeviceAway,
+            SyncError::Refused => Self::PairingRefused,
+            SyncError::Incompatible => Self::OtherVersion,
+            SyncError::Failed(_) => Self::Other,
+        }
+    }
+}
+
+impl From<&SyncDevicesError> for Problem {
+    fn from(error: &SyncDevicesError) -> Self {
+        match error {
+            SyncDevicesError::Sync(error) => error.into(),
+            SyncDevicesError::Library(error) => error.into(),
         }
     }
 }

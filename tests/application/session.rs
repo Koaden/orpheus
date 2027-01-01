@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use orpheus_application::{Origin, PlayQueueError, RecentCollection, SessionError};
 use orpheus_domain::{
-    Album, AlbumPage, Artist, DownloadLibrary, PlaylistId, ResolveError, ResumePoint, SearchPick,
-    StreamNeed, StreamResolver, StreamUrl, Track, Volume, VolumeControl,
+    Album, AlbumPage, Artist, DownloadLibrary, Playback, PlaylistId, PlaylistLibrary,
+    QueueSnapshot, ResolveError, ResumePoint, SearchPick, StreamNeed, StreamResolver, StreamUrl,
+    Track, Volume, VolumeControl,
 };
 use orpheus_tests::{album_id, artist_id, track, track_id};
 
@@ -212,6 +213,24 @@ fn plays_a_playlist_from_the_chosen_track() -> Result<(), SessionError> {
 }
 
 #[test]
+fn keeps_a_playlist_on_the_device_when_a_sync_adds_to_it() -> Result<(), Box<dyn std::error::Error>>
+{
+    let player = RecordingPlayer::default();
+    let mut library = MemoryLibrary::default();
+    library.keep_download(&track("a"), "a.webm".as_ref())?;
+    library.add_to_playlist(&PlaylistId::liked(), &track("a"))?;
+    let catalog = FixedCatalog::default();
+    let mut session = open_session(catalog, UrlFromId, &player, library.clone());
+    let kept = session.playlists_on_device()?;
+
+    library.add_to_playlist(&PlaylistId::liked(), &track("b"))?;
+
+    assert_eq!(vec![track("b")], session.downloads_due(&kept)?);
+    assert!(session.downloads_due(&kept)?.is_empty());
+    Ok(())
+}
+
+#[test]
 fn plays_the_downloads_from_the_picked_one() -> Result<(), Box<dyn std::error::Error>> {
     let player = RecordingPlayer::default();
     let mut library = MemoryLibrary::default();
@@ -261,6 +280,38 @@ fn shuffles_only_the_playlist_that_asks_for_it() -> Result<(), SessionError> {
     session.play_playlist(&shuffled, None)?;
     session.play(0)?;
     assert!(!session.queue().is_shuffled());
+    Ok(())
+}
+
+#[test]
+fn goes_on_here_with_what_another_device_had() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = session_with(&player, MemoryLibrary::default());
+    let elsewhere = Playback {
+        queue: QueueSnapshot::of(track("b")),
+        position: Duration::from_secs(70),
+        playing: false,
+    };
+
+    session.pick_up(&elsewhere)?;
+
+    assert_eq!(Some(&track("b")), session.play_track().current());
+    assert_eq!(1, player.played.borrow().len());
+    assert_eq!(Some(Duration::from_secs(70)), *player.position.borrow());
+    Ok(())
+}
+
+#[test]
+fn pauses_when_handing_over_to_another_device() -> Result<(), SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = searched(both(), &player)?;
+    session.play(0)?;
+    *player.position.borrow_mut() = Some(Duration::from_secs(3));
+
+    let handed = session.hand_over()?;
+
+    assert_eq!(Some(true), session.play_track().paused());
+    assert!(handed.is_some_and(|told| !told.playing && told.position == Duration::from_secs(3)));
     Ok(())
 }
 
