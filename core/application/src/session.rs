@@ -28,6 +28,15 @@ mod playing;
 mod ports;
 mod searching;
 
+/// The queue of a session, on what its platform is built on.
+type Queueing<P> = PlayQueue<
+    <P as Ports>::Catalog,
+    <P as Ports>::Resolver,
+    <P as Ports>::Player,
+    <P as Ports>::Randomness,
+    <P as Ports>::Library,
+>;
+
 /// What a listener does in any interface: it ties the use cases together, where one
 /// needs what another holds.
 pub struct Session<P: Ports> {
@@ -35,7 +44,7 @@ pub struct Session<P: Ports> {
     playlists: EditPlaylists<P::Library>,
     collection: EditCollection<P::Library>,
     on_device: OnDevice<P::Library>,
-    play_queue: PlayQueue<P::Catalog, P::Resolver, P::Player, P::Randomness>,
+    play_queue: Queueing<P>,
     log_listens: LogListens<P::Library>,
     resume_point: KeepResumePoint<P::Library>,
     /// What is kept between launches.
@@ -60,7 +69,12 @@ impl<P: Ports> Session<P> {
             playlists: EditPlaylists::new(library.clone()),
             collection: EditCollection::new(library.clone()),
             on_device: OnDevice::new(library.clone()),
-            play_queue: PlayQueue::new(catalog, PlayTrack::new(resolver, player), randomness),
+            play_queue: PlayQueue::new(
+                catalog,
+                library.clone(),
+                PlayTrack::new(resolver, player),
+                randomness,
+            ),
             log_listens: LogListens::new(library.clone()),
             resume_point: KeepResumePoint::new(library.clone()),
             library,
@@ -281,7 +295,7 @@ impl<P: Ports> Session<P> {
         } else {
             Some(self.on_device.ids()?)
         };
-        self.play_track_mut().limit_to(on_device);
+        self.play_queue.limit_to(on_device);
         Ok(())
     }
 

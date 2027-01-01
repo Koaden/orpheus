@@ -1,14 +1,20 @@
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::Duration;
 
-use orpheus_application::{PlayQueueError, SessionError};
+use orpheus_application::{PlayQueueError, Session, SessionError};
 use orpheus_domain::{
-    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, Repeat, SearchResults,
-    Track, TrackCatalog,
+    AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Discography, DownloadLibrary, Listen,
+    ListeningHistory, PlaylistId, PlaylistLibrary, Repeat, SearchResults, Track, TrackCatalog,
 };
-use orpheus_tests::track;
+use orpheus_tests::{album_id, track};
 
-use crate::fakes::{MemoryLibrary, RecordingPlayer, UrlFromId, open_session, searched, with_radio};
+use crate::fakes::{
+    Fakes, FixedCatalog, MemoryLibrary, RecordingPlayer, UrlFromId, open_session, searched,
+    with_radio,
+};
 
 #[test]
 fn chains_the_radio_after_a_single_track() -> Result<(), SessionError> {
@@ -193,5 +199,173 @@ fn reports_a_radio_that_cannot_be_loaded_and_asks_for_it_again() -> Result<(), S
     ));
     assert!(session.play_next()?);
     assert_eq!(vec!["youtube:a", "youtube:b"], *player.played.borrow());
+    Ok(())
+}
+
+fn asked(catalog: &FixedCatalog) -> Vec<String> {
+    let mut asked = catalog.asked.lock().expect("no test panics here").clone();
+    asked.sort();
+    asked
+}
+
+/// A session on these results, played as a list, once its radio has arrived.
+fn playing_list(
+    catalog: FixedCatalog,
+    library: MemoryLibrary,
+) -> Result<Session<Fakes<FixedCatalog>>, SessionError> {
+    let player = RecordingPlayer::default();
+    let mut session = open_session(catalog, UrlFromId, &player, library);
+    session.search("query").map_err(PlayQueueError::from)?;
+    session.play_from(0)?;
+    let listed = session.queue().tracks().count();
+    for _ in 0..500 {
+        session.advance_if_finished()?;
+        if session.queue().tracks().count() > listed {
+            break;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+    Ok(session)
+}
+
+fn queued(session: &Session<Fakes<FixedCatalog>>) -> Vec<String> {
+    let tracks = session.queue().tracks();
+    tracks.map(|track| track.title.clone()).collect()
+}
+
+#[test]
+fn adds_the_radios_of_several_tracks_before_the_queue_ends() -> Result<(), SessionError> {
+    let catalog = FixedCatalog {
+        found: vec![track("a"), track("b"), track("c")],
+        radios: vec![
+            ("a", vec![track("from-a")]),
+            ("b", vec![track("from-b")]),
+            ("c", vec![track("from-c")]),
+        ],
+        ..FixedCatalog::default()
+    };
+
+    let session = playing_list(catalog.clone(), MemoryLibrary::default())?;
+
+    assert_eq!(vec!["a", "b", "c"], asked(&catalog));
+    assert_eq!(
+        vec!["a", "b", "c", "from-c", "from-a", "from-b"],
+        queued(&session)
+    );
+    Ok(())
+}
+
+#[test]
+fn keeps_the_radios_that_answer_when_one_fails() -> Result<(), SessionError> {
+    let catalog = FixedCatalog {
+        found: vec![track("a"), track("b")],
+        radio: vec![track("radio")],
+        failing: vec!["a"],
+        ..FixedCatalog::default()
+    };
+
+    let session = playing_list(catalog, MemoryLibrary::default())?;
+
+    assert_eq!(vec!["a", "b", "radio"], queued(&session));
+    Ok(())
+}
+
+fn of_album(id: &str) -> Track {
+    track(id).with_album(album_id("discovery"))
+}
+
+#[test]
+fn asks_the_radio_of_the_album_that_is_heard() -> Result<(), SessionError> {
+    let catalog = FixedCatalog {
+        found: vec![of_album("a"), of_album("b")],
+        album_radio: vec![track("a"), track("close")],
+        ..FixedCatalog::default()
+    };
+
+    let session = playing_list(catalog.clone(), MemoryLibrary::default())?;
+
+    assert_eq!(vec!["album:discovery"], asked(&catalog));
+    assert_eq!(vec!["a", "b", "close"], queued(&session));
+    Ok(())
+}
+
+#[test]
+fn falls_back_to_the_tracks_when_the_album_has_nothing_new() -> Result<(), SessionError> {
+    let catalog = FixedCatalog {
+        found: vec![of_album("a"), of_album("b")],
+        album_radio: vec![track("a")],
+        radio: vec![track("radio")],
+        ..FixedCatalog::default()
+    };
+
+    let session = playing_list(catalog, MemoryLibrary::default())?;
+
+    assert_eq!(vec!["a", "b", "radio"], queued(&session));
+    Ok(())
+}
+
+#[test]
+fn leaves_out_of_the_radio_what_is_skipped_and_favours_what_is_liked() -> Result<(), SessionError> {
+    let mut library = MemoryLibrary::default();
+    for _ in 0..2 {
+        let mut skipped = Listen::new(track("skipped"));
+        skipped.heard_at(Duration::from_secs(3));
+        library.record(&skipped).expect("a fake records");
+    }
+    library.add_to_playlist(&PlaylistId::liked(), &track("liked"))?;
+    let catalog = FixedCatalog {
+        found: vec![track("a")],
+        radio: vec![track("skipped"), track("plain"), track("liked")],
+        ..FixedCatalog::default()
+    };
+
+    let session = playing_list(catalog, library)?;
+
+    assert_eq!(vec!["a", "liked", "plain"], queued(&session));
+    Ok(())
+}
+
+#[test]
+fn goes_on_with_the_downloads_offline() -> Result<(), SessionError> {
+    let mut library = MemoryLibrary::default();
+    for id in ["a", "kept"] {
+        library.keep_download(&track(id), Path::new(id))?;
+    }
+    let catalog = FixedCatalog {
+        found: vec![track("a")],
+        ..FixedCatalog::default()
+    };
+    let player = RecordingPlayer::default();
+    let mut session = open_session(catalog.clone(), UrlFromId, &player, library);
+    session.search("query").map_err(PlayQueueError::from)?;
+    session.set_online(false)?;
+    session.play(0)?;
+
+    assert!(session.play_next()?);
+    assert_eq!(vec!["youtube:a", "youtube:kept"], *player.played.borrow());
+    assert!(asked(&catalog).is_empty());
+    Ok(())
+}
+
+#[test]
+fn does_not_bring_back_a_track_taken_out_of_the_queue() -> Result<(), SessionError> {
+    let mut library = MemoryLibrary::default();
+    for id in ["a", "b", "c"] {
+        library.keep_download(&track(id), Path::new(id))?;
+    }
+    let catalog = FixedCatalog {
+        found: vec![track("a"), track("b"), track("c")],
+        ..FixedCatalog::default()
+    };
+    let player = RecordingPlayer::default();
+    let mut session = open_session(catalog, UrlFromId, &player, library);
+    session.search("query").map_err(PlayQueueError::from)?;
+    session.set_online(false)?;
+    session.play_from(0)?;
+
+    session.remove_from_queue(2)?;
+    session.advance_if_finished()?;
+
+    assert_eq!(vec!["a", "b"], queued(&session));
     Ok(())
 }

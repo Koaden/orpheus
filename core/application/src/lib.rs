@@ -13,6 +13,7 @@ mod on_device;
 mod play_queue;
 mod play_track;
 mod problem;
+mod radio;
 mod read_lyrics;
 mod search_tracks;
 mod session;
