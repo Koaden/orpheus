@@ -3,10 +3,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use orpheus_domain::{
-    Album, AlbumId, Artist, ArtistId, CollectionLibrary, DownloadLibrary, Heard, HistoryError,
-    LibraryError, Listen, ListeningHistory, PlayLog, Played, Playlist, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory, ResumePoint,
-    SearchLog, SearchPick, Track, TrackId, Volume, VolumeMemory,
+    Album, AlbumId, AlbumSuggestions, Artist, ArtistId, CollectionLibrary, DownloadLibrary,
+    GenreSuggestions, Heard, HistoryError, KeptMix, LibraryError, Listen, ListeningHistory,
+    MixLink, PlayLog, Played, Playlist, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName,
+    PlaylistPicture, QueueSnapshot, ResumeMemory, ResumePoint, SearchLog, SearchPick,
+    SuggestionCache, Track, TrackId, Volume, VolumeMemory,
 };
 use orpheus_tests::playlist_id;
 
@@ -19,6 +20,7 @@ pub struct MemoryLibrary {
     pub playlists: Rc<RefCell<Vec<Named>>>,
     pub saved: Rc<RefCell<Vec<(PlaylistId, Track)>>>,
     pictures: Rc<RefCell<Vec<(PlaylistId, PlaylistPicture)>>>,
+    links: Rc<RefCell<Vec<(PlaylistId, MixLink)>>>,
     shuffled: Rc<RefCell<Vec<PlaylistId>>>,
     pub volume: Rc<RefCell<Option<Volume>>>,
     pub resume: Rc<RefCell<Option<ResumePoint>>>,
@@ -30,6 +32,9 @@ pub struct MemoryLibrary {
     picked: Rc<RefCell<Vec<SearchPick>>>,
     artists: Rc<RefCell<Vec<Artist>>>,
     albums: Rc<RefCell<Vec<Album>>>,
+    suggested: Rc<RefCell<Option<AlbumSuggestions>>>,
+    mixes: Rc<RefCell<Vec<KeptMix>>>,
+    genres: Rc<RefCell<Option<GenreSuggestions>>>,
 }
 
 impl MemoryLibrary {
@@ -147,9 +152,13 @@ impl PlaylistLibrary for MemoryLibrary {
             .map(|(id, name)| {
                 let tracks = self.playlist_tracks(&id).unwrap_or_default();
                 let pictures = self.pictures.borrow();
+                let mix = self.links.borrow();
+                let mix = mix.iter().find(|(tied, _)| *tied == id);
+                let mix = mix.map(|(_, mix)| mix.clone());
                 let picture = pictures.iter().find(|(pictured, _)| *pictured == id);
-                let art = PlaylistArt::of(
+                let art = PlaylistArt::of_playlist(
                     picture.map(|(_, picture)| picture.clone()),
+                    mix.as_ref(),
                     tracks.iter().filter_map(|track| track.cover.clone()),
                 );
                 Playlist {
@@ -158,6 +167,7 @@ impl PlaylistLibrary for MemoryLibrary {
                     name,
                     size: tracks.len(),
                     art,
+                    mix,
                 }
             })
             .collect())
@@ -185,6 +195,18 @@ impl PlaylistLibrary for MemoryLibrary {
         self.playlists.borrow_mut().retain(|(id, _)| id != playlist);
         self.saved.borrow_mut().retain(|(id, _)| id != playlist);
         self.pictures.borrow_mut().retain(|(id, _)| id != playlist);
+        self.links.borrow_mut().retain(|(id, _)| id != playlist);
+        Ok(())
+    }
+
+    fn set_playlist_mix(
+        &mut self,
+        playlist: &PlaylistId,
+        mix: &MixLink,
+    ) -> Result<(), LibraryError> {
+        self.links
+            .borrow_mut()
+            .push((playlist.clone(), mix.clone()));
         Ok(())
     }
 
@@ -311,6 +333,41 @@ impl CollectionLibrary for MemoryLibrary {
 
     fn remove_album(&mut self, album: &AlbumId) -> Result<(), LibraryError> {
         self.albums.borrow_mut().retain(|kept| kept.id != *album);
+        Ok(())
+    }
+}
+
+impl SuggestionCache for MemoryLibrary {
+    fn album_suggestions(&self) -> Result<Option<AlbumSuggestions>, LibraryError> {
+        Ok(self.suggested.borrow().clone())
+    }
+
+    fn keep_album_suggestions(
+        &mut self,
+        suggestions: &AlbumSuggestions,
+    ) -> Result<(), LibraryError> {
+        self.suggested.replace(Some(suggestions.clone()));
+        Ok(())
+    }
+
+    fn genre_suggestions(&self) -> Result<Option<GenreSuggestions>, LibraryError> {
+        Ok(self.genres.borrow().clone())
+    }
+
+    fn keep_genre_suggestions(
+        &mut self,
+        suggestions: &GenreSuggestions,
+    ) -> Result<(), LibraryError> {
+        self.genres.replace(Some(suggestions.clone()));
+        Ok(())
+    }
+
+    fn mixes(&self) -> Result<Vec<KeptMix>, LibraryError> {
+        Ok(self.mixes.borrow().clone())
+    }
+
+    fn keep_mixes(&mut self, mixes: &[KeptMix]) -> Result<(), LibraryError> {
+        self.mixes.replace(mixes.to_vec());
         Ok(())
     }
 }

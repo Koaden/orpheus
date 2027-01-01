@@ -1,4 +1,6 @@
-use crate::{LibraryError, Playlist, PlaylistId, PlaylistName, PlaylistPicture, Track, TrackId};
+use crate::{
+    LibraryError, MixLink, Playlist, PlaylistId, PlaylistName, PlaylistPicture, Track, TrackId,
+};
 
 /// The playlists, kept between launches.
 pub trait PlaylistLibrary {
@@ -32,6 +34,13 @@ pub trait PlaylistLibrary {
         &mut self,
         playlist: &PlaylistId,
         picture: Option<&PlaylistPicture>,
+    ) -> Result<(), LibraryError>;
+    /// Ties a playlist to the mix it was kept from. Does nothing for a playlist that is
+    /// gone.
+    fn set_playlist_mix(
+        &mut self,
+        playlist: &PlaylistId,
+        mix: &MixLink,
     ) -> Result<(), LibraryError>;
     /// Does nothing for a track already there, or a playlist that is gone.
     fn add_to_playlist(&mut self, playlist: &PlaylistId, track: &Track)

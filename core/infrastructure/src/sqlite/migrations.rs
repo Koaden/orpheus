@@ -12,7 +12,15 @@ use super::failed;
 ///
 /// Version 1 was stamped on every schema from before this list, whatever tables it then
 /// held, so version 2 creates each of them again where missing.
-const MIGRATIONS: &[(u32, &str)] = &[(2, BASELINE)];
+const MIGRATIONS: &[(u32, &str)] = &[(2, BASELINE), (3, PLAYLIST_MIXES)];
+
+const PLAYLIST_MIXES: &str = "
+    CREATE TABLE playlist_mixes (
+        playlist TEXT PRIMARY KEY,
+        subject TEXT NOT NULL,
+        cover TEXT
+    );
+";
 
 /// An event is identified by its device and its number there.
 const BASELINE: &str = "

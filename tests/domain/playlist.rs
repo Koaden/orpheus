@@ -1,5 +1,6 @@
 use orpheus_domain::{
-    AlbumId, ArtistId, PlaylistArt, PlaylistError, PlaylistId, PlaylistPicture, is_on_device,
+    AlbumId, ArtistId, MixLink, MixSubject, PlaylistArt, PlaylistError, PlaylistId,
+    PlaylistPicture, is_on_device,
 };
 use orpheus_tests::{playlist_id, track};
 
@@ -84,4 +85,16 @@ fn counts_a_list_as_on_the_device_once_all_of_it_is() {
     assert!(is_on_device(&tracks, |_| true));
     assert!(!is_on_device(&tracks, |id| id == track("a").id()));
     assert!(!is_on_device(&[], |_| true));
+}
+
+#[test]
+fn a_kept_mix_keeps_the_cover_of_the_mix() {
+    let mix = MixLink {
+        subject: MixSubject::Artist("Air".into()),
+        cover: Some("seed".to_owned()),
+    };
+
+    let art = PlaylistArt::of_playlist(None, Some(&mix), covers(&["a", "b", "c", "d"]));
+
+    assert_eq!(PlaylistArt::Cover("seed".to_owned()), art);
 }

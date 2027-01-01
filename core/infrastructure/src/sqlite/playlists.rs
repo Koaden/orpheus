@@ -1,6 +1,6 @@
 use orpheus_domain::{
-    LibraryError, Playlist, PlaylistArt, PlaylistId, PlaylistLibrary, PlaylistName,
-    PlaylistPicture, Track, TrackId,
+    LibraryError, MixLink, MixSubject, Playlist, PlaylistArt, PlaylistId, PlaylistLibrary,
+    PlaylistName, PlaylistPicture, Track, TrackId,
 };
 use rusqlite::{Transaction, params};
 use serde_json::json;
@@ -16,8 +16,10 @@ const LIST: &str = "
     SELECT id, name,
         (SELECT count(*) FROM playlist_tracks WHERE playlist = listed.id),
         (SELECT picture FROM playlist_pictures WHERE playlist = listed.id),
-        EXISTS (SELECT 1 FROM playlist_shuffles WHERE playlist = listed.id)
-    FROM listed ORDER BY rank
+        EXISTS (SELECT 1 FROM playlist_shuffles WHERE playlist = listed.id),
+        mix.subject, mix.cover
+    FROM listed LEFT JOIN playlist_mixes AS mix ON mix.playlist = listed.id
+    ORDER BY rank
 ";
 
 const COVERS: &str = "
@@ -66,11 +68,17 @@ impl PlaylistLibrary for SqliteLibrary {
                     row.get::<_, u32>(2)?,
                     row.get::<_, Option<String>>(3)?,
                     row.get::<_, bool>(4)?,
+                    row.get::<_, Option<String>>(5)?,
+                    row.get::<_, Option<String>>(6)?,
                 ))
             })
             .map_err(unkept)?;
         rows.map(|row| {
-            let (id, name, size, picture, shuffled) = row.map_err(unkept)?;
+            let (id, name, size, picture, shuffled, subject, cover) = row.map_err(unkept)?;
+            let mix = subject.map(|key: String| MixLink {
+                subject: MixSubject::from_key(&key),
+                cover,
+            });
             let picture =
                 picture.and_then(|url| readable("playlist picture", PlaylistPicture::new(url)));
             let covers = covers
@@ -82,7 +90,8 @@ impl PlaylistLibrary for SqliteLibrary {
                 id: playlist_id(id)?,
                 name,
                 size: size as usize,
-                art: PlaylistArt::of(picture, covers),
+                art: PlaylistArt::of_playlist(picture, mix.as_ref(), covers),
+                mix,
                 shuffled,
             })
         })
@@ -128,6 +137,7 @@ impl PlaylistLibrary for SqliteLibrary {
             transaction.execute("DELETE FROM playlist_tracks WHERE playlist = ?1", [&id])?;
             transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])?;
             transaction.execute("DELETE FROM playlist_shuffles WHERE playlist = ?1", [&id])?;
+            transaction.execute("DELETE FROM playlist_mixes WHERE playlist = ?1", [&id])?;
             transaction.execute("DELETE FROM playlists WHERE id = ?1", [&id])
         })
     }
@@ -204,6 +214,22 @@ impl PlaylistLibrary for SqliteLibrary {
                 transaction.execute("DELETE FROM playlist_pictures WHERE playlist = ?1", [&id])
             })
         }
+    }
+
+    fn set_playlist_mix(
+        &mut self,
+        playlist: &PlaylistId,
+        mix: &MixLink,
+    ) -> Result<(), LibraryError> {
+        let id = playlist.to_string();
+        let payload = json!({"playlist": id, "subject": mix.subject.key(), "cover": mix.cover});
+        self.change("playlist_mix_set", &payload, |transaction| {
+            transaction.execute(
+                "INSERT OR REPLACE INTO playlist_mixes
+                    SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM playlists WHERE id = ?1)",
+                params![id, mix.subject.key(), mix.cover],
+            )
+        })
     }
 
     fn add_to_playlist(
