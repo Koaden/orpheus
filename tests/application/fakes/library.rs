@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use orpheus_domain::{
-    Album, AlbumId, Artist, ArtistId, CollectionLibrary, DownloadLibrary, HistoryError,
+    Album, AlbumId, Artist, ArtistId, CollectionLibrary, DownloadLibrary, Heard, HistoryError,
     LibraryError, Listen, ListeningHistory, PlayLog, Played, Playlist, PlaylistArt, PlaylistId,
     PlaylistLibrary, PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory, ResumePoint,
     SearchLog, SearchPick, Track, TrackId, Volume, VolumeMemory,
@@ -70,6 +70,15 @@ impl ListeningHistory for MemoryLibrary {
         }
         recent.truncate(limit);
         Ok(recent)
+    }
+
+    fn listens(&self, limit: usize) -> Result<Vec<Heard>, HistoryError> {
+        let listens = self.listens.borrow();
+        let heard = listens.iter().rev().take(limit).map(|listen| Heard {
+            track: listen.track.clone(),
+            listened: listen.listened,
+        });
+        Ok(heard.collect())
     }
 }
 

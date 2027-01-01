@@ -3,10 +3,10 @@ use std::time::Duration;
 use std::{env, fs, process};
 
 use orpheus_domain::{
-    Album, Artist, CollectionLibrary, Credit, DownloadLibrary, HistoryError, LibraryError, Listen,
-    ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlayLog, Played, PlaylistArt, PlaylistId,
-    PlaylistLibrary, PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory, ResumePoint,
-    SearchLog, SearchPick, SyncedLyrics, Volume, VolumeMemory,
+    Album, Artist, CollectionLibrary, Credit, DownloadLibrary, Heard, HistoryError, LibraryError,
+    Listen, ListeningHistory, Lyrics, LyricsLibrary, PlainLyrics, PlayLog, Played, PlaylistArt,
+    PlaylistId, PlaylistLibrary, PlaylistName, PlaylistPicture, QueueSnapshot, ResumeMemory,
+    ResumePoint, SearchLog, SearchPick, SyncedLyrics, Volume, VolumeMemory,
 };
 use orpheus_infrastructure::SqliteLibrary;
 use orpheus_tests::{album_id, artist_id, playlist_id, track, track_id};
@@ -292,5 +292,20 @@ fn keeps_what_was_picked_from_searches_once_each_between_launches() -> Result<()
     let log = SqliteLibrary::open(&path).expect("the database opens");
 
     assert_eq!(vec![song, album, artist], log.picked()?);
+    Ok(())
+}
+
+#[test]
+fn lists_every_listen_most_recent_first() -> Result<(), HistoryError> {
+    let mut history = SqliteLibrary::open(&database("listens"))?;
+    for video_id in ["a", "b", "a"] {
+        history.record(&listen(video_id))?;
+    }
+
+    let heard = |video_id| Heard {
+        track: track(video_id),
+        listened: Duration::from_secs(3),
+    };
+    assert_eq!(vec![heard("a"), heard("b")], history.listens(2)?);
     Ok(())
 }

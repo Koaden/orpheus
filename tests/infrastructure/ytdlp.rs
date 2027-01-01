@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use orpheus_domain::{
     CatalogError, Credit, Discography, DownloadError, LyricsError, LyricsSource, ResolveError,
-    Source, StreamNeed, StreamResolver, SyncedLyrics, Track, TrackFiles,
+    Source, StreamNeed, StreamResolver, SyncedLyrics, Track, TrackCatalog, TrackFiles,
 };
 use orpheus_infrastructure::{
     LrclibLyricsSource, YouTubeLyricsSource, YtDlp, YtDlpBridge, parse_album, parse_search,
@@ -78,6 +78,17 @@ fn finds_nothing_when_youtube_has_no_mix() -> Result<(), CatalogError> {
     let tracks = parse_tracks(json!({}))?;
 
     assert!(tracks.is_empty());
+    Ok(())
+}
+
+#[test]
+fn asks_the_radio_of_an_album() -> Result<(), CatalogError> {
+    let bridge = FixedBridge::answering(Ok(json!({})));
+
+    YtDlp::with_bridge(&bridge).album_radio(&album_id("discovery"))?;
+
+    let expected = json!({"op": "album_radio", "album_id": "discovery", "limit": 50});
+    assert_eq!(vec![expected], *bridge.asked.borrow());
     Ok(())
 }
 

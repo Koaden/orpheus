@@ -1,6 +1,8 @@
+use std::sync::{Arc, Mutex};
+
 use orpheus_domain::{
     Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, CatalogError, Discography,
-    SearchResults, Track, TrackCatalog,
+    SearchResults, Source, Track, TrackCatalog,
 };
 
 #[derive(Clone, Default)]
@@ -9,8 +11,21 @@ pub struct FixedCatalog {
     pub found_artists: Vec<Artist>,
     pub found_albums: Vec<Album>,
     pub radio: Vec<Track>,
+    /// The radio of one seed, by video id, instead of the one above.
+    pub radios: Vec<(&'static str, Vec<Track>)>,
+    /// The seeds whose radio cannot be had.
+    pub failing: Vec<&'static str>,
+    pub album_radio: Vec<Track>,
+    /// What radios were asked from: video ids, and albums after `album:`.
+    pub asked: Arc<Mutex<Vec<String>>>,
     pub artist: Option<ArtistPage>,
     pub album: Option<AlbumPage>,
+}
+
+impl FixedCatalog {
+    fn note(&self, asked: String) {
+        self.asked.lock().expect("no test panics here").push(asked);
+    }
 }
 
 impl TrackCatalog for FixedCatalog {
@@ -22,8 +37,19 @@ impl TrackCatalog for FixedCatalog {
         })
     }
 
-    fn radio(&self, _seed: &Track) -> Result<Vec<Track>, CatalogError> {
-        Ok(self.radio.clone())
+    fn radio(&self, seed: &Track) -> Result<Vec<Track>, CatalogError> {
+        let Source::YouTube { video_id } = seed.source();
+        self.note(video_id.clone());
+        if self.failing.contains(&video_id.as_str()) {
+            return Err(CatalogError::Unavailable("no radio".into()));
+        }
+        let own = self.radios.iter().find(|(seed, _)| seed == video_id);
+        Ok(own.map_or_else(|| self.radio.clone(), |(_, radio)| radio.clone()))
+    }
+
+    fn album_radio(&self, album: &AlbumId) -> Result<Vec<Track>, CatalogError> {
+        self.note(format!("album:{album}"));
+        Ok(self.album_radio.clone())
     }
 }
 
