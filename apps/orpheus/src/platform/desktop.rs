@@ -3,6 +3,7 @@
 use orpheus_application::{
     DownloadTracks, FallbackLyrics, LocalFirst, Ports, ReadLyrics, Session as ApplicationSession,
 };
+use orpheus_domain::DeviceKind;
 use orpheus_infrastructure::{
     DownloadFolder, LrclibLyricsSource, MpvAudioPlayer, SqliteLibrary, SystemRandomness,
     YouTubeLyricsSource, YtDlp,
@@ -54,12 +55,14 @@ pub fn plugin() -> TauriPlugin<Wry> {
             app.manage(DownloadTracks::new(files, lyrics, history.clone()));
             let resolver = LocalFirst::new(youtube.clone(), history.clone());
             app.manage(youtube.clone());
-            let mut session = Session::new(youtube, resolver, player, SystemRandomness, history);
+            let mut session =
+                Session::new(youtube, resolver, player, SystemRandomness, history.clone());
             // The full volume of the first launch is no reason not to start.
             if let Err(error) = session.restore_volume() {
                 log::warn!("volume not restored: {error}");
             }
             commands::open(app, session);
+            commands::sync::open(app, history, DeviceKind::Computer);
             Ok(())
         })
         // mpv is its own process, and exiting does not drop the player that kills it.

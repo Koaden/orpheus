@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
+use orpheus_application::{Around, ListedPlaylist, Origin, RecentCollection};
 use std::time::Duration;
 
 use orpheus_domain::{
-    Album, AlbumPage, Artist, ArtistPage, Lyrics, MixOffer, MixSubject, PlaylistArt, Repeat,
-    SearchPick, Track,
+    Album, AlbumPage, Artist, ArtistPage, DeviceKind, Elsewhere, Lyrics, MixOffer, MixSubject,
+    PairedDevice, PlaylistArt, Repeat, SearchPick, Track,
 };
 use serde::{Deserialize, Serialize};
 
@@ -99,6 +99,75 @@ pub struct TrackView {
 pub struct CreditView {
     name: String,
     artist_id: Option<String>,
+}
+
+/// The other device whose listening is proposed here.
+#[derive(Serialize, Clone, PartialEq)]
+pub struct OfferView {
+    id: String,
+    kind: &'static str,
+    title: String,
+    /// Seconds into the track.
+    position: u64,
+}
+
+impl From<&Elsewhere> for OfferView {
+    fn from(elsewhere: &Elsewhere) -> Self {
+        let playback = &elsewhere.playback;
+        let current = playback.queue.tracks.get(playback.queue.position);
+        Self {
+            id: elsewhere.device.to_string(),
+            kind: kind_of(elsewhere.kind),
+            title: current.map_or_else(String::new, |track| track.title.clone()),
+            position: playback.position.as_secs(),
+        }
+    }
+}
+
+/// A paired device as it can be listened on right now.
+#[derive(Serialize)]
+pub struct AroundView {
+    id: String,
+    kind: &'static str,
+    reached: bool,
+    playing: bool,
+}
+
+impl From<&Around> for AroundView {
+    fn from(around: &Around) -> Self {
+        Self {
+            id: around.device.to_string(),
+            kind: kind_of(around.kind),
+            reached: around.reached,
+            playing: around.playing,
+        }
+    }
+}
+
+fn kind_of(kind: DeviceKind) -> &'static str {
+    match kind {
+        DeviceKind::Computer => "computer",
+        DeviceKind::Phone => "phone",
+    }
+}
+
+/// A paired device. Its key stays here.
+#[derive(Serialize)]
+pub struct DeviceView {
+    id: String,
+    kind: &'static str,
+    /// Seconds since 1970 of the last exchange.
+    synced: Option<u64>,
+}
+
+impl From<&PairedDevice> for DeviceView {
+    fn from(device: &PairedDevice) -> Self {
+        Self {
+            id: device.id.to_string(),
+            kind: kind_of(device.kind),
+            synced: device.synced,
+        }
+    }
 }
 
 impl From<&Session> for View {

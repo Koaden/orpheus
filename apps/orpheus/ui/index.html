@@ -226,6 +226,16 @@
             </button>
           </div>
 
+          <h2 class="list-heading" data-text="settings.devices"></h2>
+          <p class="setting-help" data-text="devices.help"></p>
+          <div class="setting-group">
+            <ul id="devices"></ul>
+            <button type="button" id="pair-device" class="setting add-device">
+              <span data-icon="plus"></span>
+              <span data-text="devices.add"></span>
+            </button>
+          </div>
+
           <h2 class="list-heading" data-text="settings.about"></h2>
           <div class="setting-group">
             <p class="setting">
@@ -259,6 +269,15 @@
         </div>
       </section>
     </main>
+
+    <aside id="handover" class="handover" aria-live="polite" hidden>
+      <span id="handover-icon" class="handover-icon"></span>
+      <p class="handover-text">
+        <span id="handover-title"></span>
+        <small id="handover-track"></small>
+      </p>
+      <button type="button" id="handover-take" class="handover-take" data-text="handover.listenHere"></button>
+    </aside>
 
     <section id="mini-player" class="mini-player" hidden>
       <button type="button" id="open-player" class="track">
@@ -341,6 +360,13 @@
       </div>
     </dialog>
 
+    <dialog id="listen-on" class="sheet listen-on" aria-labelledby="listen-on-title">
+      <div class="sheet-body">
+        <h2 id="listen-on-title" data-text="handover.listenOn"></h2>
+        <ul id="targets"></ul>
+      </div>
+    </dialog>
+
     <dialog id="player" class="screen" aria-labelledby="now-title">
       <div class="screen-header">
         <button type="button" class="icon-button" data-close data-icon="chevron-down" data-label="player.close"></button>
@@ -376,6 +402,7 @@
           </div>
           <div class="extras">
             <button type="button" id="open-lyrics" class="icon-button toggle desktop-only" data-icon="lyrics" data-label="lyrics.open" hidden></button>
+            <button type="button" id="open-devices" class="icon-button" data-icon="devices" data-label="handover.listenOn" hidden></button>
             <div class="next-up">
               <button type="button" id="next-up" class="track">
                 <span class="track-names"><small data-text="queue.nextUp"></small><span id="next-title"></span></span>
@@ -475,6 +502,29 @@
         <button type="button" data-close data-text="confirm.cancel"></button>
         <button type="button" id="confirm-removal" data-text="confirm.remove"></button>
       </div>
+    </dialog>
+
+    <dialog id="show-pairing" class="confirm" aria-labelledby="show-pairing-title">
+      <h2 id="show-pairing-title" data-text="devices.add"></h2>
+      <p data-text="devices.showCodeDetail"></p>
+      <output id="pairing-code" class="pairing-code"></output>
+      <div class="dialog-actions">
+        <button type="button" data-close data-text="confirm.cancel"></button>
+        <button type="button" id="type-instead" class="text-action" data-text="devices.typeInstead"></button>
+      </div>
+    </dialog>
+
+    <dialog id="join-pairing" class="confirm" aria-labelledby="join-pairing-title">
+      <h2 id="join-pairing-title" data-text="devices.typeCode"></h2>
+      <p data-text="devices.typeCodeDetail"></p>
+      <form id="pairing-form">
+        <input id="typed-code" class="pairing-code" inputmode="numeric" autocomplete="off" maxlength="7" required data-label="devices.code" />
+        <p id="pairing-error" class="pairing-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button type="button" data-close data-text="confirm.cancel"></button>
+          <button type="submit" id="pair" class="primary-action" data-text="devices.pair"></button>
+        </div>
+      </form>
     </dialog>
 
     <p id="toast" class="toast" role="status" popover="manual"></p>

@@ -22,6 +22,7 @@ pub mod playback;
 pub mod playlists;
 pub mod queue;
 pub mod suggestions;
+pub mod sync;
 mod ticker;
 
 pub struct Shared(Mutex<Session>);

@@ -6,7 +6,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 |---|---|---|
 | `core/domain` | `models/` (`Track`, `Queue`, business rules), `ports/`, `errors/` | nothing |
 | `core/application` | use cases | domain |
-| `core/infrastructure` | adapters (yt-dlp, mpv, SQLite, later sync) | domain |
+| `core/infrastructure` | adapters (yt-dlp, mpv, SQLite, the local network) | domain |
 | `apps/orpheus` | Tauri app, Android and desktop: commands, views, page in `ui/`, wiring | all |
 
 ## Ports
@@ -22,7 +22,7 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `Randomness` | shuffle | fastrand |
 | `ListeningHistory` | keep what was listened to | SQLite |
 | `VolumeMemory` | keep the chosen volume | SQLite |
-| `ResumeMemory` | keep the track last heard, and where it was | SQLite |
+| `ResumeMemory` | keep the track last heard and where it was | SQLite |
 | `SuggestionCache` | keep the suggested albums and the mixes opened | SQLite |
 | `PlaylistLibrary` | keep the playlists, their tracks and their pictures | SQLite |
 | `CollectionLibrary` | keep the artists followed and the albums saved | SQLite |
@@ -30,14 +30,16 @@ Hexagonal. One crate per layer, so the compiler enforces the dependency directio
 | `DownloadLibrary` | keep which tracks are on the device | SQLite |
 | `LyricsSource` | find the lyrics of a track | LRCLIB, then YouTube Music when it has nothing, both asked by the Python workers |
 | `LyricsLibrary` | keep the lyrics of the downloaded tracks | SQLite |
-
-Later milestones add their own ports (sync transport) when they start.
+| `EventLog` | tell what is known, give what another device misses, merge what it sends | SQLite |
+| `DeviceRegistry` | keep this device's id and the paired ones | SQLite |
+| `PlayerControl` | hand over or play what a paired device asks | the app, on the session |
+| `PeerNetwork`, `PeerChannel` | find a paired device or one showing a code, and talk to it privately | UDP discovery, TCP, Noise, SPAKE2 |
 
 ## Design
 - One file per model, port and error. The tests of the three layers live in the root `tests/` crate, one folder per layer, and only use public APIs. What the app sends the page is private to it, and tested next to it (`view/tests.rs`, `failure/tests.rs`).
 - A use case is a struct receiving its ports. No bus. It may have several methods when they share a state.
 - Ports are traits, used through generics. `dyn` only when the implementation is chosen at run time.
-- Synchronous code, threads for what runs aside. `async`, if sync needs it, stays inside its adapter.
+- Synchronous code, threads for what runs aside.
 - A track has its own id, derived from its first source, so the source can be replaced later.
 - A value that has a rule cannot be built around it: blank identifiers, blank playlist names, oversized pictures. What the liked songs refuse is told by `PlaylistId`.
 - Queue rules live in `Queue`: start position, tracks added by hand (played before the rest, left out of the shuffle), shuffle, repeat (off, all, one). With repeat off, the radio follows the last track.
@@ -63,6 +65,10 @@ The same word in every layer.
 flowchart TD
     App[app] --> Session
     App --> DownloadTracks
+    App --> SyncDevices
+    SyncDevices --> EventLog
+    SyncDevices --> DeviceRegistry
+    SyncDevices --> PeerNetwork
     Session --> Browsing
     Session --> EditPlaylists
     Session --> EditCollection
@@ -109,6 +115,7 @@ flowchart TD
 | `EditCollection` | follows artists and saves albums |
 | `OnDevice` | tells what is downloaded or on its way, and what to download for a list to stay on the device |
 | `DownloadTracks` | keeps tracks on the device, and removes them. Run outside the session, which stays free while one downloads |
+| `SyncDevices` | pairs devices and exchanges the events each misses. Run outside the session |
 | `ReadLyrics` | gives the lyrics of a track, those kept first. Keeps them for a downloaded track. Run outside the session |
 | `LocalFirst` | a `StreamResolver` that answers with the downloaded file when there is one (decorator) |
 | `LogListens` | looks at the player regularly and puts what was heard into the history |
@@ -125,13 +132,14 @@ The app tells the session when the network goes and comes back. Offline, only th
 Each layer says what failed with its own type. Whoever shows it never reads the message: `Problem` sorts every error into the few things a listener can be told, the app sends its code with the message (`failure.rs`), and the page has its own words for each code, in one catalog per language (`ui/js/texts-en.js`, `texts-fr.js`). Tests check that none is missing and that the catalogs match.
 
 ## Local-first sync
-The log is there since M4, the exchange between devices is M7 of the [roadmap](../ROADMAP.md).
 - Every device holds a full copy. There is no server and no account.
-- Each change is an event in an append-only log: track added to or removed from a playlist, track listened (when, how long). State is rebuilt from the log.
-- Devices are paired once, then exchange the events they miss when both are on the same network.
-- An event is identified by its device and its number there, so merging is idempotent. Ordering must not rely on device clocks alone: listens need no order, it is to be designed with the first events that do (playlists).
-- A listen counts the time actually heard: pauses and jumps are left out. The one under way is held aside, and recorded at the next launch if the app was killed.
-- Downloaded files are not synced.
+- Each change is an event in an append-only log: playlists, likes, follows, saved albums, listens, recent plays and searches. State is rebuilt from the log.
+- Devices are paired once: one shows a six digit code, the other types it. SPAKE2 turns it into their key, so the code cannot be guessed from what is heard on the network. A code takes one attempt. Forgetting a device tells it to forget this one too, if it is around.
+- Paired devices find each other by UDP broadcast and exchange under Noise the events they miss: as soon as something changes, every 15 seconds otherwise (every minute while none answers), and when the devices are listed. Each remembers the address the others were last at and calls it too, as a phone often filters broadcasts. Both must be open, on the same network.
+- An event is identified by its device and its number there, so merging is idempotent. Events are ordered by a hybrid logical clock: the time of the change, never behind one already seen. Merging a change of the library replays the whole log in that order, in one transaction: the last change wins, and every device ends up with the same state.
+- A track is among the recent ones, on every device, as soon as it is heard. A listen counts the time actually heard: pauses and jumps are left out. The one under way is held aside, and recorded at the next launch if the app was killed.
+- Each device also tells the others what is on its player, outside the log. Nothing is taken without being asked: the listening that plays elsewhere is proposed (`Elsewhere`). Accepting it asks that device to hand over, which pauses it. Listening can also be sent to another device. A device obeys through `PlayerControl`, which the app implements on the session.
+- Downloaded files, lyrics, volume and language stay on their device. A playlist kept whole on a device downloads what it receives.
 - The log is the reference. State tables are updated in the same transaction and can be rebuilt from it.
 
 ## Rules

@@ -9,12 +9,13 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 | M3 | Front-end foundations | done |
 | M4 | Library | done |
 | M5 | Lyrics | done |
-| M6 | Settings | planned |
-| M7 | Sync between devices | later |
-| M8 | Statistics | later |
-| M9 | Playlist import | later |
-| M10 | Multiplatform | later |
-| M11 | Releases | later |
+| M6 | Settings | done |
+| M7 | Sync between devices | done |
+| M8 | User experience | later |
+| M9 | Podcasts and audiobooks | later |
+| M10 | Playlist import | later |
+| M11 | Multiplatform | later |
+| M12 | Releases | later |
 
 ## M1: Search and play
 
@@ -82,25 +83,38 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 
 ## M7: Sync between devices
 
-- [ ] Device pairing
-- [ ] Event exchange over the local network
+- [x] Device pairing
+- [x] Event exchange over the local network
 
-## M8: Statistics
+## M8: User experience
 
-- [ ] Listening statistics
+- [ ] Listening statistics: time listened, top tracks, artists and genres over a period
 - [ ] Yearly recap
+- [ ] On repeat: a playlist of the tracks listened to most lately, kept up to date by itself
+- [ ] Rediscover: tracks once listened to a lot and not heard for months
+- [ ] Sleep timer
+- [ ] Windows media keys
 
-## M9: Playlist import
+## M9: Podcasts and audiobooks
+
+- [ ] Podcasts found and listened to, from YouTube Music
+- [ ] Audiobooks
+- [ ] Resume each episode or book where it stopped, and tell what was heard
+- [ ] Playback speed, skip 30 seconds back and forth
+- [ ] Kept apart from the radio, the mixes, On repeat and the music statistics
+- [ ] Progress synced between devices
+
+## M10: Playlist import
 
 - [ ] Import from Spotify exports
 - [ ] Import from Deezer exports
 
-## M10: Multiplatform
+## M11: Multiplatform
 
 - [ ] Linux app
 - [ ] iOS app, with no commitment
 
-## M11: Releases
+## M12: Releases
 
 - [ ] Versioned releases published on the repository
 - [ ] Windows executable
