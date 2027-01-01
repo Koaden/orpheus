@@ -159,7 +159,10 @@ impl From<&DownloadTracksError> for Problem {
 impl From<&SessionError> for Problem {
     fn from(error: &SessionError) -> Self {
         match error {
-            SessionError::UnknownResult | SessionError::UnknownTrack => Self::Gone,
+            SessionError::UnknownResult
+            | SessionError::UnknownTrack
+            | SessionError::UnknownMix
+            | SessionError::EmptyMix => Self::Gone,
             SessionError::History(error) => error.into(),
             SessionError::Library(error) => error.into(),
             SessionError::EditPlaylists(error) => error.into(),

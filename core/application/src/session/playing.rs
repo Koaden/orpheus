@@ -23,6 +23,8 @@ pub enum Origin {
     Artist(String),
     /// The title of an album.
     Album(String),
+    /// The artist a mix was made around.
+    Mix(String),
 }
 
 impl<P: Ports> Session<P> {
@@ -182,7 +184,7 @@ impl<P: Ports> Session<P> {
         self.play_queue.set_repeat(repeat);
     }
 
-    fn play_list(
+    pub(super) fn play_list(
         &mut self,
         tracks: Vec<Track>,
         index: Option<usize>,

@@ -12,4 +12,5 @@ mod problem;
 mod read_lyrics;
 mod session;
 mod stream_cache;
+mod suggest;
 mod texts;

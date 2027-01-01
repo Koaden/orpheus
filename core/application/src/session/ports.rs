@@ -1,11 +1,12 @@
 use orpheus_domain::{
-    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, PlayLog,
-    PlaylistLibrary, Randomness, ResumeMemory, SearchLog, StreamResolver, TrackCatalog,
+    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, GenreGuide, ListeningHistory,
+    PlayLog, PlaylistLibrary, Randomness, ResumeMemory, SearchLog, StreamResolver, SuggestionCache,
+    TrackCatalog,
 };
 
 /// What a platform builds the session on.
 pub trait Ports {
-    type Catalog: TrackCatalog + Discography + Clone + Send + 'static;
+    type Catalog: TrackCatalog + Discography + GenreGuide + Clone + Send + 'static;
     type Resolver: StreamResolver + Send + Sync + 'static;
     type Player: AudioPlayer;
     type Randomness: Randomness;
@@ -21,6 +22,7 @@ pub trait Library:
     + DownloadLibrary
     + CollectionLibrary
     + ResumeMemory
+    + SuggestionCache
     + Clone
 {
 }
@@ -33,6 +35,7 @@ impl<L> Library for L where
         + DownloadLibrary
         + CollectionLibrary
         + ResumeMemory
+        + SuggestionCache
         + Clone
 {
 }
