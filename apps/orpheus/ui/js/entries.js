@@ -2,7 +2,9 @@
 import { openAlbum } from "./album.js";
 import { openArtist } from "./artist.js";
 import { coverImage } from "./cover.js";
+import { mixArt } from "./genre-art.js";
 import { icon } from "./icons.js";
+import { openMix } from "./mix.js";
 import { text } from "./texts.js";
 
 export const albumDetail = ({ kind, year }) => [kind, year].filter(Boolean).join(" · ");
@@ -67,6 +69,11 @@ export function albumShortcut({ id, title, cover }) {
 
 export function ownAlbumCard({ id, title, artist, cover }) {
   return entry("card", coverImage(cover), title, artist, () => openAlbum(id));
+}
+
+export function mixCard({ id, name, cover }) {
+  const open = () => openMix(id);
+  return entry("card", mixArt(id, cover), text("mix.name", { name }), "", open);
 }
 
 export function albumCard(album) {

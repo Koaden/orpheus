@@ -1,5 +1,6 @@
 /** The playlists as last read, and how they look in lists. */
 import { coverImage } from "./cover.js";
+import { genreArt, genreOf } from "./genre-art.js";
 import { icon } from "./icons.js";
 import { run, sayError } from "./session.js";
 import { language, text } from "./texts.js";
@@ -67,6 +68,8 @@ function tile(url) {
 /** The liked songs have a heart, an empty playlist the first letter of its name. */
 export function artOf(playlist) {
   if (playlist.liked) return frame("liked-art", icon("heart"));
+  const genre = !playlist.pictured && genreOf(playlist.mix);
+  if (genre) return genreArt(genre);
   if (playlist.art.length > 1) return frame("mosaic", ...playlist.art.map(tile));
   if (playlist.art.length === 1) return coverImage(playlist.art[0]);
   const [initial = ""] = nameOf(playlist);

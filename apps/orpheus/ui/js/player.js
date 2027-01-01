@@ -99,6 +99,7 @@ function showSource(source) {
     playlist: "player.fromPlaylist",
     artist: "player.fromArtist",
     album: "player.fromAlbum",
+    mix: "player.fromMix",
   };
   element("source-kind").textContent = text(kinds[source.kind] ?? "player.from");
   element("source-name").textContent = downloads

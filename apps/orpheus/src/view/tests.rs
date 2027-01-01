@@ -4,14 +4,17 @@ use std::time::Duration;
 
 use orpheus_application::{ListedPlaylist, Origin, RecentCollection};
 use orpheus_domain::{
-    Album, AlbumPage, Artist, LyricLine, Lyrics, PlainLyrics, Playlist, PlaylistArt, PlaylistId,
-    PlaylistName, SearchPick, Source, SyncedLyrics, Track,
+    Album, AlbumPage, Artist, LyricLine, Lyrics, MixOffer, MixSubject, PlainLyrics, Playlist,
+    PlaylistArt, PlaylistId, PlaylistName, SearchPick, Source, SyncedLyrics, Track,
 };
 use orpheus_tests::{album_id, artist_id};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::{AlbumPageView, LyricsView, OriginView, PickView, PlaylistView, RecentView, TrackView};
+use super::{
+    AlbumPageView, LyricsView, MixPageView, MixView, OriginView, PickView, PlaylistView,
+    RecentView, TrackView,
+};
 
 fn sent(view: impl Serialize) -> Value {
     serde_json::to_value(view).expect("a view is JSON")
@@ -48,11 +51,11 @@ fn a_track() {
 fn a_playlist() {
     let listed = ListedPlaylist {
         playlist: Playlist {
-            mix: None,
             id: PlaylistId::liked(),
             name: None,
             size: 1,
             art: PlaylistArt::Cover("cover.jpg".into()),
+            mix: None,
             shuffled: true,
         },
         holds: true,
@@ -66,6 +69,7 @@ fn a_playlist() {
         "size": 1,
         "art": ["cover.jpg"],
         "pictured": false,
+        "mix": null,
         "shuffle": true,
         "holds": true,
         "downloaded": false,
@@ -203,11 +207,11 @@ fn what_was_picked_is_named_after_its_kind() {
 fn a_playlist_played_lately_is_named_after_its_kind() {
     let listed = ListedPlaylist {
         playlist: Playlist {
-            mix: None,
             id: PlaylistId::liked(),
             name: None,
             size: 0,
             art: PlaylistArt::of(None, []),
+            mix: None,
             shuffled: false,
         },
         holds: false,
@@ -217,4 +221,37 @@ fn a_playlist_played_lately_is_named_after_its_kind() {
     let view = sent(RecentView::from(RecentCollection::Playlist(listed)));
 
     assert_eq!(true, view["playlist"]["liked"]);
+}
+
+#[test]
+fn a_mix_offered() {
+    let offer = MixOffer {
+        subject: MixSubject::Genre("Rock".into()),
+        cover: Some("cover.jpg".into()),
+    };
+
+    assert_eq!(
+        json!({ "id": "genre:Rock", "name": "Rock", "cover": "cover.jpg" }),
+        sent(MixView::from(&offer))
+    );
+    assert_eq!(
+        json!({ "kind": "mix", "name": "Air" }),
+        sent(OriginView::from(&Origin::Mix("Air".into())))
+    );
+}
+
+#[test]
+fn a_mix_page() {
+    let page = sent(MixPageView::new(
+        &MixSubject::Artist("Air".into()),
+        Some("cover.jpg".into()),
+        &[],
+    ));
+
+    assert_eq!(
+        json!({
+            "id": "Air", "name": "Air", "cover": "cover.jpg", "seconds": 0, "tracks": []
+        }),
+        page
+    );
 }

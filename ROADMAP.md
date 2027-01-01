@@ -65,6 +65,7 @@ Milestones in order, without dates. Their scope is described in [product](docs/p
 - [x] Covers, and a player tinted with them
 - [x] Desktop layout
 - [x] Radio from several tracks or the album, shaped by likes and skips, and from the downloads offline
+- [x] Home: mixes around the most listened artists and their genres, albums to discover
 
 ## M5: Lyrics
 

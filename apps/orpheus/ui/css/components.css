@@ -664,6 +664,8 @@ label {
 /* The tracks listened to lately, side by side. */
 #recent,
 #home-recent,
+#home-mixes,
+#home-suggested,
 #home-albums {
   display: flex;
   gap: var(--space-3);
@@ -749,6 +751,101 @@ label {
 .initial-art::before {
   content: attr(data-initial);
   font-size: 48cqmin;
+}
+
+/* The cover of the mix of a genre: the name stands over faint bars rising from the bottom. */
+.mix-art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: hsl(var(--hue) 45% 30%);
+  color: var(--color-text);
+  container-type: size;
+  text-align: left;
+}
+
+#mix-art {
+  flex: none;
+}
+
+.mix-label,
+.mix-bars,
+.mix-genre {
+  position: absolute;
+}
+
+.mix-label {
+  top: 9cqmin;
+  left: 9cqmin;
+  font-size: 9cqmin;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mix-bars {
+  right: 8cqmin;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4cqmin;
+  height: 62cqmin;
+}
+
+.mix-bar {
+  width: 8cqmin;
+  height: 48%;
+  border-radius: 2cqmin 2cqmin 0 0;
+  background: currentcolor;
+  opacity: 0.16;
+}
+
+.mix-bar:nth-child(2) {
+  height: 100%;
+}
+
+.mix-bar:nth-child(3) {
+  height: 71%;
+}
+
+.mix-bar:nth-child(4) {
+  height: 87%;
+}
+
+.mix-genre {
+  right: 9cqmin;
+  bottom: 9cqmin;
+  left: 9cqmin;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 13cqmin;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+/* Too small for words: the bars alone, in the middle. */
+@container (max-width: 90px) {
+  .mix-label,
+  .mix-genre {
+    display: none;
+  }
+
+  .mix-bars {
+    right: 0;
+    bottom: 30cqmin;
+    left: 0;
+    justify-content: center;
+    gap: 7cqmin;
+    height: 40cqmin;
+  }
+
+  .mix-bar {
+    width: 8cqmin;
+    border-radius: var(--radius-full);
+    opacity: 1;
+  }
 }
 
 .liked-art {
@@ -1109,4 +1206,9 @@ img.cover:not([src]) {
   ::-webkit-scrollbar-thumb:hover {
     background-color: rgb(255 255 255 / 40%);
   }
+}
+
+/* Mixes and suggested albums cannot be had offline. */
+.offline #suggestions {
+  display: none;
 }
