@@ -3,6 +3,7 @@ mod artist;
 mod failure_streak;
 mod listen;
 mod lyrics;
+mod playback;
 mod played;
 mod playlist;
 mod queue;
@@ -13,6 +14,7 @@ mod search_results;
 mod song_name;
 mod stream_url;
 mod suggestions;
+mod sync;
 mod track;
 mod volume;
 
@@ -21,6 +23,7 @@ pub use artist::{Artist, ArtistId, ArtistPage};
 pub use failure_streak::{AfterFailure, FailureStreak};
 pub use listen::{Heard, Listen};
 pub use lyrics::{LyricLine, Lyrics, LyricsCandidate, PlainLyrics, SyncedLyrics};
+pub use playback::{Elsewhere, Playback};
 pub use played::Played;
 pub use playlist::{
     MixLink, Playlist, PlaylistArt, PlaylistId, PlaylistName, PlaylistPicture, is_on_device,
@@ -36,6 +39,10 @@ pub use suggestions::{
     ALBUM_ARTISTS, ALBUMS, AlbumSuggestions, ArtistHabit, GENRE_ARTISTS, GENRE_MIX_SIZE,
     GENRE_MIXES, GenrePlaylist, GenreSuggestions, KeptMix, MIXES, MixOffer, MixSubject, habits,
     pick_albums, pick_genres,
+};
+pub use sync::{
+    DeviceId, DeviceKind, Event, Merged, PairedDevice, PairingCode, SYNC_PROTOCOL, SyncKey,
+    SyncMessage, VersionVector,
 };
 pub use track::{Credit, Source, Track, TrackId};
 pub use volume::Volume;
