@@ -1,3 +1,4 @@
+mod lan;
 mod migrations;
 mod mpv;
 mod sqlite;
