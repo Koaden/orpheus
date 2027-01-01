@@ -19,8 +19,8 @@ pub use models::{
     pick_downloaded, pick_genres,
 };
 pub use ports::{
-    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, LyricsLibrary,
-    LyricsSource, PlayLog, PlayerStatus, PlaylistLibrary, Randomness, ResumeMemory, SearchLog,
-    StreamNeed, StreamResolver, SuggestionCache, TrackCatalog, TrackFiles, VolumeControl,
-    VolumeMemory,
+    AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, GenreGuide, ListeningHistory,
+    LyricsLibrary, LyricsSource, PlayLog, PlayerStatus, PlaylistLibrary, Randomness, ResumeMemory,
+    SearchLog, StreamNeed, StreamResolver, SuggestionCache, TrackCatalog, TrackFiles,
+    VolumeControl, VolumeMemory,
 };

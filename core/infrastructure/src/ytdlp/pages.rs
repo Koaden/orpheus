@@ -1,7 +1,8 @@
 //! The worker's answers about what the catalog shows: searches, artists and albums.
 
 use orpheus_domain::{
-    Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, CatalogError, SearchResults,
+    Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, CatalogError, GenrePlaylist,
+    SearchResults,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -134,4 +135,30 @@ pub fn parse_album(id: &AlbumId, answer: Value) -> Result<AlbumPage, CatalogErro
         artist_id: page.artist_id.and_then(ArtistId::new),
         tracks: page.entries.into_iter().filter_map(to_track).collect(),
     })
+}
+
+#[derive(Deserialize)]
+struct Genres {
+    playlists: Vec<Genre>,
+}
+
+#[derive(Deserialize)]
+struct Genre {
+    id: String,
+    title: String,
+    artists: Vec<String>,
+}
+
+pub fn parse_genres(answer: Value) -> Result<Vec<GenrePlaylist>, CatalogError> {
+    let genres: Genres = serde_json::from_value(answer)
+        .map_err(|error| CatalogError::Unavailable(format!("unexpected yt-dlp answer: {error}")))?;
+    Ok(genres
+        .playlists
+        .into_iter()
+        .map(|genre| GenrePlaylist {
+            id: genre.id,
+            title: genre.title,
+            artists: genre.artists,
+        })
+        .collect())
 }

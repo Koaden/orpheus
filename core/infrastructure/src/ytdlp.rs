@@ -4,8 +4,8 @@ use std::{fs, io};
 
 use orpheus_domain::{
     AlbumId, AlbumPage, ArtistId, ArtistPage, CatalogError, Credit, Discography, DownloadError,
-    ResolveError, SearchResults, Source, StreamNeed, StreamResolver, StreamUrl, Track,
-    TrackCatalog, TrackFiles,
+    GenreGuide, GenrePlaylist, ResolveError, SearchResults, Source, StreamNeed, StreamResolver,
+    StreamUrl, Track, TrackCatalog, TrackFiles,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -16,7 +16,7 @@ mod process;
 mod youtube_lyrics;
 
 pub use lrclib::LrclibLyricsSource;
-pub use pages::{parse_album, parse_artist, parse_search};
+pub use pages::{parse_album, parse_artist, parse_genres, parse_search};
 pub use process::{Workers, read_answer};
 pub use youtube_lyrics::YouTubeLyricsSource;
 
@@ -100,6 +100,18 @@ impl<B: YtDlpBridge> TrackCatalog for YtDlp<B> {
     fn album_radio(&self, album: &AlbumId) -> Result<Vec<Track>, CatalogError> {
         let request =
             json!({"op": "album_radio", "album_id": album.to_string(), "limit": ALBUM_RADIO_SIZE});
+        parse_tracks(self.catalog(request)?)
+    }
+}
+
+impl<B: YtDlpBridge> GenreGuide for YtDlp<B> {
+    fn genre_playlists(&self, artists: &[String]) -> Result<Vec<GenrePlaylist>, CatalogError> {
+        let request = json!({"op": "genre_playlists", "artists": artists});
+        parse_genres(self.catalog(request)?)
+    }
+
+    fn genre_tracks(&self, playlist: &str) -> Result<Vec<Track>, CatalogError> {
+        let request = json!({"op": "genre_tracks", "playlist_id": playlist});
         parse_tracks(self.catalog(request)?)
     }
 }

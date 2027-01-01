@@ -32,6 +32,12 @@ POPULAR_TRACKS = 5
 # The size asked for is written in the address of YouTube Music's pictures.
 PICTURE_SIZE = re.compile(r"=w\d+-h\d+")
 COVER_SIZE = "=w544-h544"
+# A genre has some hundred playlists: the first tell which genres are worth reading further.
+SAMPLED_PLAYLISTS = 8
+DEEP_GENRES = 3
+DEEP_PLAYLISTS = 40
+GENRE_TRACKS = 100
+GENRE_THREADS = 8
 LRCLIB = "https://lrclib.net/api"
 # The lengths LRCLIB accepts.
 LRCLIB_SECONDS = range(1, 3601)
@@ -188,6 +194,60 @@ def mix_entries(mix, limit):
         if track.get("videoId") and track.get("title")
     ]
     return {"entries": entries[:limit]}
+
+
+def genre_playlists(artists, catalog=_music):
+    """The playlists of the genres in which some of these artists are."""
+    wanted = {name.lower() for name in artists}
+    genres = catalog.get_mood_categories()["Genres"]
+
+    failures = []
+
+    def found_in(playlist):
+        try:
+            tracks = catalog.get_playlist(playlist["playlistId"], limit=GENRE_TRACKS)["tracks"]
+        except Exception as error:
+            failures.append(error)
+            return None
+        names = {t["artists"][0]["name"].lower() for t in tracks if t.get("artists")}
+        return {
+            "id": playlist["playlistId"],
+            "title": playlist["title"],
+            "artists": sorted(names & wanted),
+        }
+
+    def listed(genre):
+        try:
+            return catalog.get_mood_playlists(genre["params"])
+        except Exception as error:
+            failures.append(error)
+            return []
+
+    with ThreadPoolExecutor(GENRE_THREADS) as pool:
+        playlists = list(pool.map(listed, genres))
+        sampled = [list(pool.map(found_in, some[:SAMPLED_PLAYLISTS])) for some in playlists]
+        hits = [sum(len(p["artists"]) for p in some if p) for some in sampled]
+        best = sorted(range(len(genres)), key=lambda i: -hits[i])[:DEEP_GENRES]
+        deeper = [
+            p for i in best if hits[i] for p in playlists[i][SAMPLED_PLAYLISTS:DEEP_PLAYLISTS]
+        ]
+        found = [p for some in sampled for p in some] + list(pool.map(found_in, deeper))
+    kept = [p for p in found if p and p["artists"]]
+    # Nothing found because calls failed is not an answer to keep.
+    if failures and not kept:
+        raise failures[0]
+    return {"playlists": kept}
+
+
+def genre_tracks(playlist_id, catalog=_music):
+    tracks = catalog.get_playlist(playlist_id, limit=GENRE_TRACKS)["tracks"]
+    return {
+        "entries": [
+            track_entry(t)
+            for t in tracks
+            if t.get("videoId") and t.get("title") and t.get("isAvailable", True)
+        ]
+    }
 
 
 def search(query, limit, find=_music.search):
@@ -388,6 +448,10 @@ def answer(request):
             return radio(request["video_id"], request["limit"])
         case "album_radio":
             return album_radio(request["album_id"], request["limit"])
+        case "genre_playlists":
+            return genre_playlists(request["artists"])
+        case "genre_tracks":
+            return genre_tracks(request["playlist_id"])
         case "artist":
             return artist(request["artist_id"])
         case "artist_page":
