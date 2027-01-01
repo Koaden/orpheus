@@ -88,6 +88,22 @@ fn suggests_the_albums_of_each_artist_in_turn() {
 }
 
 #[test]
+fn offers_the_next_album_in_place_of_one_now_known() {
+    let ids: Vec<String> = (1..=10).map(|number| number.to_string()).collect();
+    let kept = AlbumSuggestions {
+        artists: vec![artist_id("air")],
+        made_at: day(1),
+        albums: ids.iter().map(|id| album(id, "Album")).collect(),
+    };
+    let known = HashSet::from([album_id("2")]);
+
+    let offered = kept.offered(&known);
+
+    let titles: Vec<_> = offered.iter().map(|album| album.title.as_str()).collect();
+    assert_eq!(vec!["1", "3", "4", "5", "6", "7", "8", "9"], titles);
+}
+
+#[test]
 fn asks_the_albums_again_after_a_week_or_for_other_artists() {
     let kept = AlbumSuggestions {
         artists: vec![artist_id("air"), artist_id("justice")],

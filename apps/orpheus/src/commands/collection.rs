@@ -1,7 +1,7 @@
 use orpheus_domain::Played;
-use tauri::State;
+use tauri::{AppHandle, Runtime, State};
 
-use super::Shared;
+use super::{Shared, emit};
 use crate::failure::{Failure, album_id, artist_id};
 use crate::view::{AlbumView, ArtistView, CollectionView, RecentView, TrackView};
 
@@ -19,12 +19,20 @@ pub fn set_following(
 }
 
 #[tauri::command(async)]
-pub fn set_album_saved(shared: State<'_, Shared>, id: String, saved: bool) -> Result<(), Failure> {
+pub fn set_album_saved<R: Runtime>(
+    app: AppHandle<R>,
+    shared: State<'_, Shared>,
+    id: String,
+    saved: bool,
+) -> Result<(), Failure> {
     let id = album_id(id)?;
     shared
         .lock()
         .set_album_saved(&id, saved)
-        .map_err(Failure::of)
+        .map_err(Failure::of)?;
+    // A saved album is no longer suggested.
+    emit(&app, "suggestions", ());
+    Ok(())
 }
 
 /// The playlists and albums played last, most recent first.

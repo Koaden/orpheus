@@ -10,6 +10,8 @@ use super::{Album, AlbumId, ArtistId, Heard, Track, TrackId};
 
 pub const MIXES: usize = 4;
 pub const ALBUMS: usize = 8;
+/// More than are offered, for one played or saved to be replaced at once.
+const ALBUMS_KEPT: usize = 24;
 /// Whose pages the albums are taken from.
 pub const ALBUM_ARTISTS: usize = 5;
 pub const GENRE_MIXES: usize = 4;
@@ -121,7 +123,7 @@ pub fn pick_albums<S: BuildHasher>(
                 .collect()
         })
         .collect();
-    round_robin(albums, |album| &album.id, known, ALBUMS)
+    round_robin(albums, |album| &album.id, known, ALBUMS_KEPT)
 }
 
 /// The albums found for some artists, kept to be shown at once.
@@ -133,6 +135,15 @@ pub struct AlbumSuggestions {
 }
 
 impl AlbumSuggestions {
+    /// The first ones still neither played nor saved.
+    pub fn offered<S: BuildHasher>(&self, known: &HashSet<AlbumId, S>) -> Vec<Album> {
+        let unknown = self
+            .albums
+            .iter()
+            .filter(|album| !known.contains(&album.id));
+        unknown.take(ALBUMS).cloned().collect()
+    }
+
     /// Old, or made for others than the artists listened to now.
     pub fn is_stale(&self, artists: &[ArtistId], now: SystemTime) -> bool {
         let same = self.artists.len() == artists.len()

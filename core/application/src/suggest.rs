@@ -273,8 +273,7 @@ where
         let stale = kept
             .as_ref()
             .is_none_or(|kept| kept.is_stale(&artists, now));
-        shelf.albums = kept.map_or_default(|kept| kept.albums);
-        shelf.albums.retain(|album| !known.contains(&album.id));
+        shelf.albums = kept.map_or_default(|kept| kept.offered(&known));
         if stale && !self.refreshing {
             self.refreshing = true;
             shelf.refresh = Some(AlbumRefresh {
