@@ -29,6 +29,7 @@ mod playing;
 mod ports;
 mod searching;
 mod suggesting;
+mod syncing;
 
 /// The queue of a session, on what its platform is built on.
 type Queueing<P> = PlayQueue<

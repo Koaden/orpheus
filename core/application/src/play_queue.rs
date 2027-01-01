@@ -79,6 +79,8 @@ where
         from: Duration,
     ) -> Result<(), PlayQueueError> {
         self.queue.restore(kept)?;
+        self.radio.cancel();
+        self.track.forgive_failures();
         if let Some(current) = self.queue.current() {
             self.track.cue(current, from);
         }

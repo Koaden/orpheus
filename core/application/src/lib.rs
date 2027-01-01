@@ -19,6 +19,7 @@ mod search_tracks;
 mod session;
 mod stream_cache;
 mod suggest;
+mod sync_devices;
 
 pub use browsing::Browsing;
 pub use download_tracks::{DownloadTracks, DownloadTracksError};
@@ -37,3 +38,4 @@ pub use search_tracks::SearchTracks;
 pub use session::{Library, Origin, Ports, RecentCollection, Session, SessionError};
 pub use stream_cache::StreamCache;
 pub use suggest::{AlbumRefresh, AlbumShelf, GenreRefresh, MixLoad, MixRequest, MixShelf};
+pub use sync_devices::{Around, SyncDevices, SyncDevicesError, Synced};

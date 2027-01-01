@@ -48,4 +48,17 @@ impl<L: DownloadLibrary> OnDevice<L> {
         self.arriving.insert(joining.id().clone());
         Ok(Some(joining))
     }
+
+    /// What a list kept on the device lacks, to stay so.
+    pub(crate) fn download_missing(
+        &mut self,
+        listed: Vec<Track>,
+    ) -> Result<Vec<Track>, LibraryError> {
+        let downloaded = self.ids()?;
+        Ok(listed
+            .into_iter()
+            .filter(|track| !downloaded.contains(track.id()))
+            .filter(|track| self.arriving.insert(track.id().clone()))
+            .collect())
+    }
 }

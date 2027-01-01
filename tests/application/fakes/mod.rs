@@ -5,12 +5,16 @@ pub use downloads::{MemoryDownloads, RecordingFiles};
 pub use library::MemoryLibrary;
 pub use lyrics::FixedLyrics;
 pub use player::{RecordingPlayer, UrlFromId};
+pub use player_control::AskedPlayer;
+pub use sync::{MemoryEvents, ScriptedNetwork, device, event, hello, paired};
 
 mod catalog;
 mod downloads;
 mod library;
 mod lyrics;
 mod player;
+mod player_control;
+mod sync;
 
 use std::marker::PhantomData;
 
