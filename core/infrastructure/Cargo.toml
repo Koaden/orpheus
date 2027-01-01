@@ -8,10 +8,13 @@ license.workspace = true
 [dependencies]
 orpheus-domain.workspace = true
 fastrand.workspace = true
+if-addrs.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rusqlite.workspace = true
+snow.workspace = true
+spake2.workspace = true
 
 [lints]
 workspace = true
