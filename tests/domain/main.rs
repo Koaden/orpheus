@@ -7,5 +7,6 @@ mod playlist;
 mod queue;
 mod radio;
 mod resume_point;
+mod suggestions;
 mod track;
 mod volume;

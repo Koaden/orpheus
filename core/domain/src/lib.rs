@@ -9,11 +9,14 @@ pub use errors::{
     PlaylistError, QueueError, ResolveError,
 };
 pub use models::{
-    AfterFailure, Album, AlbumId, AlbumPage, Artist, ArtistId, ArtistPage, Credit, FailureStreak,
-    Heard, Listen, LyricLine, Lyrics, LyricsCandidate, PlainLyrics, Played, Playlist, PlaylistArt,
+    ALBUM_ARTISTS, ALBUMS, AfterFailure, Album, AlbumId, AlbumPage, AlbumSuggestions, Artist,
+    ArtistHabit, ArtistId, ArtistPage, Credit, FailureStreak, GENRE_ARTISTS, GENRE_MIX_SIZE,
+    GENRE_MIXES, GenrePlaylist, GenreSuggestions, Heard, KeptMix, Listen, LyricLine, Lyrics,
+    LyricsCandidate, MIXES, MixOffer, MixSubject, PlainLyrics, Played, Playlist, PlaylistArt,
     PlaylistId, PlaylistName, PlaylistPicture, Queue, QueueSnapshot, RadioNeed, Repeat,
     ResumePoint, SearchPick, SearchResults, Seeds, SongName, Source, StreamUrl, SyncedLyrics,
-    Taste, Track, TrackId, Version, Volume, blend, is_on_device, pick_downloaded,
+    Taste, Track, TrackId, Version, Volume, blend, habits, is_on_device, pick_albums,
+    pick_downloaded, pick_genres,
 };
 pub use ports::{
     AudioPlayer, CollectionLibrary, Discography, DownloadLibrary, ListeningHistory, LyricsLibrary,
