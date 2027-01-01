@@ -7,6 +7,7 @@ mod player;
 mod playlist;
 mod queue;
 mod resolve;
+mod sync;
 
 pub use catalog::CatalogError;
 pub use download::DownloadError;
@@ -17,3 +18,4 @@ pub use player::PlayerError;
 pub use playlist::PlaylistError;
 pub use queue::QueueError;
 pub use resolve::ResolveError;
+pub use sync::SyncError;
