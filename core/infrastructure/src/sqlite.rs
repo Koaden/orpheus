@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ytdlp::video_cover;
 
+mod changes;
 mod collection;
 mod downloads;
 mod lyrics;
@@ -22,20 +23,26 @@ mod play_log;
 mod playlists;
 mod search_log;
 mod suggestions;
+mod sync;
 
 const HOLD: &str = "INSERT OR REPLACE INTO held VALUES (1, unixepoch(), ?1)";
 
 const APPEND_HELD: &str = "
-    INSERT INTO events (device, seq, at, kind, payload)
+    INSERT INTO events (device, seq, at, stamp, kind, payload)
     SELECT id,
         1 + (SELECT coalesce(max(seq), 0) FROM events WHERE events.device = device.id),
-        held.at, 'listened', held.payload
+        held.at,
+        max(
+            held.at * 1000,
+            1 + (SELECT coalesce(max(stamp), 0) FROM events WHERE events.device = device.id)
+        ),
+        'listened', held.payload
     FROM device, held
 ";
 
 const RECENT: &str = "
-    SELECT payload, max(rowid) AS last FROM events
-    WHERE kind = 'listened'
+    SELECT payload, max(stamp) AS last FROM events
+    WHERE kind IN ('started', 'listened')
     GROUP BY payload ->> 'video_id'
     ORDER BY last DESC
     LIMIT ?1
@@ -44,13 +51,13 @@ const RECENT: &str = "
 const LISTENS: &str = "
     SELECT payload FROM events
     WHERE kind = 'listened'
-    ORDER BY rowid DESC
+    ORDER BY stamp DESC
     LIMIT ?1
 ";
 
 /// A track as the database keeps it.
-#[derive(Serialize, Deserialize)]
-struct StoredTrack {
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct StoredTrack {
     video_id: String,
     title: String,
     artist: String,
@@ -63,7 +70,7 @@ struct StoredTrack {
     album: Option<String>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct StoredCredit {
     name: String,
     artist_id: Option<String>,
@@ -139,13 +146,41 @@ struct Resumed {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Queued {
+pub(crate) struct Queued {
     tracks: Vec<StoredTrack>,
     position: usize,
     added: Vec<StoredTrack>,
     /// Missing from the queues kept before the radio's tracks were told apart.
     #[serde(default)]
     radio: Vec<String>,
+}
+
+impl From<&QueueSnapshot> for Queued {
+    fn from(queue: &QueueSnapshot) -> Self {
+        let stored = |tracks: &[Track]| tracks.iter().map(StoredTrack::from).collect();
+        Self {
+            tracks: stored(&queue.tracks),
+            position: queue.position,
+            added: stored(&queue.added),
+            radio: queue.radio.iter().map(ToString::to_string).collect(),
+        }
+    }
+}
+
+impl From<Queued> for QueueSnapshot {
+    fn from(queued: Queued) -> Self {
+        let tracks = |stored: Vec<StoredTrack>| stored.into_iter().map(Track::from).collect();
+        Self {
+            tracks: tracks(queued.tracks),
+            position: queued.position,
+            added: tracks(queued.added),
+            radio: queued
+                .radio
+                .iter()
+                .filter_map(|id| TrackId::parse(id))
+                .collect(),
+        }
+    }
 }
 
 /// Everything kept between launches. Clones share the one connection.
@@ -191,6 +226,11 @@ impl SqliteLibrary {
 }
 
 impl ListeningHistory for SqliteLibrary {
+    fn record_start(&mut self, track: &Track) -> Result<(), HistoryError> {
+        self.append("started", &StoredTrack::from(track))
+            .map_err(failed)
+    }
+
     fn record(&mut self, listen: &Listen) -> Result<(), HistoryError> {
         self.append_held(Some(listen))
     }
@@ -203,15 +243,12 @@ impl ListeningHistory for SqliteLibrary {
     }
 
     fn recent_tracks(&self, limit: usize) -> Result<Vec<Track>, HistoryError> {
-        let listened = self.listened(RECENT, limit)?;
-        Ok(listened
-            .into_iter()
-            .map(|listened| listened.track.into())
-            .collect())
+        let tracks: Vec<StoredTrack> = self.logged(RECENT, limit)?;
+        Ok(tracks.into_iter().map(Track::from).collect())
     }
 
     fn listens(&self, limit: usize) -> Result<Vec<Heard>, HistoryError> {
-        let listened = self.listened(LISTENS, limit)?;
+        let listened: Vec<Listened> = self.logged(LISTENS, limit)?;
         Ok(listened
             .into_iter()
             .map(|listened| Heard {
@@ -223,8 +260,12 @@ impl ListeningHistory for SqliteLibrary {
 }
 
 impl SqliteLibrary {
-    /// The payloads of a query on the `listened` events.
-    fn listened(&self, query: &str, limit: usize) -> Result<Vec<Listened>, HistoryError> {
+    /// The payloads of a query on the events of what was heard.
+    fn logged<T: serde::de::DeserializeOwned>(
+        &self,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<T>, HistoryError> {
         let database = self.database();
         let mut statement = database.prepare(query).map_err(failed)?;
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
@@ -311,28 +352,11 @@ impl ResumeMemory for SqliteLibrary {
         let queued = self
             .setting("queue")?
             .and_then(|value| readable("queue", serde_json::from_str::<Queued>(&value)));
-        let tracks = |stored: Vec<StoredTrack>| stored.into_iter().map(Track::from).collect();
-        Ok(queued.map(|queued| QueueSnapshot {
-            tracks: tracks(queued.tracks),
-            position: queued.position,
-            added: tracks(queued.added),
-            radio: queued
-                .radio
-                .iter()
-                .filter_map(|id| TrackId::parse(id))
-                .collect(),
-        }))
+        Ok(queued.map(QueueSnapshot::from))
     }
 
     fn remember_queue(&mut self, queue: &QueueSnapshot) -> Result<(), LibraryError> {
-        let stored = |tracks: &[Track]| tracks.iter().map(StoredTrack::from).collect();
-        let queued = Queued {
-            tracks: stored(&queue.tracks),
-            position: queue.position,
-            added: stored(&queue.added),
-            radio: queue.radio.iter().map(ToString::to_string).collect(),
-        };
-        let value = serde_json::to_string(&queued).map_err(unkept)?;
+        let value = serde_json::to_string(&Queued::from(queue)).map_err(unkept)?;
         self.keep_setting("queue", &value)
     }
 }

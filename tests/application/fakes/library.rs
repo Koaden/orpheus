@@ -27,6 +27,8 @@ pub struct MemoryLibrary {
     queue: Rc<RefCell<Option<QueueSnapshot>>>,
     pub downloads: MemoryDownloads,
     listens: Rc<RefCell<Vec<Listen>>>,
+    /// What was started or recorded, oldest first.
+    heard_tracks: Rc<RefCell<Vec<Track>>>,
     held: Rc<RefCell<Option<Listen>>>,
     played: Rc<RefCell<Vec<Played>>>,
     picked: Rc<RefCell<Vec<SearchPick>>>,
@@ -55,9 +57,15 @@ impl MemoryLibrary {
 }
 
 impl ListeningHistory for MemoryLibrary {
+    fn record_start(&mut self, track: &Track) -> Result<(), HistoryError> {
+        self.heard_tracks.borrow_mut().push(track.clone());
+        Ok(())
+    }
+
     fn record(&mut self, listen: &Listen) -> Result<(), HistoryError> {
         self.held.take();
         self.listens.borrow_mut().push(listen.clone());
+        self.heard_tracks.borrow_mut().push(listen.track.clone());
         Ok(())
     }
 
@@ -68,9 +76,9 @@ impl ListeningHistory for MemoryLibrary {
 
     fn recent_tracks(&self, limit: usize) -> Result<Vec<Track>, HistoryError> {
         let mut recent: Vec<Track> = Vec::new();
-        for listen in self.listens.borrow().iter().rev() {
-            if !recent.contains(&listen.track) {
-                recent.push(listen.track.clone());
+        for track in self.heard_tracks.borrow().iter().rev() {
+            if !recent.contains(track) {
+                recent.push(track.clone());
             }
         }
         recent.truncate(limit);

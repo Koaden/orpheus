@@ -5,7 +5,7 @@ use super::collection::StoredAlbum;
 use super::{SqliteLibrary, readable, unkept};
 
 const PLAYED: &str = "
-    SELECT payload, max(rowid) AS last FROM events
+    SELECT payload, max(stamp) AS last FROM events
     WHERE kind = 'played'
     GROUP BY coalesce(payload ->> 'playlist', payload ->> '$.album.id')
     ORDER BY last DESC
@@ -39,9 +39,7 @@ impl StoredPlayed {
 
 impl PlayLog for SqliteLibrary {
     fn log_played(&mut self, played: &Played) -> Result<(), LibraryError> {
-        let payload = serde_json::to_value(StoredPlayed::from(played)).map_err(unkept)?;
-        // The event is all there is to keep.
-        self.change("played", &payload, |_| Ok(1))
+        self.append("played", &StoredPlayed::from(played))
     }
 
     fn played(&self) -> Result<Vec<Played>, LibraryError> {
